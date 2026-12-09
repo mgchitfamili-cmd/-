@@ -9,7 +9,7 @@
   let products = [];
   let customers = [];
   let heldCarts = [];
-  let cart = []; // { productId, qty }
+  let cart = []; // { productId, qty, note, editingNote }
   let extraCharges = []; // { id, label, amount }
   let discountType = 'mmk'; // 'mmk' | 'percent'
   let paymentMethod = 'Cash';
@@ -36,8 +36,6 @@
     inputDelivery: document.getElementById('inputDelivery'),
     extraChargesList: document.getElementById('extraChargesList'),
     btnAddExtraCharge: document.getElementById('btnAddExtraCharge'),
-    inputTaxPercent: document.getElementById('inputTaxPercent'),
-    txtTaxAmount: document.getElementById('txtTaxAmount'),
     txtGrandTotal: document.getElementById('txtGrandTotal'),
 
     saleDate: document.getElementById('posSaleDate'),
@@ -185,7 +183,7 @@
     if (existing) {
       existing.qty = replaceQty ? qtyToAdd : Number((existing.qty + qtyToAdd).toFixed(2));
     } else {
-      cart.push({ productId: product.id, qty: qtyToAdd });
+      cart.push({ productId: product.id, qty: qtyToAdd, note: '', editingNote: false });
     }
     renderCart();
   }
@@ -245,10 +243,7 @@
 
     const delivery = Math.max(0, Number(els.inputDelivery.value) || 0);
     const extraTotal = extraCharges.reduce((sum, ch) => sum + (Math.max(0, Number(ch.amount) || 0)), 0);
-    const taxPct = Math.max(0, Number(els.inputTaxPercent.value) || 0);
-    const taxable = Math.max(0, subtotal - discountAmount);
-    const taxAmount = Math.round(taxable * (taxPct / 100));
-    const grandTotal = Math.max(0, taxable + delivery + extraTotal + taxAmount);
+    const grandTotal = Math.max(0, subtotal - discountAmount + delivery + extraTotal);
 
     const received = Math.max(0, Number(els.inputReceived.value) || 0);
     const change = Math.max(0, received - grandTotal);
@@ -259,8 +254,6 @@
       discountAmount,
       delivery,
       extraTotal,
-      taxPct,
-      taxAmount,
       grandTotal,
       received,
       change
@@ -270,12 +263,11 @@
   function renderTotalsOnly() {
     const t = calculateTotals();
     els.txtSubtotal.textContent = formatMMK(t.subtotal);
-    els.txtTaxAmount.textContent = formatMMK(t.taxAmount);
     els.txtGrandTotal.textContent = formatMMK(t.grandTotal);
     els.txtChange.textContent = formatMMK(t.change);
   }
 
-  function renderCart() {
+  function renderCart(focusNoteForId = null) {
     const t = calculateTotals();
 
     if (!t.detailedItems.length) {
@@ -292,6 +284,16 @@
           : item.priceSource === 'tier'
             ? ' • အဆင့်ဈေး'
             : '';
+
+        const hasNote = Boolean((item.note || '').trim());
+        const noteSectionHtml = item.editingNote
+          ? `
+            <div class="cart-note-editor">
+              <input type="text" class="cart-note-input" data-note-input="true" placeholder="မှတ်ချက်ထည့်ရန်..." value="${escapeHtml(item.note || '')}" />
+              <button type="button" class="cart-note-done-btn" data-cart-action="save-note">သိမ်း</button>
+            </div>
+          `
+          : (hasNote ? `<div class="cart-item-note-preview">${escapeHtml(item.note)}</div>` : '');
 
         return `
           <div class="cart-item-row" data-cart-id="${escapeHtml(item.productId)}">
@@ -310,12 +312,27 @@
               </div>
               <div class="cart-item-total">${formatMMK(item.total)}</div>
             </div>
+            <div class="cart-item-note-bar">
+              <button type="button" class="cart-note-btn ${hasNote ? 'has-note' : ''}" data-cart-action="toggle-note">
+                ${hasNote ? '✎ Note ပြင်ရန်' : '+ Note'}
+              </button>
+            </div>
+            ${noteSectionHtml}
           </div>
         `;
       }).join('');
     }
 
     renderTotalsOnly();
+
+    if (focusNoteForId) {
+      const targetRow = els.cartItems.querySelector(`.cart-item-row[data-cart-id="${CSS.escape(focusNoteForId)}"]`);
+      const noteInput = targetRow?.querySelector('.cart-note-input');
+      if (noteInput) {
+        noteInput.focus();
+        noteInput.setSelectionRange(noteInput.value.length, noteInput.value.length);
+      }
+    }
   }
 
   function renderExtraCharges() {
@@ -364,7 +381,6 @@
     extraCharges = [];
     els.inputDiscount.value = 0;
     els.inputDelivery.value = 0;
-    els.inputTaxPercent.value = 0;
     els.inputReceived.value = 0;
     els.inputTxRef.value = '';
     els.togglePending.checked = false;
@@ -403,13 +419,13 @@
         saleType: i.product.saleType,
         qty: i.qty,
         rate: i.rate,
-        total: i.total
+        total: i.total,
+        note: (i.note || '').trim()
       })),
       subtotal: t.subtotal,
       discountAmount: t.discountAmount,
       delivery: t.delivery,
       extraCharges: [...extraCharges],
-      taxAmount: t.taxAmount,
       grandTotal: t.grandTotal,
       received: t.received,
       change: t.change
@@ -436,6 +452,7 @@
         <span>${escapeHtml(i.name)} (${escapeHtml(formatQty(i.qty, i.saleType))})</span>
         <strong>${formatMMK(i.total)}</strong>
       </div>
+      ${i.note ? `<div class="receipt-item-note">• ${escapeHtml(i.note)}</div>` : ''}
     `).join('');
 
     els.receiptModalBody.innerHTML = `
@@ -444,13 +461,13 @@
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(order.saleDate))}</span></div>
         <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}${order.isPending ? ' (Pending)' : ''}</span></div>
         ${order.customer.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}</span></div>` : ''}
+        ${order.customer.note ? `<div class="receipt-row"><span>လိပ်စာ/မှတ်ချက်</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}
         <div class="receipt-divider"></div>
         ${itemsHtml}
         <div class="receipt-divider"></div>
         <div class="receipt-row"><span>ပစ္စည်းဖိုး</span><span>${formatMMK(order.subtotal)}</span></div>
         ${order.discountAmount > 0 ? `<div class="receipt-row"><span>လျှော့ဈေး</span><span>- ${formatMMK(order.discountAmount)}</span></div>` : ''}
         ${order.delivery > 0 ? `<div class="receipt-row"><span>ပို့ဆောင်ခ</span><span>${formatMMK(order.delivery)}</span></div>` : ''}
-        ${order.taxAmount > 0 ? `<div class="receipt-row"><span>အခွန်</span><span>${formatMMK(order.taxAmount)}</span></div>` : ''}
         <div class="receipt-row" style="font-size: 16px; font-weight: 700; color: var(--text-primary);">
           <span>စုစုပေါင်း</span>
           <span>${formatMMK(order.grandTotal)}</span>
@@ -517,7 +534,7 @@
       closeModal('weightModal');
     });
 
-    // Cart Actions
+    // Cart Actions (Qty, Remove, + Note)
     els.cartItems.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-cart-action]');
       if (!btn) return;
@@ -533,16 +550,46 @@
 
       if (action === 'inc') {
         item.qty = Number((item.qty + step).toFixed(2));
+        renderCart();
       } else if (action === 'dec') {
         item.qty = Number((item.qty - step).toFixed(2));
         if (item.qty <= 0) cart = cart.filter(c => c.productId !== pid);
+        renderCart();
       } else if (action === 'remove') {
         cart = cart.filter(c => c.productId !== pid);
+        renderCart();
       } else if (action === 'edit-qty' && product.saleType === 'weight') {
         openWeightModal(product, true);
-        return;
+      } else if (action === 'toggle-note') {
+        item.editingNote = !item.editingNote;
+        renderCart(item.editingNote ? pid : null);
+      } else if (action === 'save-note') {
+        const inp = row.querySelector('.cart-note-input');
+        if (inp) item.note = inp.value.trim();
+        item.editingNote = false;
+        renderCart();
       }
-      renderCart();
+    });
+
+    // Save note on typing or Enter key
+    els.cartItems.addEventListener('input', (e) => {
+      if (!e.target.matches('.cart-note-input')) return;
+      const row = e.target.closest('.cart-item-row');
+      const item = cart.find(c => c.productId === row?.dataset.cartId);
+      if (item) item.note = e.target.value;
+    });
+
+    els.cartItems.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.matches('.cart-note-input')) {
+        e.preventDefault();
+        const row = e.target.closest('.cart-item-row');
+        const item = cart.find(c => c.productId === row?.dataset.cartId);
+        if (item) {
+          item.note = e.target.value.trim();
+          item.editingNote = false;
+          renderCart();
+        }
+      }
     });
 
     els.btnClearCart.addEventListener('click', () => {
@@ -556,7 +603,7 @@
       renderCart();
     });
 
-    // Discount, Delivery, Tax, Received
+    // Discount, Delivery, Received
     els.discountTypeToggle.addEventListener('click', (e) => {
       const btn = e.target.closest('.mini-toggle-btn');
       if (!btn) return;
@@ -567,7 +614,7 @@
       renderTotalsOnly();
     });
 
-    [els.inputDiscount, els.inputDelivery, els.inputTaxPercent, els.inputReceived].forEach(inp => {
+    [els.inputDiscount, els.inputDelivery, els.inputReceived].forEach(inp => {
       inp.addEventListener('input', renderTotalsOnly);
     });
 
@@ -650,7 +697,7 @@
       }
       const t = calculateTotals();
       heldCarts = await HoldStore.add({
-        cart: [...cart],
+        cart: cart.map(c => ({ productId: c.productId, qty: c.qty, note: c.note || '' })),
         customerName: els.custName.value.trim(),
         customerPhone: els.custPhone.value.trim(),
         customerNote: els.custNote.value.trim(),
@@ -677,7 +724,7 @@
       if (!h) return;
 
       if (btn.dataset.heldAction === 'restore') {
-        cart = [...h.cart];
+        cart = h.cart.map(c => ({ productId: c.productId, qty: c.qty, note: c.note || '', editingNote: false }));
         els.custName.value = h.customerName || '';
         els.custPhone.value = h.customerPhone || '';
         els.custNote.value = h.customerNote || '';

@@ -1898,3 +1898,91 @@ tbody td {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Cart Item + Note */
+.cart-item-note-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cart-note-btn {
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-input-soft);
+  color: var(--green-mid);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.cart-note-btn:hover {
+  background: var(--cat-bg);
+  border-color: var(--green-mid);
+}
+
+.cart-note-btn.has-note {
+  border-style: solid;
+  background: var(--cat-bg);
+  color: var(--cat-text);
+}
+
+.cart-item-note-preview {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--bg-input-soft);
+  padding: 5px 10px;
+  border-radius: 8px;
+  border-left: 3px solid var(--green-mid);
+  word-break: break-word;
+}
+
+.cart-note-editor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cart-note-input {
+  flex: 1;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input-soft);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.cart-note-input:focus {
+  border-color: var(--green-mid);
+  background: #ffffff;
+}
+
+.cart-note-done-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: none;
+  background: var(--green-dark);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.receipt-item-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: -4px;
+  margin-bottom: 4px;
+  padding-left: 10px;
+}
