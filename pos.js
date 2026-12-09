@@ -15,6 +15,7 @@
   let paymentMethod = 'Cash';
   let activeWeightProduct = null;
   let editingCartProductId = null;
+  let receivedManuallyEdited = false;
   let toastTimer = null;
 
   const DIGITAL_PAYMENTS = ['KBZ Pay', 'Wave Pay', 'AYA Pay', 'CB Pay', 'Bank Transfer'];
@@ -38,8 +39,6 @@
     btnAddExtraCharge: document.getElementById('btnAddExtraCharge'),
     txtGrandTotal: document.getElementById('txtGrandTotal'),
 
-    saleDate: document.getElementById('posSaleDate'),
-    saleDateText: document.getElementById('posSaleDateText'),
     savedCustomerSelect: document.getElementById('savedCustomerSelect'),
     btnSaveCustomer: document.getElementById('btnSaveCustomer'),
     custName: document.getElementById('custName'),
@@ -90,6 +89,14 @@
       return rem > 0 ? `${viss} ပိဿာ ${rem} သား` : `${viss} ပိဿာ`;
     }
     return `${num} သား`;
+  }
+
+  function getLocalTodayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   }
 
   function formatDisplayDate(isoDate) {
@@ -245,6 +252,10 @@
     const extraTotal = extraCharges.reduce((sum, ch) => sum + (Math.max(0, Number(ch.amount) || 0)), 0);
     const grandTotal = Math.max(0, subtotal - discountAmount + delivery + extraTotal);
 
+    if (!receivedManuallyEdited) {
+      els.inputReceived.value = grandTotal;
+    }
+
     const received = Math.max(0, Number(els.inputReceived.value) || 0);
     const change = Math.max(0, received - grandTotal);
 
@@ -381,6 +392,7 @@
     extraCharges = [];
     els.inputDiscount.value = 0;
     els.inputDelivery.value = 0;
+    receivedManuallyEdited = false;
     els.inputReceived.value = 0;
     els.inputTxRef.value = '';
     els.togglePending.checked = false;
@@ -403,7 +415,7 @@
     }
 
     const orderPayload = {
-      saleDate: els.saleDate.value,
+      saleDate: getLocalTodayIso(),
       isWholesale: els.toggleWholesale.checked,
       isPending: els.togglePending.checked,
       paymentMethod,
@@ -595,6 +607,7 @@
     els.btnClearCart.addEventListener('click', () => {
       if (!cart.length) return;
       cart = [];
+      receivedManuallyEdited = false;
       renderCart();
     });
 
@@ -614,8 +627,17 @@
       renderTotalsOnly();
     });
 
-    [els.inputDiscount, els.inputDelivery, els.inputReceived].forEach(inp => {
+    [els.inputDiscount, els.inputDelivery].forEach(inp => {
       inp.addEventListener('input', renderTotalsOnly);
+    });
+
+    els.inputReceived.addEventListener('focus', () => {
+      els.inputReceived.select();
+    });
+
+    els.inputReceived.addEventListener('input', () => {
+      receivedManuallyEdited = true;
+      renderTotalsOnly();
     });
 
     // Extra Charges
@@ -640,16 +662,6 @@
       extraCharges = extraCharges.filter(x => x.id !== row.dataset.chargeId);
       renderExtraCharges();
       renderTotalsOnly();
-    });
-
-    // Sale Date
-    els.saleDate.addEventListener('change', () => {
-      els.saleDateText.textContent = formatDisplayDate(els.saleDate.value);
-    });
-    els.saleDate.addEventListener('click', () => {
-      if (typeof els.saleDate.showPicker === 'function') {
-        try { els.saleDate.showPicker(); } catch {}
-      }
     });
 
     // Customer Save & Select
@@ -732,6 +744,7 @@
         heldCarts = await HoldStore.remove(id);
         updateHeldBadge();
         renderCatalog();
+        receivedManuallyEdited = false;
         renderCart();
         closeModal('heldModal');
         showToast('ဘောင်ချာ ပြန်ယူပြီးပါပြီ');
@@ -759,10 +772,6 @@
      INIT
      ======================================================= */
   async function init() {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    els.saleDate.value = todayIso;
-    els.saleDateText.textContent = formatDisplayDate(todayIso);
-
     bindEvents();
     products = await ProductStore.getAll();
     customers = await CustomerStore.getAll();

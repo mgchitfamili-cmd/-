@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <script src="store.js" defer></script>
-  <script src="pos.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=3" />
+  <script src="store.js?v=3" defer></script>
+  <script src="pos.js?v=3" defer></script>
 </head>
 <body>
   <!-- Shared Top Bar -->
@@ -135,23 +135,8 @@
 
       <!-- Sale Date, Customer & Payment Card -->
       <div class="card pos-meta-card">
-        <!-- Sale Date -->
-        <div class="form-group">
-          <label for="posSaleDate">ရောင်းချသည့်ရက်စွဲ</label>
-          <div class="date-picker-box">
-            <span class="date-display-text has-value" id="posSaleDateText"></span>
-            <svg class="date-cal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="16" y1="2" x2="16" y2="6"></line>
-              <line x1="8" y1="2" x2="8" y2="6"></line>
-              <line x1="3" y1="10" x2="21" y2="10"></line>
-            </svg>
-            <input type="date" id="posSaleDate" class="date-native-input" />
-          </div>
-        </div>
-
         <!-- Customer -->
-        <div class="pos-section-block">
+        <div class="pos-customer-block">
           <h3 class="pos-section-title">ဖောက်သည်</h3>
           <div class="customer-select-row">
             <div class="select-wrap flex-1">
