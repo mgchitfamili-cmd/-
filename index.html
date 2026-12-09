@@ -10,12 +10,25 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <!-- SheetJS for Excel (.xlsx/.xls) import support -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="store.js" defer></script>
   <script src="products.js" defer></script>
 </head>
 <body>
+  <!-- Shared Top Bar -->
+  <nav class="top-nav">
+    <div class="top-nav-inner">
+      <div class="nav-brand">
+        <span class="brand-dot"></span>
+        <span>POS စနစ်</span>
+      </div>
+      <div class="nav-links">
+        <a href="pos.html" class="nav-link">အရောင်း (POS)</a>
+        <a href="index.html" class="nav-link active">ကုန်ပစ္စည်းများ</a>
+      </div>
+    </div>
+  </nav>
+
   <div class="container">
     <!-- Header -->
     <header class="page-header">
@@ -130,7 +143,6 @@
         <div class="modal-body">
           <input type="hidden" id="prodId" />
           <div class="form-grid">
-            <!-- Image -->
             <div class="form-group">
               <label>ပစ္စည်းပုံ (ရွေးချယ်ရန်)</label>
               <div class="image-upload-row">
@@ -142,7 +154,6 @@
               </div>
             </div>
 
-            <!-- Sale Type Switcher (Unit vs Weight) -->
             <div class="form-group">
               <label>ရောင်းချမှုပုံစံ *</label>
               <div class="segment-control" id="saleTypeGroup">
@@ -152,13 +163,11 @@
               <input type="hidden" id="prodSaleType" value="unit" />
             </div>
 
-            <!-- Name -->
             <div class="form-group">
               <label for="prodName">ကုန်ပစ္စည်းအမည် *</label>
               <input type="text" id="prodName" class="form-control" required placeholder="ဥပမာ- ပုဇွန်ခြောက် / Lovita" />
             </div>
 
-            <!-- Barcode with Auto-Generate -->
             <div class="form-group">
               <label for="prodBarcode">ဘားကုဒ်</label>
               <div class="barcode-row">
@@ -167,7 +176,6 @@
               </div>
             </div>
 
-            <!-- SKU & Category -->
             <div class="form-row-2">
               <div class="form-group">
                 <label for="prodSku">SKU (ရွေးချယ်ရန်)</label>
@@ -180,7 +188,6 @@
               </div>
             </div>
 
-            <!-- Expiry Date -->
             <div class="form-group">
               <label for="prodExpiry">သက်တမ်းကုန်ရက်</label>
               <div class="date-picker-box" id="expiryBox">
@@ -203,7 +210,6 @@
               </div>
             </div>
 
-            <!-- Stock & Low Stock Alert -->
             <div class="form-row-2">
               <div class="form-group">
                 <label for="prodStock" id="lblStock">လက်ကျန် (ခု) *</label>
@@ -216,7 +222,6 @@
               </div>
             </div>
 
-            <!-- Prices Section -->
             <div class="form-section-box">
               <div class="section-box-title" id="priceSectionTitle">ဈေးနှုန်းသတ်မှတ်ချက် (၁ ခုနှုန်း)</div>
 
@@ -236,7 +241,6 @@
                 <input type="number" id="prodWholesalePrice" class="form-control" min="0" step="any" placeholder="မထည့်ပါက ပုံမှန်ဈေးအတိုင်းတွက်မည်" />
               </div>
 
-              <!-- Volume / Weight Tier Prices -->
               <div class="tier-section">
                 <div class="tier-header">
                   <span class="tier-title" id="lblTierTitle">အရေအတွက်အလိုက် ဈေးအဆင့် (ရွေးချယ်ရန်)</span>
@@ -270,7 +274,6 @@
     </div>
   </div>
 
-  <!-- Toast -->
   <div class="toast" id="toast"></div>
 </body>
 </html>

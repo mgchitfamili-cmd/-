@@ -7,22 +7,27 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'pos_products_v2';
+  const KEYS = {
+    PRODUCTS: 'pos_products_v2',
+    ORDERS: 'pos_orders_v1',
+    CUSTOMERS: 'pos_customers_v1',
+    HELD: 'pos_held_carts_v1'
+  };
 
   const DEFAULT_PRODUCTS = [
     {
       id: 'p_w1',
       name: 'ပုဇွန်ခြောက် (ရှယ်)',
-      saleType: 'weight', // weight = prices are per 10 kyattha, stock is in kyattha
+      saleType: 'weight',
       sku: 'PZ-001',
       barcode: '8830001000014',
       expiryDate: '2027-06-30',
       category: 'ရေထွက်',
-      stock: 250, // 250 kyattha = 2.5 viss
+      stock: 250,
       lowStockAt: 50,
       buyPrice: 7000,
-      sellPrice: 10000, // per 10 kyattha
-      wholesalePrice: 8000, // per 10 kyattha for wholesale customers
+      sellPrice: 10000,
+      wholesalePrice: 8000,
       tiers: [
         { minQty: 50, price: 9000 },
         { minQty: 100, price: 8000 }
@@ -38,8 +43,8 @@
       barcode: '8830000015306',
       expiryDate: '2027-05-15',
       category: 'မုန့်',
-      stock: 1,
-      lowStockAt: 0,
+      stock: 10,
+      lowStockAt: 2,
       buyPrice: 17000,
       sellPrice: 18000,
       wholesalePrice: 17500,
@@ -55,7 +60,7 @@
       barcode: '8834000004193',
       expiryDate: '2026-12-28',
       category: 'မုန့်',
-      stock: 2,
+      stock: 8,
       lowStockAt: 2,
       buyPrice: 22000,
       sellPrice: 23000,
@@ -66,6 +71,40 @@
     },
     {
       id: 'p_u3',
+      name: 'Best (ထိုင်းတီး)',
+      saleType: 'unit',
+      sku: '',
+      barcode: '',
+      expiryDate: '',
+      category: 'မုန့်',
+      stock: 5,
+      lowStockAt: 1,
+      buyPrice: 20000,
+      sellPrice: 21000,
+      wholesalePrice: 0,
+      tiers: [],
+      image: '',
+      createdAt: 1733800006000
+    },
+    {
+      id: 'p_u4',
+      name: 'Lovita (Tea Mix)',
+      saleType: 'unit',
+      sku: '',
+      barcode: '8830000016358',
+      expiryDate: '',
+      category: 'မုန့်',
+      stock: 4,
+      lowStockAt: 1,
+      buyPrice: 16000,
+      sellPrice: 17000,
+      wholesalePrice: 0,
+      tiers: [],
+      image: '',
+      createdAt: 1733800005000
+    },
+    {
+      id: 'p_u5',
       name: 'Nestle (Coffee mate)',
       saleType: 'unit',
       sku: '',
@@ -82,14 +121,14 @@
       createdAt: 1733800004000
     },
     {
-      id: 'p_u4',
+      id: 'p_u6',
       name: 'SP cookie',
       saleType: 'unit',
       sku: '',
       barcode: '50412000513158',
       expiryDate: '',
       category: 'မုန့်',
-      stock: 0,
+      stock: 12,
       lowStockAt: 2,
       buyPrice: 6000,
       sellPrice: 7000,
@@ -99,6 +138,19 @@
       createdAt: 1733800002000
     }
   ];
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
 
   function normalizeProduct(item) {
     const tiers = Array.isArray(item.tiers)
@@ -131,56 +183,139 @@
   }
 
   /**
-   * Shared Pricing Engine (Ready for POS Checkout page)
-   * - For unit: qty = units, rate = per 1 unit
-   * - For weight: qty = kyattha (e.g. 5, 10, 50, 100), rate = per 10 kyattha
+   * Shared Pricing Engine
+   * - unit: qty = units, rate = per 1 unit
+   * - weight: qty = kyattha (e.g. 5, 10, 50, 100), rate = per 10 kyattha
    */
   function calculateItemPrice(product, qty, isWholesale = false) {
     const amount = Number(qty) || 0;
-    if (amount <= 0) return { rate: 0, total: 0 };
+    if (amount <= 0) return { rate: 0, total: 0, source: 'regular' };
 
     let rate = Number(product.sellPrice) || 0;
+    let source = 'regular';
 
     if (isWholesale && Number(product.wholesalePrice) > 0) {
       rate = Number(product.wholesalePrice);
+      source = 'wholesale';
     } else if (Array.isArray(product.tiers) && product.tiers.length > 0) {
       const sortedDesc = [...product.tiers].sort((a, b) => b.minQty - a.minQty);
       const matched = sortedDesc.find(t => amount >= t.minQty);
-      if (matched) rate = Number(matched.price);
+      if (matched) {
+        rate = Number(matched.price);
+        source = 'tier';
+      }
     }
 
     const total = product.saleType === 'weight'
-      ? (amount / 10) * rate
-      : amount * rate;
+      ? Math.round((amount / 10) * rate)
+      : Math.round(amount * rate);
 
-    return { rate, total };
+    return { rate, total, source };
   }
 
   const ProductStore = {
     async getAll() {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(KEYS.PRODUCTS);
       if (!raw) {
         const seeded = DEFAULT_PRODUCTS.map(normalizeProduct);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+        writeJson(KEYS.PRODUCTS, seeded);
         return seeded;
       }
-      try {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.map(normalizeProduct) : [];
-      } catch {
-        return [];
-      }
+      const parsed = readJson(KEYS.PRODUCTS, []);
+      return Array.isArray(parsed) ? parsed.map(normalizeProduct) : [];
     },
 
     async saveAll(list) {
       const clean = list.map(normalizeProduct);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+      writeJson(KEYS.PRODUCTS, clean);
       return clean;
+    },
+
+    async deductStock(cartItems) {
+      const all = await this.getAll();
+      cartItems.forEach(ci => {
+        const p = all.find(x => x.id === ci.productId);
+        if (p) {
+          p.stock = Math.max(0, Number((p.stock - ci.qty).toFixed(2)));
+        }
+      });
+      return this.saveAll(all);
     },
 
     normalizeProduct,
     calculateItemPrice
   };
 
+  const CustomerStore = {
+    async getAll() {
+      return readJson(KEYS.CUSTOMERS, []);
+    },
+    async save(customer) {
+      const name = String(customer.name || '').trim();
+      const phone = String(customer.phone || '').trim();
+      if (!name && !phone) return null;
+
+      const list = await this.getAll();
+      const existingIdx = list.findIndex(c =>
+        (phone && c.phone === phone) || (name && c.name.toLowerCase() === name.toLowerCase())
+      );
+
+      const record = {
+        id: existingIdx >= 0 ? list[existingIdx].id : 'c_' + Date.now(),
+        name: name || phone,
+        phone,
+        note: String(customer.note || '').trim(),
+        updatedAt: Date.now()
+      };
+
+      if (existingIdx >= 0) list[existingIdx] = record;
+      else list.unshift(record);
+
+      writeJson(KEYS.CUSTOMERS, list);
+      return record;
+    }
+  };
+
+  const OrderStore = {
+    async getAll() {
+      return readJson(KEYS.ORDERS, []);
+    },
+    async add(order) {
+      const list = await this.getAll();
+      const newOrder = {
+        id: 'INV-' + Date.now().toString().slice(-6),
+        createdAt: Date.now(),
+        ...order
+      };
+      list.unshift(newOrder);
+      writeJson(KEYS.ORDERS, list);
+      return newOrder;
+    }
+  };
+
+  const HoldStore = {
+    async getAll() {
+      return readJson(KEYS.HELD, []);
+    },
+    async add(heldObj) {
+      const list = await this.getAll();
+      list.unshift({
+        id: 'H_' + Date.now(),
+        savedAt: Date.now(),
+        ...heldObj
+      });
+      writeJson(KEYS.HELD, list);
+      return list;
+    },
+    async remove(id) {
+      const list = (await this.getAll()).filter(h => h.id !== id);
+      writeJson(KEYS.HELD, list);
+      return list;
+    }
+  };
+
   global.ProductStore = ProductStore;
+  global.CustomerStore = CustomerStore;
+  global.OrderStore = OrderStore;
+  global.HoldStore = HoldStore;
 })(window);
