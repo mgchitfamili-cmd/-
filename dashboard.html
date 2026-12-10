@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Dashboard - စုံစုံမာမီ စားသောက်ကုန်</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=8" />
+  <script src="sidebar.js?v=8" defer></script>
+  <script src="store.js?v=8" defer></script>
+  <script src="dashboard.js?v=8" defer></script>
+</head>
+<body data-page="dashboard">
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
+
+  <main class="container">
+    <!-- Dashboard Header -->
+    <header class="dash-header">
+      <div>
+        <div class="dash-eyebrow">ဆိုင် အခြေအနေ</div>
+        <h1 class="page-title">စုံစုံမာမီ စားသောက်ကုန်</h1>
+      </div>
+
+      <div class="dash-header-controls">
+        <!-- Date Navigator -->
+        <div class="day-nav-box">
+          <button type="button" class="day-step-btn" id="btnDashPrevDay" aria-label="ယခင်နေ့">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <div class="day-picker-trigger">
+            <svg class="date-cal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span id="dashDateText"></span>
+            <input type="date" id="dashDateInput" class="date-native-input" />
+          </div>
+          <button type="button" class="day-step-btn" id="btnDashNextDay" aria-label="နောက်နေ့">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Quick Buttons -->
+        <div class="dash-quick-actions">
+          <a href="orders.html" class="pill-btn dash-action-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 1v22"></path>
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+            <span>အကြွေးစာရင်း</span>
+          </a>
+          <a href="pos.html" class="btn-primary dash-pos-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="21" r="1"></circle>
+              <circle cx="20" cy="21" r="1"></circle>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+            <span>ရောင်းချမှုအသစ်</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- 9 KPI Metric Cards Grid -->
+    <section class="dash-kpi-grid">
+      <!-- 1. Today's Sales (Dark Green) -->
+      <article class="metric-card metric-dark">
+        <div class="metric-top">
+          <span class="metric-label">ယနေ့ ရောင်းရငွေ</span>
+          <div class="metric-icons">
+            <button type="button" class="eye-toggle-btn eye-dark" data-mask-key="sales" title="ဖျောက်/ပြ" aria-label="ဖျောက်/ပြ">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+            <span class="metric-badge-icon badge-dark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+              </svg>
+            </span>
+          </div>
+        </div>
+        <div class="metric-value" id="valTodaySales">MMK 0.00</div>
+        <div class="metric-sub" id="subTodaySales">အရောင်း 0 ကြိမ်</div>
+      </article>
+
+      <!-- 2. Today's Invoices (Soft Mint) -->
+      <article class="metric-card metric-mint">
+        <div class="metric-top">
+          <span class="metric-label">ယနေ့ ဘောင်ချာများ</span>
+          <span class="metric-badge-icon badge-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path>
+              <line x1="8" y1="8" x2="16" y2="8"></line>
+              <line x1="8" y1="12" x2="16" y2="12"></line>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="valTodayOrders">0</div>
+        <div class="metric-sub">ယနေ့ ပြီးဆုံးသော</div>
+      </article>
+
+      <!-- 3. Today's Gross Profit (Soft Peach - Admin Only) -->
+      <article class="metric-card metric-peach admin-only-row">
+        <div class="metric-top">
+          <span class="metric-label">ယနေ့ အမြတ်ငွေ</span>
+          <div class="metric-icons">
+            <button type="button" class="eye-toggle-btn" data-mask-key="profit" title="ဖျောက်/ပြ" aria-label="ဖျောက်/ပြ">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+            <span class="metric-badge-icon badge-peach">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                <polyline points="17 6 23 6 23 12"></polyline>
+              </svg>
+            </span>
+          </div>
+        </div>
+        <div class="metric-value" id="valTodayProfit">MMK 0.00</div>
+        <div class="metric-sub">ယနေ့ အကြမ်းအမြတ်</div>
+      </article>
+
+      <!-- 4. Today's Sold Qty (White) -->
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">ယနေ့ ရောင်းချပြီးသော ကုန်ပစ္စည်းများ</span>
+          <span class="metric-badge-icon badge-soft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="valTodayQty">0</div>
+        <div class="metric-sub">ယနေ့ ရောင်းချသော အရေအတွက်</div>
+      </article>
+
+      <!-- 5. New Stock Added Today (Soft Mint) -->
+      <article class="metric-card metric-mint">
+        <div class="metric-top">
+          <span class="metric-label">အသစ်ရောက် ကုန်ပစ္စည်းများ</span>
+          <span class="metric-badge-icon badge-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+              <path d="M2 17l10 5 10-5"></path>
+              <path d="M2 12l10 5 10-5"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="valNewProducts">0</div>
+        <div class="metric-sub">ယနေ့ ထပ်ထားသော အရေအတွက်</div>
+      </article>
+
+      <!-- 6. Low Stock Items (White) -->
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">လက်ကျန်နည်းနေသော ပစ္စည်းများ</span>
+          <span class="metric-badge-icon badge-soft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="valLowStockCount">0</div>
+        <div class="metric-sub">သတိပေးအရေအတွက် အောက်ရောက်နေသည်</div>
+      </article>
+
+      <!-- 7. Total Inventory Stock (Soft Mint) -->
+      <article class="metric-card metric-mint">
+        <div class="metric-top">
+          <span class="metric-label">စုစုပေါင်း လက်ကျန်</span>
+          <span class="metric-badge-icon badge-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="valTotalStock">0</div>
+        <div class="metric-sub" id="subTotalStock">ယခု လက်ကျန်ရှိသော ပစ္စည်း 0 မျိုး</div>
+      </article>
+
+      <!-- 8. Inventory Value (Soft Peach - Admin Only) -->
+      <article class="metric-card metric-peach admin-only-row">
+        <div class="metric-top">
+          <span class="metric-label">လက်ကျန် တန်ဖိုး</span>
+          <div class="metric-icons">
+            <button type="button" class="eye-toggle-btn" data-mask-key="stockVal" title="ဖျောက်/ပြ" aria-label="ဖျောက်/ပြ">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+            <span class="metric-badge-icon badge-peach">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                <line x1="7" y1="7" x2="7.01" y2="7"></line>
+              </svg>
+            </span>
+          </div>
+        </div>
+        <div class="metric-value" id="valStockBuyValue">MMK 0.00</div>
+        <div class="metric-sub" id="subStockSellValue">ဝယ်ဈေးဖြင့် · ရောင်းဈေးဖြင့် MMK 0.00</div>
+      </article>
+
+      <!-- 9. Outstanding Credit / Pending (White) -->
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">ကျန် အကြွေး / Pending</span>
+          <div class="metric-icons">
+            <button type="button" class="eye-toggle-btn" data-mask-key="credit" title="ဖျောက်/ပြ" aria-label="ဖျောက်/ပြ">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+            <span class="metric-badge-icon badge-soft">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path>
+                <path d="M12 18V6"></path>
+              </svg>
+            </span>
+          </div>
+        </div>
+        <div class="metric-value" id="valCreditTotal">MMK 0.00</div>
+        <div class="metric-sub" id="subCreditTotal">ဖောက်သည် 0 ဦး · ဘောင်ချာ 0 ခု</div>
+      </article>
+    </section>
+
+    <!-- Bottom Sections: Sold Items + Delivery + 7-Day Chart -->
+    <div class="dash-sections-grid">
+      <!-- Sold Items Table -->
+      <section class="card dash-panel">
+        <div class="dash-panel-header">
+          <h2 class="dash-panel-title">ရောင်းချပြီးသော ကုန်ပစ္စည်းများ</h2>
+        </div>
+
+        <div class="table-scroll">
+          <table class="dash-compact-table">
+            <thead>
+              <tr>
+                <th>အမည်</th>
+                <th class="text-right">အရေအတွက်</th>
+                <th class="text-right">ရောင်းရငွေ</th>
+              </tr>
+            </thead>
+            <tbody id="soldItemsBody"></tbody>
+            <tfoot>
+              <tr class="dash-total-row">
+                <td>တစ်နေ့တာ စုစုပေါင်း:</td>
+                <td class="text-right" id="soldItemsTotalQty">0</td>
+                <td class="text-right" id="soldItemsTotalAmt">MMK 0.00</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="table-footer">
+          <div class="footer-count" id="soldItemsCountText">0 ကုန်ပစ္စည်း</div>
+          <div class="pagination-controls">
+            <button class="pill-btn pill-btn-sm" id="btnPrevSoldPage" type="button">ယခင်</button>
+            <span class="page-info" id="soldPageInfoText">စာမျက်နှာ 1 / 1</span>
+            <button class="pill-btn pill-btn-sm" id="btnNextSoldPage" type="button">နောက်</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Delivery Fees Records -->
+      <section class="card dash-panel">
+        <div class="dash-panel-header">
+          <div>
+            <h2 class="dash-panel-title">ပို့ဆောင်ခ မှတ်တမ်းများ</h2>
+            <p class="dash-panel-sub">ဘောင်ချာတစ်ခုချင်းစီ၏ ပို့ဆောင်ခ</p>
+          </div>
+        </div>
+
+        <div class="dash-delivery-summary">
+          <div class="dash-delivery-label">ပို့ဆောင်ခ စုစုပေါင်း</div>
+          <div class="dash-delivery-value" id="valDeliveryTotal">MMK 0.00</div>
+        </div>
+
+        <div class="dash-delivery-list" id="deliveryListBody"></div>
+      </section>
+    </div>
+
+    <!-- 7-Day Sales Trend Chart -->
+    <section class="card dash-panel dash-chart-panel">
+      <div class="dash-chart-header">
+        <div>
+          <div class="dash-panel-sub">ရွေးထားသည့်ရက်အထိ ၇ ရက်</div>
+          <h2 class="dash-panel-title">အရောင်း အခြေအနေ</h2>
+        </div>
+        <span class="dash-chart-unit">MMK</span>
+      </div>
+
+      <div class="dash-chart-wrap" id="salesChartWrap">
+        <svg id="salesChartSvg" class="dash-chart-svg" viewBox="0 0 640 240" preserveAspectRatio="none"></svg>
+        <div class="chart-tooltip hidden" id="chartTooltip"></div>
+      </div>
+    </section>
+
+    <!-- Low Stock Alert Banner -->
+    <a href="index.html" class="dash-alert-banner hidden" id="lowStockBanner">
+      <div class="dash-alert-left">
+        <span class="dash-alert-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </span>
+        <div>
+          <div class="dash-alert-title" id="lowStockBannerTitle">ကုန်ပစ္စည်း 0 မျိုး လက်ကျန်နည်းနေသည်</div>
+          <div class="dash-alert-sub">လက်ကျန်ကို စစ်ကြည့်ရန်</div>
+        </div>
+      </div>
+      <span class="dash-alert-arrow">↗</span>
+    </a>
+  </main>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>
