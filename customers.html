@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>ဖောက်သည်များ - POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=9" />
+  <script src="sidebar.js?v=9" defer></script>
+  <script src="store.js?v=9" defer></script>
+  <script src="customers.js?v=9" defer></script>
+</head>
+<body data-page="customers">
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
+
+  <main class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <div>
+        <div class="dash-eyebrow">အရောင်း</div>
+        <h1 class="page-title">ဖောက်သည်များ</h1>
+        <p class="page-subtitle">ဖောက်သည် အချက်အလက်များကို သိမ်းထားပြီး ဝယ်ယူခဲ့သမျှကို ကြည့်ပါ။</p>
+      </div>
+      <button class="btn-primary" id="btnAddCustomer" type="button">
+        <span>+</span>
+        <span>ဖောက်သည် ထည့်မည်</span>
+      </button>
+    </header>
+
+    <!-- 4 KPI Cards (Matches Screenshot) -->
+    <section class="cust-kpi-grid">
+      <!-- 1. Total Purchased (Dark Green) -->
+      <article class="metric-card metric-dark">
+        <div class="metric-top">
+          <span class="metric-label">စုစုပေါင်း ဝယ်ယူငွေ</span>
+          <span class="metric-badge-icon badge-dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiCustTotalSpent">MMK 0.00</div>
+        <div class="metric-sub">ပြီးဆုံးပြီး နှင့် စောင့်ဆိုင်းဆဲ မှာယူမှုများ</div>
+      </article>
+
+      <!-- 2. Total Customers -->
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">ဖောက်သည်</span>
+          <span class="metric-badge-icon badge-soft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiCustCount">0</div>
+        <div class="metric-sub">သိမ်းထားသော စုစုပေါင်း</div>
+      </article>
+
+      <!-- 3. Pending Orders -->
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">စောင့်ဆိုင်းဆဲ မှာယူမှု</span>
+          <span class="metric-badge-icon badge-soft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiCustPending">0</div>
+        <div class="metric-sub">Pending ဘောင်ချာများ</div>
+      </article>
+
+      <!-- 4. Birthdays This Week -->
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">ယခုအပတ် မွေးနေ့များ</span>
+          <span class="metric-badge-icon badge-soft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"></path>
+              <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"></path>
+              <path d="M2 21h20"></path>
+              <path d="M7 8v3"></path>
+              <path d="M12 8v3"></path>
+              <path d="M17 8v3"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiCustBirthdays">0</div>
+        <div class="metric-sub">လာမည့် ၇ ရက်အတွင်း</div>
+      </article>
+    </section>
+
+    <!-- Search, CSV & Table Card (Matches Screenshot) -->
+    <section class="card table-card">
+      <div class="cust-toolbar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="custSearchInput" class="pill-input" placeholder="အမည်၊ ဖုန်း သို့မဟုတ် လိပ်စာ..." />
+        </div>
+        <button class="pill-btn cust-csv-btn" id="btnExportCustCsv" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>CSV ထုတ်ယူရန်</span>
+        </button>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>ဖောက်သည် အမည်</th>
+              <th>လိပ်စာ</th>
+              <th class="text-right">မှာယူမှု</th>
+              <th class="text-right">စုစုပေါင်း ဝယ်ယူငွေ</th>
+              <th class="text-right">နောက်ဆုံး မှာယူချိန်</th>
+              <th class="text-right">လုပ်ဆောင်ချက်များ</th>
+            </tr>
+          </thead>
+          <tbody id="customersTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <div class="footer-count" id="custCountText">0 ဖောက်သည်</div>
+        <div class="pagination-controls">
+          <button class="pill-btn pill-btn-sm" id="btnPrevCustPage" type="button">ယခင်</button>
+          <span class="page-info" id="custPageInfoText">စာမျက်နှာ 1 / 1</span>
+          <button class="pill-btn pill-btn-sm" id="btnNextCustPage" type="button">နောက်</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit Customer Modal -->
+  <div class="modal-backdrop" id="customerModal">
+    <div class="modal-box modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="custModalTitle">ဖောက်သည်အသစ် ထည့်ရန်</h2>
+        <button class="modal-close" type="button" data-close="customerModal">&times;</button>
+      </div>
+      <form id="customerForm">
+        <div class="modal-body">
+          <input type="hidden" id="editCustId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="inputCustName">ဖောက်သည် အမည် *</label>
+              <input type="text" id="inputCustName" class="form-control" required placeholder="ဥပမာ- မအေးအေး" />
+            </div>
+
+            <div class="form-group">
+              <label for="inputCustPhone">ဖုန်းနံပါတ်</label>
+              <input type="tel" id="inputCustPhone" class="form-control" placeholder="ဥပမာ- 09..." />
+            </div>
+
+            <div class="form-group">
+              <label for="inputCustBirthday">မွေးနေ့ (ရွေးချယ်ရန်)</label>
+              <div class="date-picker-box">
+                <span class="date-display-text" id="custBirthdayText">မွေးနေ့ မထည့်ထားပါ</span>
+                <div class="date-picker-icons">
+                  <button type="button" class="date-clear-btn" id="btnClearBirthday" title="ဖျက်ရန်">&times;</button>
+                  <svg class="date-cal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                </div>
+                <input type="date" id="inputCustBirthday" class="date-native-input" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="inputCustNote">လိပ်စာ နှင့် မှတ်ချက်</label>
+              <textarea id="inputCustNote" class="form-textarea" rows="3" placeholder="နေရပ်လိပ်စာ သို့မဟုတ် မှတ်ချက်..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" data-close="customerModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save">သိမ်းဆည်းမည်</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Customer Purchase History Modal -->
+  <div class="modal-backdrop" id="custHistoryModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title" id="custHistoryTitle">ဝယ်ယူမှု မှတ်တမ်း</h2>
+        <button class="modal-close" type="button" data-close="custHistoryModal">&times;</button>
+      </div>
+      <div class="modal-body" id="custHistoryBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="pill-btn" data-close="custHistoryModal">ပိတ်မည်</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>

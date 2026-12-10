@@ -325,9 +325,22 @@
     collectAllBarcodes
   };
 
+  function normalizeCustomer(c) {
+    return {
+      id: c.id || ('c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+      name: String(c.name || '').trim(),
+      phone: String(c.phone || '').trim(),
+      note: String(c.note || c.address || '').trim(),
+      birthday: String(c.birthday || '').trim(),
+      createdAt: Number(c.createdAt) || Number(c.updatedAt) || Date.now(),
+      updatedAt: Number(c.updatedAt) || Date.now()
+    };
+  }
+
   const CustomerStore = {
     async getAll() {
-      return readJson(KEYS.CUSTOMERS, []);
+      const list = readJson(KEYS.CUSTOMERS, []);
+      return Array.isArray(list) ? list.map(normalizeCustomer) : [];
     },
     async save(customer) {
       const name = String(customer.name || '').trim();
@@ -335,23 +348,39 @@
       if (!name && !phone) return null;
 
       const list = await this.getAll();
-      const existingIdx = list.findIndex(c =>
-        (phone && c.phone === phone) || (name && c.name.toLowerCase() === name.toLowerCase())
-      );
+      let existingIdx = -1;
+      if (customer.id) {
+        existingIdx = list.findIndex(c => c.id === customer.id);
+      }
+      if (existingIdx === -1) {
+        existingIdx = list.findIndex(c =>
+          (phone && c.phone === phone) || (name && c.name.toLowerCase() === name.toLowerCase())
+        );
+      }
 
-      const record = {
-        id: existingIdx >= 0 ? list[existingIdx].id : 'c_' + Date.now(),
+      const prev = existingIdx >= 0 ? list[existingIdx] : {};
+      const record = normalizeCustomer({
+        ...prev,
+        ...customer,
+        id: prev.id || customer.id || ('c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
         name: name || phone,
         phone,
-        note: String(customer.note || '').trim(),
+        note: customer.note !== undefined ? String(customer.note).trim() : (prev.note || ''),
+        birthday: customer.birthday !== undefined ? String(customer.birthday).trim() : (prev.birthday || ''),
+        createdAt: prev.createdAt || Date.now(),
         updatedAt: Date.now()
-      };
+      });
 
       if (existingIdx >= 0) list[existingIdx] = record;
       else list.unshift(record);
 
       writeJson(KEYS.CUSTOMERS, list);
       return record;
+    },
+    async remove(id) {
+      const list = (await this.getAll()).filter(c => c.id !== id);
+      writeJson(KEYS.CUSTOMERS, list);
+      return list;
     }
   };
 
