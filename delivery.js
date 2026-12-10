@@ -304,7 +304,7 @@
           : `<span class="expiry-tag">${days === 0 ? 'ယနေ့' : days + ' ရက်'}</span>`;
 
       // COD column
-      let codHtml = '<span class="product-sku">COD မပါ</span>';
+      let codHtml = '<span class="settle-pill paid static-pill">Paid (ပေးပြီး)</span>';
       if (d.codAmount > 0) {
         if (d.status === 'returned') {
           codHtml = `<div class="price-buy" style="text-decoration: line-through;">${formatMMK(d.codAmount)}</div><span class="expiry-tag">Return</span>`;
@@ -524,7 +524,7 @@
       d.itemsSummary || '',
       STATUS_META[d.status]?.text || d.status,
       d.codAmount || 0,
-      d.codAmount > 0 ? (d.codReceived ? 'Received' : 'Pending') : 'None',
+      d.codAmount > 0 ? (d.codReceived ? 'COD Received' : 'COD Pending') : 'Paid',
       d.deliFee || 0,
       d.deliFee > 0 ? (d.feePaid ? 'Paid' : 'Unpaid') : 'None',
       d.complaint || ''
@@ -642,7 +642,6 @@
 
       deliveries = await DeliveryStore.getAll();
       carriers = await DeliveryStore.getCarriers();
-    cities = await DeliveryStore.getCities();
       cities = await DeliveryStore.getCities();
       syncCarrierUI();
       renderTable();

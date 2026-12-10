@@ -53,6 +53,8 @@
     deliCarrierSelect: document.getElementById('posDeliCarrierSelect'),
     deliCarrierCustom: document.getElementById('posDeliCarrierCustom'),
     posDeliBox: document.getElementById('posDeliBox'),
+    posDeliPayBadge: document.getElementById('posDeliPayBadge'),
+    posPayModeBadge: document.getElementById('posPayModeBadge'),
     posDeliCod: document.getElementById('posDeliCod'),
     btnCodZero: document.getElementById('btnCodZero'),
     btnCodFull: document.getElementById('btnCodFull'),
@@ -202,11 +204,14 @@
 
     const active = val !== '';
     els.posDeliBox.classList.toggle('hidden', !active);
+    deliCodManuallyEdited = false;
+    deliFeeManuallyEdited = false;
+    receivedManuallyEdited = false;
+
     if (active) {
-      deliCodManuallyEdited = false;
-      deliFeeManuallyEdited = false;
-      renderTotalsOnly();
+      els.posDeliFee.value = Number(els.inputDelivery.value) || 0;
     }
+    renderTotalsOnly();
   }
 
   /* =======================================================
@@ -373,21 +378,47 @@
     const extraTotal = extraCharges.reduce((sum, ch) => sum + (Math.max(0, Number(ch.amount) || 0)), 0);
     const grandTotal = Math.max(0, subtotal - discountAmount + delivery + extraTotal);
 
-    if (!receivedManuallyEdited) {
-      els.inputReceived.value = grandTotal;
-    }
+    const deliActive = isDeliverySelected();
+    const isPrepaidMethod = DIGITAL_PAYMENTS.includes(paymentMethod) || paymentMethod === 'Card';
+    let codAmount = 0;
 
-    if (isDeliverySelected()) {
-      if (!deliCodManuallyEdited) {
-        els.posDeliCod.value = DIGITAL_PAYMENTS.includes(paymentMethod) ? 0 : grandTotal;
-      }
+    if (deliActive) {
       if (!deliFeeManuallyEdited) {
         els.posDeliFee.value = delivery;
+      }
+      if (!deliCodManuallyEdited) {
+        els.posDeliCod.value = isPrepaidMethod ? 0 : grandTotal;
+      }
+      codAmount = Math.max(0, Number(els.posDeliCod.value) || 0);
+
+      // Update live COD vs Paid status badges
+      const isCod = codAmount > 0;
+      const badgeText = isCod ? 'Cash on Delivery' : 'Paid (ပေးပြီး)';
+      if (els.posDeliPayBadge) {
+        els.posDeliPayBadge.textContent = badgeText;
+        els.posDeliPayBadge.className = 'deli-pay-badge ' + (isCod ? 'badge-cod' : 'badge-paid');
+      }
+      if (els.posPayModeBadge) {
+        els.posPayModeBadge.textContent = badgeText;
+        els.posPayModeBadge.className = 'deli-pay-badge ' + (isCod ? 'badge-cod' : 'badge-paid');
+      }
+
+      // Auto-fill Received: if COD > 0, shop receives (grandTotal - codAmount); if Paid (COD == 0), shop receives grandTotal
+      if (!receivedManuallyEdited) {
+        els.inputReceived.value = isCod ? Math.max(0, grandTotal - codAmount) : grandTotal;
+      }
+    } else {
+      if (els.posPayModeBadge) {
+        els.posPayModeBadge.classList.add('hidden');
+      }
+      if (!receivedManuallyEdited) {
+        els.inputReceived.value = grandTotal;
       }
     }
 
     const received = Math.max(0, Number(els.inputReceived.value) || 0);
-    const change = Math.max(0, received - grandTotal);
+    const expectedNow = deliActive && codAmount > 0 ? Math.max(0, grandTotal - codAmount) : grandTotal;
+    const change = Math.max(0, received - expectedNow);
 
     return {
       detailedItems,
@@ -396,6 +427,7 @@
       delivery,
       extraTotal,
       grandTotal,
+      codAmount,
       received,
       change
     };
@@ -540,6 +572,7 @@
     els.deliCarrierCustom.value = '';
     els.deliCarrierCustom.classList.add('hidden');
     els.posDeliBox.classList.add('hidden');
+    if (els.posPayModeBadge) els.posPayModeBadge.classList.add('hidden');
     els.posDeliCod.value = 0;
     els.posDeliFee.value = 0;
     els.posDeliTracking.value = '';
@@ -572,6 +605,20 @@
     const activeChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
     const activeRole = window.AppSession ? window.AppSession.getRole() : 'admin';
 
+    let finalPaymentMethod = paymentMethod;
+    let paymentStatus = paymentMethod === 'Credit' ? 'unpaid' : 'paid';
+    const codVal = chosenCarrier ? Math.max(0, Number(els.posDeliCod.value) || 0) : 0;
+
+    if (chosenCarrier) {
+      if (codVal > 0) {
+        finalPaymentMethod = 'Cash on Delivery';
+        paymentStatus = 'cod';
+      } else {
+        finalPaymentMethod = `${paymentMethod} (Paid)`;
+        paymentStatus = 'paid';
+      }
+    }
+
     const orderPayload = {
       saleDate: getLocalTodayIso(),
       channel: activeChannel,
@@ -579,7 +626,9 @@
       isWholesale: els.toggleWholesale.checked,
       isPending: false,
       status: 'completed',
-      paymentMethod,
+      paymentMethod: finalPaymentMethod,
+      paymentStatus,
+      codAmount: codVal,
       txRef: els.inputTxRef.value.trim(),
       deliveryCity: chosenCity,
       deliveryCarrier: chosenCarrier,
@@ -612,7 +661,6 @@
     // Only create a Delivery record when a Delivery carrier is selected
     let savedDelivery = null;
     if (chosenCarrier && window.DeliveryStore) {
-      const codVal = Math.max(0, Number(els.posDeliCod.value) || 0);
       const feeVal = Math.max(0, Number(els.posDeliFee.value) || 0);
       const itemsSummary = orderPayload.items.map(i => `${i.name} × ${i.qty}`).join(', ');
 
@@ -666,7 +714,7 @@
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(order.saleDate))}</span></div>
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
         ${order.deliveryCity ? `<div class="receipt-row"><span>ပို့ရန်မြို့</span><span>${escapeHtml(order.deliveryCity)}</span></div>` : ''}
-        ${deliveryRec ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(deliveryRec.carrier)}${deliveryRec.codAmount > 0 ? ' (COD: ' + formatMMK(deliveryRec.codAmount) + ')' : ' (COD မပါ)'}</span></div>` : ''}
+        ${deliveryRec ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(deliveryRec.carrier)}${deliveryRec.codAmount > 0 ? ' (COD: ' + formatMMK(deliveryRec.codAmount) + ')' : ' (Paid - ပေးပြီး)'}</span></div>` : ''}
         <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}</span></div>
         ${order.customer.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}</span></div>` : ''}
         ${order.customer.note ? `<div class="receipt-row"><span>လိပ်စာ/မှတ်ချက်</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}
@@ -811,8 +859,14 @@
       renderTotalsOnly();
     });
 
-    [els.inputDiscount, els.inputDelivery].forEach(inp => {
-      inp.addEventListener('input', renderTotalsOnly);
+    els.inputDiscount.addEventListener('input', renderTotalsOnly);
+
+    els.inputDelivery.addEventListener('input', () => {
+      if (isDeliverySelected()) {
+        deliFeeManuallyEdited = true;
+        els.posDeliFee.value = els.inputDelivery.value;
+      }
+      renderTotalsOnly();
     });
 
     els.inputReceived.addEventListener('focus', () => {
@@ -883,23 +937,37 @@
     // Delivery Carrier Dropdown
     els.deliCarrierSelect.addEventListener('change', syncDeliveryBoxVisibility);
 
+    els.posDeliCod.addEventListener('focus', () => {
+      els.posDeliCod.select();
+    });
+
     els.posDeliCod.addEventListener('input', () => {
       deliCodManuallyEdited = true;
+      receivedManuallyEdited = false;
+      renderTotalsOnly();
+    });
+
+    els.posDeliFee.addEventListener('focus', () => {
+      els.posDeliFee.select();
     });
 
     els.posDeliFee.addEventListener('input', () => {
       deliFeeManuallyEdited = true;
+      els.inputDelivery.value = els.posDeliFee.value;
+      renderTotalsOnly();
     });
 
     els.btnCodZero.addEventListener('click', () => {
       deliCodManuallyEdited = true;
+      receivedManuallyEdited = false;
       els.posDeliCod.value = 0;
+      renderTotalsOnly();
     });
 
     els.btnCodFull.addEventListener('click', () => {
-      deliCodManuallyEdited = true;
-      const t = calculateTotals();
-      els.posDeliCod.value = t.grandTotal;
+      deliCodManuallyEdited = false;
+      receivedManuallyEdited = false;
+      renderTotalsOnly();
     });
 
     // Payment Method
@@ -911,6 +979,10 @@
         b.classList.toggle('active', b === btn);
       });
       els.txRefGroup.classList.toggle('hidden', !DIGITAL_PAYMENTS.includes(paymentMethod));
+      if (isDeliverySelected()) {
+        deliCodManuallyEdited = false;
+        receivedManuallyEdited = false;
+      }
       renderTotalsOnly();
     });
 

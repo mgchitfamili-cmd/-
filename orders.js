@@ -248,7 +248,13 @@
             <span class="cashier-pill">${escapeHtml(cashierText)}</span>
           </td>
           <td>
-            <div class="order-pay-method">${escapeHtml(o.paymentMethod || 'Cash')}</div>
+            <div class="product-name-row">
+              <span class="order-pay-method">${escapeHtml(o.paymentMethod || 'Cash')}</span>
+              ${o.paymentStatus === 'cod' || o.paymentMethod === 'Cash on Delivery'
+                ? '<span class="expiry-tag soon">COD</span>'
+                : (o.deliveryCarrier ? '<span class="expiry-tag paid-tag">Paid</span>' : '')}
+            </div>
+            ${o.deliveryCarrier ? `<div class="product-sku">${escapeHtml(o.deliveryCarrier)}${o.deliveryCity ? ' • ' + escapeHtml(o.deliveryCity) : ''}</div>` : ''}
             ${o.txRef ? `<div class="product-sku">#${escapeHtml(o.txRef)}</div>` : ''}
           </td>
           <td class="text-right">
@@ -308,6 +314,8 @@
         <div class="receipt-row"><span>အခြေအနေ</span><span class="status-pill ${st.cls}"><span class="dot"></span><span>${st.text}</span></span></div>
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(getOrderDateIso(order)))} ${escapeHtml(formatTime(order.createdAt))}</span></div>
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
+        ${order.deliveryCity ? `<div class="receipt-row"><span>ပို့ရန်မြို့</span><span>${escapeHtml(order.deliveryCity)}</span></div>` : ''}
+        ${order.deliveryCarrier ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(order.deliveryCarrier)}</span></div>` : ''}
         <div class="receipt-row"><span>ငွေကိုင်</span><span>${order.soldByRole === 'staff' ? 'Staff' : 'Owner'}</span></div>
         <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod || 'Cash')}${order.txRef ? ' (#' + escapeHtml(order.txRef) + ')' : ''}</span></div>
         ${order.customer?.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}${order.customer.phone ? ' (' + escapeHtml(order.customer.phone) + ')' : ''}</span></div>` : ''}

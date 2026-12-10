@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=13" />
-  <script src="sidebar.js?v=13" defer></script>
-  <script src="store.js?v=13" defer></script>
-  <script src="pos.js?v=13" defer></script>
+  <link rel="stylesheet" href="style.css?v=14" />
+  <script src="sidebar.js?v=14" defer></script>
+  <script src="store.js?v=14" defer></script>
+  <script src="pos.js?v=14" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -175,19 +175,22 @@
 
           <!-- Auto-shown Delivery Details when a Delivery Carrier is selected -->
           <div class="pos-deli-box hidden" id="posDeliBox">
-            <div class="deli-box-hint">Delivery စာရင်းထဲ အလိုအလျောက် ထည့်သွင်းပေးမည်</div>
+            <div class="deli-status-bar">
+              <span class="deli-box-hint">ပစ္စည်းဖိုး + Deli ခ တွက်ပြီး Delivery စာရင်းထဲ Auto ထည့်မည်</span>
+              <span class="deli-pay-badge badge-cod" id="posDeliPayBadge">Cash on Delivery</span>
+            </div>
             <div class="form-row-2 mt-8">
+              <div class="form-group">
+                <label for="posDeliFee">Deli ခ / ပို့ဆောင်ခ (MMK)</label>
+                <input type="number" id="posDeliFee" class="form-control" min="0" step="any" value="0" />
+              </div>
               <div class="form-group">
                 <label for="posDeliCod">COD ငွေကောက် (MMK)</label>
                 <input type="number" id="posDeliCod" class="form-control" min="0" step="any" value="0" />
                 <div class="deli-cod-quick">
-                  <button type="button" class="link-btn" id="btnCodZero">ငွေရှင်းပြီး (0)</button>
-                  <button type="button" class="link-btn" id="btnCodFull">စုစုပေါင်း</button>
+                  <button type="button" class="link-btn" id="btnCodZero">Paid (0)</button>
+                  <button type="button" class="link-btn" id="btnCodFull">COD အပြည့်</button>
                 </div>
-              </div>
-              <div class="form-group">
-                <label for="posDeliFee">Deli ခ (ပေးရမည့်နှုန်း)</label>
-                <input type="number" id="posDeliFee" class="form-control" min="0" step="any" value="0" />
               </div>
             </div>
 
@@ -199,7 +202,10 @@
         </div>
 
         <div class="pos-section-block">
-          <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
+          <div class="pos-pay-header-row">
+            <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
+            <span class="deli-pay-badge hidden" id="posPayModeBadge">Cash on Delivery</span>
+          </div>
           <div class="payment-grid" id="paymentMethodGrid">
             <button type="button" class="pay-btn active" data-method="Cash">Cash</button>
             <button type="button" class="pay-btn" data-method="KBZ Pay">KBZ Pay</button>

@@ -4051,3 +4051,50 @@ body.role-staff .admin-only-row {
   font-weight: 600;
   color: var(--green-mid);
 }
+
+
+/* COD vs Paid Badges */
+.deli-status-bar,
+.pos-pay-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pos-pay-header-row .pos-section-title {
+  margin-bottom: 10px;
+}
+
+.deli-pay-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.deli-pay-badge.badge-cod {
+  background: var(--status-low-bg);
+  color: var(--status-low-text);
+  border: 1px solid #ebd699;
+}
+
+.deli-pay-badge.badge-paid {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  border: 1px solid #bce4cd;
+}
+
+.static-pill {
+  cursor: default;
+  margin-top: 0;
+}
+
+.expiry-tag.paid-tag {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+}
