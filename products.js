@@ -434,7 +434,7 @@
               </span>
             </div>
           </td>
-          <td class="text-right price-buy">${buyDisplay}</td>
+          <td class="text-right price-buy admin-only-col">${buyDisplay}</td>
           <td class="text-right">
             <div class="price-sell">${sellDisplay}</div>
             ${subPriceHtml}
@@ -551,11 +551,11 @@
         <div class="detail-item"><span>အမျိုးအစား</span><span>${escapeHtml(item.category || '-')}</span></div>
         <div class="detail-item"><span>သက်တမ်းကုန်ရက်</span><span>${escapeHtml(expiryText)}</span></div>
         <div class="detail-item"><span>လက်ကျန်</span><span>${item.stock} ခု (${status.text})</span></div>
-        <div class="detail-item"><span>ဝယ်ဈေး</span><span>${formatMMK(item.buyPrice)}</span></div>
+        <div class="detail-item admin-only-row"><span>ဝယ်ဈေး</span><span>${formatMMK(item.buyPrice)}</span></div>
         <div class="detail-item"><span>ပုံမှန်ရောင်းဈေး</span><span>${formatMMK(item.sellPrice)}</span></div>
         <div class="detail-item"><span>ဖောက်သည်ဈေး</span><span>${item.wholesalePrice > 0 ? formatMMK(item.wholesalePrice) : 'မသတ်မှတ်ပါ'}</span></div>
         <div class="detail-item"><span>ဈေးအဆင့်များ</span><span>${tiersHtml}</span></div>
-        <div class="detail-item"><span>အမြတ် (၁ ခုလျှင်)</span><span class="detail-profit">${formatMMK(profit)}</span></div>
+        <div class="detail-item admin-only-row"><span>အမြတ် (၁ ခုလျှင်)</span><span class="detail-profit">${formatMMK(profit)}</span></div>
       `;
     }
 

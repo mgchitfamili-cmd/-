@@ -1,24 +1,45 @@
 /**
  * =========================================================
- * SHARED SIDEBAR COMPONENT (sidebar.js)
- * Add new pages to MENU_SECTIONS here -> auto-updates all pages!
+ * SHARED LAYOUT: TOP BAR + SIDEBAR + SESSION (sidebar.js)
+ * Manages:
+ *  - Sales Channel (ဆိုင် / Online)
+ *  - Refresh Action
+ *  - Notifications (Low stock / Out of stock / Expiry alerts)
+ *  - Role Switcher (Admin / Staff)
+ *  - Collapsible Sidebar Drawer
  * =========================================================
  */
-(function () {
+(function (global) {
   'use strict';
+
+  const SESSION_KEYS = {
+    CHANNEL: 'pos_channel_v1', // 'shop' | 'online'
+    ROLE: 'pos_role_v1'        // 'admin' | 'staff'
+  };
 
   const BRAND = {
     name: 'စုံစုံမာမီ စားသောက်ကုန်',
-    sub: 'STORE LEDGER',
-    user: 'Owner',
-    role: 'admin · Main'
+    sub: 'STORE LEDGER'
+  };
+
+  const CHANNELS = {
+    shop: 'ဆိုင်အရောင်း',
+    online: 'Online အရောင်း'
+  };
+
+  const ROLES = {
+    admin: { name: 'Owner', label: 'Admin', roleText: 'admin' },
+    staff: { name: 'Staff', label: 'ဝန်ထမ်း (Staff)', roleText: 'staff' }
   };
 
   const ICONS = {
+    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
     cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>',
     box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>',
     store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8h14v-8"></path></svg>',
-    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
   };
 
@@ -43,6 +64,66 @@
     }
   ];
 
+  /* =======================================================
+     GLOBAL APP SESSION (Channel + Role)
+     ======================================================= */
+  const AppSession = {
+    getChannel() {
+      const v = localStorage.getItem(SESSION_KEYS.CHANNEL);
+      return v === 'online' ? 'online' : 'shop';
+    },
+    getChannelLabel() {
+      return CHANNELS[this.getChannel()];
+    },
+    setChannel(channel) {
+      const next = channel === 'online' ? 'online' : 'shop';
+      localStorage.setItem(SESSION_KEYS.CHANNEL, next);
+      updateSidebarUserMeta();
+      document.dispatchEvent(new CustomEvent('app:channelchange', { detail: { channel: next } }));
+    },
+    getRole() {
+      const v = localStorage.getItem(SESSION_KEYS.ROLE);
+      return v === 'staff' ? 'staff' : 'admin';
+    },
+    setRole(role) {
+      const next = role === 'staff' ? 'staff' : 'admin';
+      localStorage.setItem(SESSION_KEYS.ROLE, next);
+      applyRoleClass(next);
+      updateSidebarUserMeta();
+      updateRolePopoverUI();
+      document.dispatchEvent(new CustomEvent('app:rolechange', { detail: { role: next } }));
+    }
+  };
+
+  global.AppSession = AppSession;
+
+  function applyRoleClass(role) {
+    document.body.classList.toggle('role-staff', role === 'staff');
+    document.body.classList.toggle('role-admin', role !== 'staff');
+  }
+
+  function updateSidebarUserMeta() {
+    const roleInfo = ROLES[AppSession.getRole()];
+    const chLabel = AppSession.getChannelLabel();
+    const nameEl = document.getElementById('sbUserName');
+    const roleEl = document.getElementById('sbUserRole');
+    const profileBtn = document.getElementById('btnRoleMenu');
+
+    if (nameEl) nameEl.textContent = roleInfo.name;
+    if (roleEl) roleEl.textContent = `${roleInfo.roleText} · ${chLabel}`;
+    if (profileBtn) {
+      profileBtn.classList.toggle('is-staff', AppSession.getRole() === 'staff');
+      profileBtn.title = `${roleInfo.name} (${roleInfo.roleText})`;
+    }
+  }
+
+  function updateRolePopoverUI() {
+    const current = AppSession.getRole();
+    document.querySelectorAll('.role-opt-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.role === current);
+    });
+  }
+
   function getActivePageId() {
     const bodyPage = document.body.dataset.page;
     if (bodyPage) return bodyPage;
@@ -51,8 +132,150 @@
     return 'products';
   }
 
+  function escapeHtml(str = '') {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* =======================================================
+     NOTIFICATIONS (Low Stock / Out of Stock / Expiring Soon)
+     ======================================================= */
+  async function loadNotifications() {
+    const badge = document.getElementById('notiBadge');
+    const listEl = document.getElementById('notiList');
+    if (!badge || !listEl || !global.ProductStore) return;
+
+    const products = await global.ProductStore.getAll();
+    const alerts = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    products.forEach(p => {
+      // Stock alerts
+      if (p.productType === 'variant' && Array.isArray(p.variants)) {
+        p.variants.forEach(v => {
+          if (v.stock <= 0) {
+            alerts.push({ level: 'danger', title: `${p.name} (${v.label})`, desc: 'လက်ကျန် ကုန်သွားပါပြီ' });
+          } else if (v.lowStockAt > 0 && v.stock <= v.lowStockAt) {
+            alerts.push({ level: 'warn', title: `${p.name} (${v.label})`, desc: `လက်ကျန်နည်းနေ (${v.stock} ထုပ်)` });
+          }
+        });
+      } else {
+        if (p.stock <= 0) {
+          alerts.push({ level: 'danger', title: p.name, desc: 'လက်ကျန် ကုန်သွားပါပြီ' });
+        } else if (p.lowStockAt > 0 && p.stock <= p.lowStockAt) {
+          alerts.push({ level: 'warn', title: p.name, desc: `လက်ကျန်နည်းနေ (${p.stock} ခု)` });
+        }
+      }
+
+      // Expiry alerts
+      if (p.expiryDate) {
+        const exp = new Date(p.expiryDate + 'T00:00:00');
+        if (!isNaN(exp.getTime())) {
+          const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+          if (diffDays < 0) {
+            alerts.push({ level: 'danger', title: p.name, desc: `သက်တမ်းကုန်ပြီး (${p.expiryDate})` });
+          } else if (diffDays <= 30) {
+            alerts.push({ level: 'warn', title: p.name, desc: `${diffDays} ရက်အတွင်း သက်တမ်းကုန်မည်` });
+          }
+        }
+      }
+    });
+
+    if (alerts.length > 0) {
+      badge.textContent = alerts.length > 99 ? '99+' : String(alerts.length);
+      badge.classList.remove('hidden');
+      listEl.innerHTML = alerts.map(a => `
+        <div class="noti-item noti-${a.level}">
+          <span class="noti-dot"></span>
+          <div class="noti-text">
+            <div class="noti-title">${escapeHtml(a.title)}</div>
+            <div class="noti-desc">${escapeHtml(a.desc)}</div>
+          </div>
+        </div>
+      `).join('');
+    } else {
+      badge.classList.add('hidden');
+      listEl.innerHTML = '<div class="noti-empty">အသိပေးချက် မရှိသေးပါ။</div>';
+    }
+  }
+
+  /* =======================================================
+     RENDER TOP BAR & SIDEBAR
+     ======================================================= */
+  function renderTopBar() {
+    const header = document.getElementById('appTopNav');
+    if (!header) return;
+
+    const currentChannel = AppSession.getChannel();
+    const currentRole = AppSession.getRole();
+
+    header.innerHTML = `
+      <div class="top-nav-inner">
+        <div class="top-bar-left">
+          <button type="button" class="top-icon-btn menu-toggle-btn" id="btnMenuToggle" aria-label="မီနူးဖွင့်ရန်">
+            ${ICONS.menu}
+          </button>
+          <span class="status-dot ${navigator.onLine ? '' : 'offline'}" id="netStatusDot" title="Online"></span>
+          <div class="select-wrap channel-select-wrap">
+            <select id="channelSelect" class="channel-select" aria-label="အရောင်းလမ်းကြောင်း">
+              <option value="shop" ${currentChannel === 'shop' ? 'selected' : ''}>ဆိုင်အရောင်း</option>
+              <option value="online" ${currentChannel === 'online' ? 'selected' : ''}>Online</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="top-bar-actions">
+          <button type="button" class="top-icon-btn round" id="btnRefreshApp" title="ပြန်လည်စတင်ရန် (Refresh)" aria-label="Refresh">
+            ${ICONS.refresh}
+          </button>
+
+          <div class="popover-anchor">
+            <button type="button" class="top-icon-btn" id="btnNotiMenu" title="အသိပေးချက်များ" aria-label="Notifications">
+              ${ICONS.bell}
+              <span class="noti-badge hidden" id="notiBadge">0</span>
+            </button>
+            <div class="top-popover noti-popover hidden" id="notiPopover">
+              <div class="popover-header">
+                <span>အသိပေးချက်များ</span>
+                <a href="index.html" class="popover-link">စာရင်းကြည့်</a>
+              </div>
+              <div class="noti-list" id="notiList"></div>
+            </div>
+          </div>
+
+          <div class="popover-anchor">
+            <button type="button" class="top-icon-btn role-btn ${currentRole === 'staff' ? 'is-staff' : ''}" id="btnRoleMenu" title="Admin / Staff ပြောင်းရန်" aria-label="Account Role">
+              ${ICONS.user}
+            </button>
+            <div class="top-popover role-popover hidden" id="rolePopover">
+              <div class="popover-header">
+                <span>အသုံးပြုသူအဆင့်</span>
+              </div>
+              <div class="role-options">
+                <button type="button" class="role-opt-btn ${currentRole === 'admin' ? 'active' : ''}" data-role="admin">
+                  <div class="role-opt-title">Owner (Admin)</div>
+                  <div class="role-opt-desc">ဝယ်ဈေး၊ အမြတ်နှင့် အားလုံးကြည့်နိုင်</div>
+                </button>
+                <button type="button" class="role-opt-btn ${currentRole === 'staff' ? 'active' : ''}" data-role="staff">
+                  <div class="role-opt-title">Staff (ဝန်ထမ်း)</div>
+                  <div class="role-opt-desc">အရောင်းသီးသန့် (ဝယ်ဈေး/အမြတ် ဖျောက်ထားမည်)</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderSidebar() {
     const activeId = getActivePageId();
+    const roleInfo = ROLES[AppSession.getRole()];
+    const chLabel = AppSession.getChannelLabel();
 
     const sectionsHtml = MENU_SECTIONS.map(sec => {
       const itemsHtml = sec.items.map(item => {
@@ -105,8 +328,8 @@
           <div class="sb-user">
             <div class="sb-user-avatar">${ICONS.user}</div>
             <div>
-              <div class="sb-user-name">${BRAND.user}</div>
-              <div class="sb-user-role">${BRAND.role}</div>
+              <div class="sb-user-name" id="sbUserName">${roleInfo.name}</div>
+              <div class="sb-user-role" id="sbUserRole">${roleInfo.roleText} · ${chLabel}</div>
             </div>
           </div>
         </div>
@@ -118,9 +341,11 @@
     }
 
     document.body.classList.add('has-sidebar');
-    bindSidebarEvents();
   }
 
+  /* =======================================================
+     EVENTS
+     ======================================================= */
   function openSidebar() {
     document.getElementById('sbDrawer')?.classList.add('open');
     document.getElementById('sbBackdrop')?.classList.add('open');
@@ -133,22 +358,83 @@
     document.body.classList.remove('sb-lock');
   }
 
-  function bindSidebarEvents() {
-    const toggleBtn = document.getElementById('btnMenuToggle');
-    const closeBtn = document.getElementById('sbCloseBtn');
-    const backdrop = document.getElementById('sbBackdrop');
-    const drawer = document.getElementById('sbDrawer');
+  function closeAllPopovers() {
+    document.getElementById('notiPopover')?.classList.add('hidden');
+    document.getElementById('rolePopover')?.classList.add('hidden');
+  }
 
-    toggleBtn?.addEventListener('click', openSidebar);
-    closeBtn?.addEventListener('click', closeSidebar);
-    backdrop?.addEventListener('click', closeSidebar);
+  function bindEvents() {
+    document.getElementById('btnMenuToggle')?.addEventListener('click', openSidebar);
+    document.getElementById('sbCloseBtn')?.addEventListener('click', closeSidebar);
+    document.getElementById('sbBackdrop')?.addEventListener('click', closeSidebar);
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeSidebar();
+    // Channel Switcher (Shop / Online)
+    document.getElementById('channelSelect')?.addEventListener('change', (e) => {
+      AppSession.setChannel(e.target.value);
     });
 
-    // Collapsible sections
-    drawer?.addEventListener('click', (e) => {
+    // Refresh Button
+    const refreshBtn = document.getElementById('btnRefreshApp');
+    refreshBtn?.addEventListener('click', () => {
+      refreshBtn.classList.add('spinning');
+      setTimeout(() => window.location.reload(), 240);
+    });
+
+    // Notification Popover
+    document.getElementById('btnNotiMenu')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('notiPopover');
+      const wasHidden = pop.classList.contains('hidden');
+      closeAllPopovers();
+      if (wasHidden) {
+        loadNotifications();
+        pop.classList.remove('hidden');
+      }
+    });
+
+    // Role Switcher Popover
+    document.getElementById('btnRoleMenu')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('rolePopover');
+      const wasHidden = pop.classList.contains('hidden');
+      closeAllPopovers();
+      if (wasHidden) {
+        updateRolePopoverUI();
+        pop.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('rolePopover')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.role-opt-btn');
+      if (!btn) return;
+      AppSession.setRole(btn.dataset.role);
+      closeAllPopovers();
+    });
+
+    // Close popovers when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.popover-anchor')) {
+        closeAllPopovers();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSidebar();
+        closeAllPopovers();
+      }
+    });
+
+    // Online / Offline dot indicator
+    const updateNetDot = () => {
+      const dot = document.getElementById('netStatusDot');
+      if (dot) dot.classList.toggle('offline', !navigator.onLine);
+    };
+    window.addEventListener('online', updateNetDot);
+    window.addEventListener('offline', updateNetDot);
+
+    // Collapsible sidebar sections
+    document.getElementById('sbDrawer')?.addEventListener('click', (e) => {
       const secBtn = e.target.closest('.sb-section-toggle');
       if (!secBtn) return;
       const section = secBtn.closest('.sb-section');
@@ -157,5 +443,11 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', renderSidebar);
-})();
+  document.addEventListener('DOMContentLoaded', () => {
+    applyRoleClass(AppSession.getRole());
+    renderTopBar();
+    renderSidebar();
+    bindEvents();
+    loadNotifications();
+  });
+})(window);

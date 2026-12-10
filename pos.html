@@ -9,36 +9,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=5" />
-  <script src="sidebar.js?v=5" defer></script>
-  <script src="store.js?v=5" defer></script>
-  <script src="pos.js?v=5" defer></script>
+  <link rel="stylesheet" href="style.css?v=6" />
+  <script src="sidebar.js?v=6" defer></script>
+  <script src="store.js?v=6" defer></script>
+  <script src="pos.js?v=6" defer></script>
 </head>
 <body data-page="pos">
-  <!-- Shared Top Bar -->
-  <header class="top-nav">
-    <div class="top-nav-inner">
-      <div class="nav-left">
-        <button type="button" class="menu-toggle-btn" id="btnMenuToggle" aria-label="မီနူးဖွင့်ရန်">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
-        <div class="nav-brand">
-          <span class="brand-dot"></span>
-          <span>ငွေရှင်း (POS)</span>
-        </div>
-      </div>
-      <div class="nav-links">
-        <button type="button" class="nav-pill-btn" id="btnOpenHeld">
-          <span>ခေတ္တသိမ်း</span>
-          <span class="nav-badge" id="heldCountBadge">0</span>
-        </button>
-      </div>
-    </div>
-  </header>
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
 
   <main class="container pos-layout">
     <!-- LEFT COLUMN: Search + Barcode + Product Grid -->
@@ -90,7 +68,13 @@
             </svg>
             <h2>လက်ရှိ ဈေးခြင်း</h2>
           </div>
-          <button type="button" class="pill-btn pill-btn-xs" id="btnClearCart">အားလုံးဖယ်ရန်</button>
+          <div class="cart-header-actions">
+            <button type="button" class="pill-btn pill-btn-xs" id="btnOpenHeld">
+              <span>ခေတ္တသိမ်း</span>
+              <span class="nav-badge" id="heldCountBadge">0</span>
+            </button>
+            <button type="button" class="pill-btn pill-btn-xs" id="btnClearCart">ဖယ်ရန်</button>
+          </div>
         </div>
 
         <div class="wholesale-bar">

@@ -459,8 +459,13 @@
       return;
     }
 
+    const activeChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
+    const activeRole = window.AppSession ? window.AppSession.getRole() : 'admin';
+
     const orderPayload = {
       saleDate: getLocalTodayIso(),
+      channel: activeChannel,
+      soldByRole: activeRole,
       isWholesale: els.toggleWholesale.checked,
       isPending: els.togglePending.checked,
       paymentMethod,
@@ -516,6 +521,7 @@
       <div class="receipt-box">
         <div class="receipt-row"><span>ဘောင်ချာနံပါတ်</span><strong>${escapeHtml(order.id)}</strong></div>
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(order.saleDate))}</span></div>
+        <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
         <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}${order.isPending ? ' (Pending)' : ''}</span></div>
         ${order.customer.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}</span></div>` : ''}
         ${order.customer.note ? `<div class="receipt-row"><span>လိပ်စာ/မှတ်ချက်</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}
