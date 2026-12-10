@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=10" />
-  <script src="sidebar.js?v=10" defer></script>
-  <script src="store.js?v=10" defer></script>
-  <script src="pos.js?v=10" defer></script>
+  <link rel="stylesheet" href="style.css?v=12" />
+  <script src="sidebar.js?v=12" defer></script>
+  <script src="store.js?v=12" defer></script>
+  <script src="pos.js?v=12" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -175,6 +175,43 @@
               <input type="checkbox" id="togglePending" />
               <span class="slider"></span>
             </label>
+          </div>
+
+          <!-- Delivery Handoff Toggle -->
+          <div class="pending-row">
+            <span>Delivery အပ်မည် (ပါဆယ်မှတ်တမ်းထည့်)</span>
+            <label class="switch">
+              <input type="checkbox" id="toggleDeliveryHandoff" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="pos-deli-box hidden" id="posDeliBox">
+            <div class="form-group">
+              <label for="posDeliCarrier">Delivery အမည် *</label>
+              <input type="text" id="posDeliCarrier" class="form-control" list="posCarrierSuggestions" placeholder="ဥပမာ- Royal Express / ကိုယ်ပိုင်ကား" />
+              <datalist id="posCarrierSuggestions"></datalist>
+            </div>
+
+            <div class="form-row-2 mt-10">
+              <div class="form-group">
+                <label for="posDeliCod">COD ငွေကောက် (MMK)</label>
+                <input type="number" id="posDeliCod" class="form-control" min="0" step="any" value="0" />
+                <div class="deli-cod-quick">
+                  <button type="button" class="link-btn" id="btnCodZero">ငွေရှင်းပြီး (0)</button>
+                  <button type="button" class="link-btn" id="btnCodFull">စုစုပေါင်း</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="posDeliFee">Deli ခ (ပေးရမည့်နှုန်း)</label>
+                <input type="number" id="posDeliFee" class="form-control" min="0" step="any" value="0" />
+              </div>
+            </div>
+
+            <div class="form-group mt-10">
+              <label for="posDeliTracking">Tracking / ပါဆယ်နံပါတ် (ရွေးချယ်ရန်)</label>
+              <input type="text" id="posDeliTracking" class="form-control" placeholder="ဥပမာ- RE-123456" />
+            </div>
           </div>
 
           <div class="form-group mt-12">

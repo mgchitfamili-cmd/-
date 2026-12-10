@@ -39,9 +39,11 @@
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
     grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>',
+    truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>',
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
     receipt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M8 7h8"></path><path d="M8 11h8"></path><path d="M8 15h5"></path></svg>',
     cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>',
+    wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path></svg>',
     box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>',
     store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8h14v-8"></path></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
@@ -65,6 +67,7 @@
       title: 'အရောင်း',
       items: [
         { id: 'orders', label: 'အော်ဒါများ', href: 'orders.html', icon: 'receipt' },
+        { id: 'delivery', label: 'Delivery များ', href: 'delivery.html', icon: 'truck' },
         { id: 'customers', label: 'ဖောက်သည်များ', href: 'customers.html', icon: 'users' }
       ]
     },
@@ -73,6 +76,13 @@
       title: 'ကုန်ပစ္စည်း',
       items: [
         { id: 'products', label: 'ကုန်ပစ္စည်းများ', href: 'index.html', icon: 'box' }
+      ]
+    },
+    {
+      id: 'finance',
+      title: 'ငွေစာရင်း',
+      items: [
+        { id: 'expenses', label: 'အသုံးစရိတ်များ', href: 'expenses.html', icon: 'wallet' }
       ]
     }
   ];
@@ -145,6 +155,8 @@
     if (path.endsWith('pos.html')) return 'pos';
     if (path.endsWith('orders.html')) return 'orders';
     if (path.endsWith('customers.html')) return 'customers';
+    if (path.endsWith('delivery.html')) return 'delivery';
+    if (path.endsWith('expenses.html')) return 'expenses';
     return 'products';
   }
 
@@ -200,6 +212,21 @@
         }
       }
     });
+
+    // Overdue (> 7 days) Delivery Alerts
+    if (global.DeliveryStore) {
+      const deliveries = await global.DeliveryStore.getAll();
+      deliveries.forEach(d => {
+        if (global.DeliveryStore.isOverdue(d)) {
+          const days = global.DeliveryStore.getDaysSince(d.handedDate);
+          alerts.push({
+            level: 'danger',
+            title: `Delivery ရက်ကြာ (${d.carrier})`,
+            desc: `${d.customerName || d.id} — ${days} ရက်ကြာနေပြီ (မပို့ရသေး)`
+          });
+        }
+      });
+    }
 
     if (alerts.length > 0) {
       badge.textContent = alerts.length > 99 ? '99+' : String(alerts.length);

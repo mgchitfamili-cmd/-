@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0c3d26" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Delivery များ - POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=12" />
+  <script src="sidebar.js?v=12" defer></script>
+  <script src="store.js?v=12" defer></script>
+  <script src="delivery.js?v=12" defer></script>
+</head>
+<body data-page="delivery">
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
+
+  <main class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <div>
+        <div class="dash-eyebrow">အရောင်း · ပို့ဆောင်ရေး</div>
+        <h1 class="page-title">Delivery များ</h1>
+        <p class="page-subtitle">Deli အပ်ထားသော ပါဆယ်များ၊ COD ရရန်ကျန်၊ Deli ခ နှင့် ရက်ကြာ Complaint စာရင်း။</p>
+      </div>
+      <button class="btn-primary" id="btnAddDelivery" type="button">
+        <span>+</span>
+        <span>ပါဆယ်အသစ်ထည့်</span>
+      </button>
+    </header>
+
+    <!-- 4 KPI Cards -->
+    <section class="cust-kpi-grid">
+      <!-- 1. Pending COD Receivable (Dark Green) -->
+      <article class="metric-card metric-dark">
+        <div class="metric-top">
+          <span class="metric-label">COD ပြန်ရရန်ကျန်</span>
+          <span class="metric-badge-icon badge-dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiCodPending">MMK 0.00</div>
+        <div class="metric-sub" id="subCodPending">မရသေး 0 ပါဆယ်</div>
+      </article>
+
+      <!-- 2. Unpaid Deli Fee Payable (Peach) -->
+      <article class="metric-card metric-peach">
+        <div class="metric-top">
+          <span class="metric-label">Deli ခ ပေးရန်ကျန်</span>
+          <span class="metric-badge-icon badge-peach">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="1" y="3" width="15" height="13"></rect>
+              <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+              <circle cx="5.5" cy="18.5" r="2.5"></circle>
+              <circle cx="18.5" cy="18.5" r="2.5"></circle>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiFeeUnpaid">MMK 0.00</div>
+        <div class="metric-sub" id="subFeeUnpaid">မရှင်းသေး 0 ပါဆယ်</div>
+      </article>
+
+      <!-- 3. Active & Overdue (> 7 days) -->
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">ပို့ဆဲ / ရက်ကြာ (&gt; ၇ ရက်)</span>
+          <span class="metric-badge-icon badge-soft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiInTransit">0</div>
+        <div class="metric-sub" id="subOverdueCount">ရက်ကြာ 0 ပါဆယ်</div>
+      </article>
+
+      <!-- 4. Returned & Complaints -->
+      <article class="metric-card metric-mint">
+        <div class="metric-top">
+          <span class="metric-label">Return &amp; Complaint</span>
+          <span class="metric-badge-icon badge-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiReturned">0</div>
+        <div class="metric-sub" id="subComplaintsCount">Complaint 0 ခု</div>
+      </article>
+    </section>
+
+    <!-- Per-Carrier Settlement Summary Strip -->
+    <section class="carrier-summary-strip hidden" id="carrierSummaryStrip"></section>
+
+    <!-- Filter Toolbar -->
+    <section class="card toolbar-card">
+      <div class="orders-filter-stack">
+        <!-- Search -->
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="deliSearchInput" class="pill-input" placeholder="ဖောက်သည်၊ ဖုန်း၊ Tracking၊ ဘောင်ချာ သို့မဟုတ် Complaint ရှာရန်..." />
+        </div>
+
+        <!-- Quick Settlement & Alert Filter Chips -->
+        <div class="deli-chip-row" id="deliQuickFilters">
+          <button type="button" class="deli-chip active" data-qfilter="all">အားလုံး</button>
+          <button type="button" class="deli-chip" data-qfilter="cod_unpaid">COD မရသေး</button>
+          <button type="button" class="deli-chip" data-qfilter="fee_unpaid">Deli ခ မရှင်းသေး</button>
+          <button type="button" class="deli-chip chip-danger" data-qfilter="overdue">ရက်ကြာ (≥ ၇ ရက်)</button>
+          <button type="button" class="deli-chip" data-qfilter="complaint">Complaint ရှိ</button>
+        </div>
+
+        <!-- Dropdowns & Date Filter -->
+        <div class="deli-filter-grid">
+          <div class="select-wrap order-filter-select">
+            <select id="deliCarrierFilter" class="pill-select full-width">
+              <option value="ALL">Deli အားလုံး</option>
+            </select>
+          </div>
+
+          <div class="select-wrap order-filter-select">
+            <select id="deliStatusFilter" class="pill-select full-width">
+              <option value="ALL">အခြေအနေအားလုံး</option>
+              <option value="handed">အပ်ပြီး (Handed)</option>
+              <option value="delivering">ပို့ဆဲ (Delivering)</option>
+              <option value="delivered">ပို့ပြီး (Delivered)</option>
+              <option value="returned">Return ဖြစ်</option>
+            </select>
+          </div>
+
+          <div class="select-wrap order-filter-select">
+            <select id="deliDatePreset" class="pill-select full-width">
+              <option value="ALL">ရက်စွဲ- အားလုံး</option>
+              <option value="TODAY">ယနေ့ အပ်ထားသော</option>
+              <option value="7DAYS">လွန်ခဲ့သော ၇ ရက်</option>
+              <option value="30DAYS">လွန်ခဲ့သော ၃၀ ရက်</option>
+            </select>
+          </div>
+
+          <button class="pill-btn order-csv-btn" id="btnExportDeliCsv" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>CSV ထုတ်ယူရန်</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Delivery Records Table -->
+    <section class="card table-card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>ပါဆယ် / အပ်သည့်ရက်</th>
+              <th>Deli &amp; ဖောက်သည်</th>
+              <th class="text-right">COD ငွေကောက်</th>
+              <th class="text-right">Deli ခ</th>
+              <th>အခြေအနေ &amp; Complaint</th>
+              <th class="text-right">လုပ်ဆောင်ချက်များ</th>
+            </tr>
+          </thead>
+          <tbody id="deliveryTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <div class="footer-count" id="deliCountText">0 ပါဆယ်</div>
+        <div class="pagination-controls">
+          <button class="pill-btn pill-btn-sm" id="btnPrevDeliPage" type="button">ယခင်</button>
+          <span class="page-info" id="deliPageInfoText">စာမျက်နှာ 1 / 1</span>
+          <button class="pill-btn pill-btn-sm" id="btnNextDeliPage" type="button">နောက်</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit Delivery & Complaint Modal -->
+  <div class="modal-backdrop" id="deliveryModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title" id="deliModalTitle">ပါဆယ်အသစ် ထည့်ရန်</h2>
+        <button class="modal-close" type="button" data-close="deliveryModal">&times;</button>
+      </div>
+      <form id="deliveryForm">
+        <div class="modal-body">
+          <input type="hidden" id="editDeliId" />
+          <div class="form-grid">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fDeliCarrier">Delivery အမည် *</label>
+                <input type="text" id="fDeliCarrier" class="form-control" list="deliCarrierList" required placeholder="ဥပမာ- Royal Express" />
+                <datalist id="deliCarrierList"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="fDeliDate">အပ်သည့်ရက်စွဲ *</label>
+                <input type="date" id="fDeliDate" class="form-control" required />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fDeliTracking">Tracking / ပါဆယ်နံပါတ်</label>
+                <input type="text" id="fDeliTracking" class="form-control" placeholder="ဥပမာ- RE-998877" />
+              </div>
+              <div class="form-group">
+                <label for="fDeliOrderId">ဘောင်ချာနံပါတ် (ရှိလျှင်)</label>
+                <input type="text" id="fDeliOrderId" class="form-control" placeholder="ဥပမာ- INV-123456" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fDeliCustName">ဖောက်သည်အမည် *</label>
+                <input type="text" id="fDeliCustName" class="form-control" required placeholder="ဖောက်သည်အမည်" />
+              </div>
+              <div class="form-group">
+                <label for="fDeliCustPhone">ဖုန်းနံပါတ်</label>
+                <input type="tel" id="fDeliCustPhone" class="form-control" placeholder="09..." />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fDeliAddress">လိပ်စာ / ပစ္စည်းအကြောင်းအရာ</label>
+              <input type="text" id="fDeliAddress" class="form-control" placeholder="မြို့နယ်၊ လိပ်စာ..." />
+            </div>
+
+            <div class="form-group">
+              <label for="fDeliItemsSummary">ပါဆယ်ထဲပါသော ပစ္စည်းများ</label>
+              <input type="text" id="fDeliItemsSummary" class="form-control" placeholder="ဥပမာ- ပုဇွန်ခြောက် 10 သားထုပ် × 2" />
+            </div>
+
+            <!-- Status -->
+            <div class="form-group">
+              <label for="fDeliStatus">ပါဆယ် အခြေအနေ</label>
+              <select id="fDeliStatus" class="form-control">
+                <option value="handed">အပ်ပြီး (Handed)</option>
+                <option value="delivering">ပို့ဆဲ (Delivering)</option>
+                <option value="delivered">ပို့ပြီး (Delivered)</option>
+                <option value="returned">Return ဖြစ် (Returned)</option>
+              </select>
+            </div>
+
+            <!-- COD & Deli Fee Settlement Box -->
+            <div class="form-section-box">
+              <div class="section-box-title">COD ငွေကောက် နှင့် Deli ခ စာရင်း</div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="fDeliCod">COD ငွေကောက် (MMK)</label>
+                  <input type="number" id="fDeliCod" class="form-control" min="0" step="any" value="0" />
+                  <label class="inline-check mt-8">
+                    <input type="checkbox" id="fDeliCodReceived" />
+                    <span>Deli ဆီက COD ရပြီးပြီ</span>
+                  </label>
+                </div>
+                <div class="form-group">
+                  <label for="fDeliFee">Deli ခ ပေးရမည့်ငွေ (MMK)</label>
+                  <input type="number" id="fDeliFee" class="form-control" min="0" step="any" value="0" />
+                  <label class="inline-check mt-8">
+                    <input type="checkbox" id="fDeliFeePaid" />
+                    <span>Deli ခ ရှင်းပြီးပြီ</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Complaint Box -->
+            <div class="form-group">
+              <label for="fDeliComplaint">ရက်ကြာ / Complaint မှတ်ချက်</label>
+              <textarea id="fDeliComplaint" class="form-textarea" rows="3" placeholder="ဥပမာ- ၇ ရက်ကျော်နေလို့ Deli ဖုန်းဆက်မေးထားသည် / ဖောက်သည်ဖုန်းမကိုင်..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" data-close="deliveryModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save">သိမ်းဆည်းမည်</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>

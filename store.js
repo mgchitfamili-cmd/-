@@ -11,8 +11,32 @@
     PRODUCTS: 'pos_products_v3',
     ORDERS: 'pos_orders_v1',
     CUSTOMERS: 'pos_customers_v1',
-    HELD: 'pos_held_carts_v1'
+    HELD: 'pos_held_carts_v1',
+    DELIVERIES: 'pos_deliveries_v1',
+    CARRIERS: 'pos_carriers_v1',
+    EXPENSES: 'pos_expenses_v1',
+    EXPENSE_CATS: 'pos_expense_cats_v1'
   };
+
+  const DEFAULT_EXPENSE_CATS = [
+    'ကုန်ကြမ်း / ဈေးဝယ်စရိတ်',
+    'ထုပ်ပိုးပစ္စည်း (အိတ် / စတစ်ကာ)',
+    'ပို့ဆောင်ခ / ကားဆီခ',
+    'ဝန်ထမ်းလစာ',
+    'ဆိုင်ခန်းငှားခ',
+    'မီတာခ / ရေဖိုး / အင်တာနက်',
+    'ကြော်ငြာခ / Boost',
+    'စားသောက်စရိတ်',
+    'အထွေထွေ'
+  ];
+
+  const DEFAULT_CARRIERS = [
+    'ကိုယ်ပိုင်ကား',
+    'Royal Express',
+    'Ninja Van',
+    'J&T Express',
+    'YGN Express'
+  ];
 
   const DEFAULT_PRODUCTS = [
     {
@@ -452,8 +476,214 @@
     }
   };
 
+
+  const OVERDUE_DAYS = 7;
+
+  function getLocalIsoDate(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function calcDaysSince(isoDate) {
+    if (!isoDate) return 0;
+    const start = new Date(isoDate + 'T00:00:00');
+    if (isNaN(start.getTime())) return 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.floor((today - start) / (1000 * 60 * 60 * 24)));
+  }
+
+  function normalizeDelivery(d) {
+    const validStatuses = ['handed', 'delivering', 'delivered', 'returned'];
+    const status = validStatuses.includes(d.status) ? d.status : 'handed';
+    const codAmount = Math.max(0, Number(d.codAmount) || 0);
+    const deliFee = Math.max(0, Number(d.deliFee) || 0);
+    return {
+      id: d.id || ('DEL-' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 10)),
+      orderId: String(d.orderId || '').trim(),
+      trackingNo: String(d.trackingNo || '').trim(),
+      carrier: String(d.carrier || '').trim() || 'ကိုယ်ပိုင်ကား',
+      handedDate: String(d.handedDate || getLocalIsoDate()).trim(),
+      customerName: String(d.customerName || '').trim(),
+      customerPhone: String(d.customerPhone || '').trim(),
+      customerAddress: String(d.customerAddress || '').trim(),
+      itemsSummary: String(d.itemsSummary || '').trim(),
+      items: Array.isArray(d.items) ? d.items : [],
+      codAmount,
+      codReceived: codAmount > 0 ? Boolean(d.codReceived) : false,
+      codReceivedAt: d.codReceivedAt || '',
+      deliFee,
+      feePaid: deliFee > 0 ? Boolean(d.feePaid) : false,
+      feePaidAt: d.feePaidAt || '',
+      status,
+      stockRestored: Boolean(d.stockRestored),
+      complaint: String(d.complaint || '').trim(),
+      createdAt: Number(d.createdAt) || Date.now(),
+      updatedAt: Number(d.updatedAt) || Date.now()
+    };
+  }
+
+  const DeliveryStore = {
+    OVERDUE_DAYS,
+
+    getDaysSince: calcDaysSince,
+
+    isOverdue(delivery) {
+      if (!delivery) return false;
+      if (delivery.status === 'delivered' || delivery.status === 'returned') return false;
+      return calcDaysSince(delivery.handedDate) >= OVERDUE_DAYS;
+    },
+
+    async getCarriers() {
+      const raw = localStorage.getItem(KEYS.CARRIERS);
+      if (!raw) {
+        writeJson(KEYS.CARRIERS, DEFAULT_CARRIERS);
+        return [...DEFAULT_CARRIERS];
+      }
+      const parsed = readJson(KEYS.CARRIERS, DEFAULT_CARRIERS);
+      return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_CARRIERS];
+    },
+
+    async addCarrier(name) {
+      const clean = String(name || '').trim();
+      if (!clean) return this.getCarriers();
+      const list = await this.getCarriers();
+      if (!list.some(c => c.toLowerCase() === clean.toLowerCase())) {
+        list.push(clean);
+        writeJson(KEYS.CARRIERS, list);
+      }
+      return list;
+    },
+
+    async getAll() {
+      const list = readJson(KEYS.DELIVERIES, []);
+      return Array.isArray(list) ? list.map(normalizeDelivery) : [];
+    },
+
+    async add(payload) {
+      const list = await this.getAll();
+      const record = normalizeDelivery({
+        ...payload,
+        id: payload.id || ('DEL-' + Date.now().toString().slice(-6)),
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+      list.unshift(record);
+      writeJson(KEYS.DELIVERIES, list);
+      if (record.carrier) await this.addCarrier(record.carrier);
+      return record;
+    },
+
+    async update(id, patch) {
+      const list = await this.getAll();
+      const idx = list.findIndex(d => d.id === id);
+      if (idx === -1) return null;
+      const updated = normalizeDelivery({
+        ...list[idx],
+        ...patch,
+        id: list[idx].id,
+        createdAt: list[idx].createdAt,
+        updatedAt: Date.now()
+      });
+      list[idx] = updated;
+      writeJson(KEYS.DELIVERIES, list);
+      if (updated.carrier) await this.addCarrier(updated.carrier);
+      return updated;
+    },
+
+    async remove(id) {
+      const list = (await this.getAll()).filter(d => d.id !== id);
+      writeJson(KEYS.DELIVERIES, list);
+      return list;
+    }
+  };
+
   global.ProductStore = ProductStore;
   global.CustomerStore = CustomerStore;
   global.OrderStore = OrderStore;
   global.HoldStore = HoldStore;
+
+  function normalizeExpense(e) {
+    return {
+      id: e.id || ('EXP-' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 10)),
+      date: String(e.date || getLocalIsoDate()).trim(),
+      amount: Math.max(0, Number(e.amount) || 0),
+      category: String(e.category || 'အထွေထွေ').trim(),
+      note: String(e.note || '').trim(),
+      channel: e.channel === 'online' ? 'online' : 'shop',
+      recordedBy: e.recordedBy === 'staff' ? 'staff' : 'admin',
+      createdAt: Number(e.createdAt) || Date.now(),
+      updatedAt: Number(e.updatedAt) || Date.now()
+    };
+  }
+
+  const ExpenseStore = {
+    async getCategories() {
+      const raw = localStorage.getItem(KEYS.EXPENSE_CATS);
+      if (!raw) {
+        writeJson(KEYS.EXPENSE_CATS, DEFAULT_EXPENSE_CATS);
+        return [...DEFAULT_EXPENSE_CATS];
+      }
+      const parsed = readJson(KEYS.EXPENSE_CATS, DEFAULT_EXPENSE_CATS);
+      return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_EXPENSE_CATS];
+    },
+
+    async addCategory(name) {
+      const clean = String(name || '').trim();
+      if (!clean) return this.getCategories();
+      const list = await this.getCategories();
+      if (!list.some(c => c.toLowerCase() === clean.toLowerCase())) {
+        list.push(clean);
+        writeJson(KEYS.EXPENSE_CATS, list);
+      }
+      return list;
+    },
+
+    async getAll() {
+      const list = readJson(KEYS.EXPENSES, []);
+      return Array.isArray(list) ? list.map(normalizeExpense) : [];
+    },
+
+    async add(payload) {
+      const list = await this.getAll();
+      const record = normalizeExpense({
+        ...payload,
+        id: payload.id || ('EXP-' + Date.now().toString().slice(-6)),
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+      list.unshift(record);
+      writeJson(KEYS.EXPENSES, list);
+      if (record.category) await this.addCategory(record.category);
+      return record;
+    },
+
+    async update(id, patch) {
+      const list = await this.getAll();
+      const idx = list.findIndex(e => e.id === id);
+      if (idx === -1) return null;
+      const updated = normalizeExpense({
+        ...list[idx],
+        ...patch,
+        id: list[idx].id,
+        createdAt: list[idx].createdAt,
+        updatedAt: Date.now()
+      });
+      list[idx] = updated;
+      writeJson(KEYS.EXPENSES, list);
+      if (updated.category) await this.addCategory(updated.category);
+      return updated;
+    },
+
+    async remove(id) {
+      const list = (await this.getAll()).filter(e => e.id !== id);
+      writeJson(KEYS.EXPENSES, list);
+      return list;
+    }
+  };
+
+  global.DeliveryStore = DeliveryStore;
+  global.ExpenseStore = ExpenseStore;
 })(window);

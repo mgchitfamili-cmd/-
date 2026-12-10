@@ -3600,3 +3600,448 @@ body.role-staff .admin-only-row {
     height: 6px;
   }
 }
+
+
+/* =========================================================
+   15. DELIVERY PAGE & POS DELIVERY HANDOFF
+   ========================================================= */
+.pos-deli-box {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f6f2e8;
+  border: 1px solid var(--border-color);
+}
+
+.deli-cod-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.carrier-summary-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.carrier-summary-pill {
+  flex: 0 0 auto;
+  min-width: 210px;
+  padding: 11px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.carrier-summary-pill:hover {
+  background: var(--bg-hover);
+}
+
+.carrier-summary-pill.active {
+  background: var(--cat-bg);
+  border-color: var(--green-mid);
+}
+
+.cs-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.cs-nums {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cs-nums strong {
+  color: var(--text-primary);
+}
+
+.deli-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.deli-chip {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-body);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.deli-chip:hover {
+  background: var(--bg-hover);
+}
+
+.deli-chip.active {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: #ffffff;
+}
+
+.deli-chip.chip-danger {
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.deli-chip.chip-danger.active {
+  background: var(--status-out-text);
+  border-color: var(--status-out-text);
+  color: #ffffff;
+}
+
+.deli-filter-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.row-overdue {
+  background-color: #fff6f4;
+}
+
+.row-overdue:hover {
+  background-color: #ffede9 !important;
+}
+
+.deli-items-sub {
+  font-size: 12px;
+  color: var(--text-body);
+  margin-top: 3px;
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settle-pill {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.12s ease;
+}
+
+.settle-pill:hover {
+  filter: brightness(0.95);
+}
+
+.settle-pill.paid {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  border-color: #bce4cd;
+}
+
+.settle-pill.unpaid {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+  border-color: #f3c1b9;
+}
+
+.settle-pill.warn {
+  background: var(--status-low-bg);
+  color: var(--status-low-text);
+  border-color: #ebd699;
+}
+
+.deli-status-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 140px;
+}
+
+.deli-inline-select {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.deli-inline-select.deli-st-handed {
+  background: #f0eee6;
+  color: var(--text-body);
+}
+
+.deli-inline-select.deli-st-delivering {
+  background: var(--weight-bg);
+  color: var(--weight-text);
+  border-color: #bfd6ec;
+}
+
+.deli-inline-select.status-ok {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  border-color: #bce4cd;
+}
+
+.deli-inline-select.status-out {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+  border-color: #f3c1b9;
+}
+
+.deli-complaint-preview {
+  font-size: 12px;
+  color: var(--danger-text);
+  background: #fff4f1;
+  border-left: 3px solid var(--status-out-dot);
+  padding: 4px 8px;
+  border-radius: 6px;
+  max-width: 220px;
+  word-break: break-word;
+}
+
+.inline-check {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px !important;
+  font-weight: 600;
+  color: var(--text-primary) !important;
+  cursor: pointer;
+  margin-bottom: 0 !important;
+}
+
+.inline-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green-dark);
+}
+
+@media (min-width: 768px) {
+  .deli-filter-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+
+/* =========================================================
+   16. EXPENSES PAGE (Matches Screenshots 17345 & 17347)
+   ========================================================= */
+.mt-16 { margin-top: 16px; }
+
+.exp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.exp-kpi-card {
+  min-height: 136px;
+}
+
+.exp-kpi-val {
+  font-size: 22px;
+  margin-top: auto;
+}
+
+.exp-filter-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exp-period-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.exp-period-btn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: transparent;
+  color: var(--text-body);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.exp-period-btn:hover {
+  background: var(--bg-hover);
+}
+
+.exp-period-btn.active {
+  background: var(--green-dark);
+  color: #ffffff;
+}
+
+.exp-sub-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.exp-sub-filters .search-box {
+  flex: 1 1 200px;
+}
+
+.exp-cat-filter-wrap {
+  flex: 1 1 160px;
+  max-width: 240px;
+}
+
+.exp-csv-btn {
+  flex-shrink: 0;
+}
+
+.exp-table {
+  min-width: 680px;
+}
+
+.exp-date-cell {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.exp-note-cell {
+  font-size: 13.5px;
+  color: var(--text-body);
+  max-width: 280px;
+  word-break: break-word;
+}
+
+.exp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 46px 16px;
+  color: var(--text-muted);
+  font-size: 14.5px;
+  text-align: center;
+}
+
+.exp-empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--cat-bg);
+  color: var(--green-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exp-empty-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Expense Modal (Matches 17347) */
+.exp-modal-box {
+  border-radius: 24px;
+}
+
+.exp-modal-header {
+  align-items: flex-start;
+  border-bottom: none;
+  padding-bottom: 8px;
+}
+
+.exp-modal-title {
+  font-size: 21px;
+  margin-top: 2px;
+}
+
+.exp-modal-close {
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+}
+
+.exp-save-btn {
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  border: none;
+  background: var(--green-dark);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.exp-save-btn:hover {
+  filter: brightness(1.07);
+}
+
+.exp-save-btn:active {
+  transform: scale(0.98);
+}
+
+.exp-save-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.exp-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+@media (min-width: 768px) {
+  .exp-kpi-val {
+    font-size: 26px;
+  }
+}
