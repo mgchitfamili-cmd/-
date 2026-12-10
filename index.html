@@ -9,25 +9,34 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="store.js?v=4" defer></script>
-  <script src="products.js?v=4" defer></script>
+  <script src="sidebar.js?v=5" defer></script>
+  <script src="store.js?v=5" defer></script>
+  <script src="products.js?v=5" defer></script>
 </head>
-<body>
+<body data-page="products">
   <!-- Shared Top Bar -->
-  <nav class="top-nav">
+  <header class="top-nav">
     <div class="top-nav-inner">
-      <div class="nav-brand">
-        <span class="brand-dot"></span>
-        <span>POS စနစ်</span>
+      <div class="nav-left">
+        <button type="button" class="menu-toggle-btn" id="btnMenuToggle" aria-label="မီနူးဖွင့်ရန်">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div class="nav-brand">
+          <span class="brand-dot"></span>
+          <span>စုံစုံမာမီ စားသောက်ကုန်</span>
+        </div>
       </div>
       <div class="nav-links">
-        <a href="pos.html" class="nav-link">အရောင်း (POS)</a>
-        <a href="index.html" class="nav-link active">ကုန်ပစ္စည်းများ</a>
+        <span class="nav-page-pill">ကုန်ပစ္စည်းများ</span>
       </div>
     </div>
-  </nav>
+  </header>
 
   <div class="container">
     <!-- Header -->
