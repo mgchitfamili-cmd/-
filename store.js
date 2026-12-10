@@ -15,8 +15,27 @@
     DELIVERIES: 'pos_deliveries_v1',
     CARRIERS: 'pos_carriers_v1',
     EXPENSES: 'pos_expenses_v1',
-    EXPENSE_CATS: 'pos_expense_cats_v1'
+    EXPENSE_CATS: 'pos_expense_cats_v1',
+    CITIES: 'pos_cities_v1'
   };
+
+  const DEFAULT_CITIES = [
+    'ရန်ကုန် (မြို့တွင်း)',
+    'သန်လျင်',
+    'မန္တလေး',
+    'နေပြည်တော်',
+    'ပဲခူး',
+    'တောင်ကြီး',
+    'မော်လမြိုင်',
+    'ပုသိမ်',
+    'ပြည်',
+    'မကွေး',
+    'မုံရွာ',
+    'မြစ်ကြီးနား',
+    'ထားဝယ်',
+    'မြိတ်',
+    'လားရှိုး'
+  ];
 
   const DEFAULT_EXPENSE_CATS = [
     'ကုန်ကြမ်း / ဈေးဝယ်စရိတ်',
@@ -508,6 +527,7 @@
       handedDate: String(d.handedDate || getLocalIsoDate()).trim(),
       customerName: String(d.customerName || '').trim(),
       customerPhone: String(d.customerPhone || '').trim(),
+      deliveryCity: String(d.deliveryCity || '').trim(),
       customerAddress: String(d.customerAddress || '').trim(),
       itemsSummary: String(d.itemsSummary || '').trim(),
       items: Array.isArray(d.items) ? d.items : [],
@@ -534,6 +554,27 @@
       if (!delivery) return false;
       if (delivery.status === 'delivered' || delivery.status === 'returned') return false;
       return calcDaysSince(delivery.handedDate) >= OVERDUE_DAYS;
+    },
+
+    async getCities() {
+      const raw = localStorage.getItem(KEYS.CITIES);
+      if (!raw) {
+        writeJson(KEYS.CITIES, DEFAULT_CITIES);
+        return [...DEFAULT_CITIES];
+      }
+      const parsed = readJson(KEYS.CITIES, DEFAULT_CITIES);
+      return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_CITIES];
+    },
+
+    async addCity(name) {
+      const clean = String(name || '').trim();
+      if (!clean) return this.getCities();
+      const list = await this.getCities();
+      if (!list.some(c => c.toLowerCase() === clean.toLowerCase())) {
+        list.push(clean);
+        writeJson(KEYS.CITIES, list);
+      }
+      return list;
     },
 
     async getCarriers() {
@@ -573,6 +614,7 @@
       list.unshift(record);
       writeJson(KEYS.DELIVERIES, list);
       if (record.carrier) await this.addCarrier(record.carrier);
+      if (record.deliveryCity) await this.addCity(record.deliveryCity);
       return record;
     },
 
@@ -590,6 +632,7 @@
       list[idx] = updated;
       writeJson(KEYS.DELIVERIES, list);
       if (updated.carrier) await this.addCarrier(updated.carrier);
+      if (updated.deliveryCity) await this.addCity(updated.deliveryCity);
       return updated;
     },
 

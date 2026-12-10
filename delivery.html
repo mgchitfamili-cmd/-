@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=12" />
-  <script src="sidebar.js?v=12" defer></script>
-  <script src="store.js?v=12" defer></script>
-  <script src="delivery.js?v=12" defer></script>
+  <link rel="stylesheet" href="style.css?v=13" />
+  <script src="sidebar.js?v=13" defer></script>
+  <script src="store.js?v=13" defer></script>
+  <script src="delivery.js?v=13" defer></script>
 </head>
 <body data-page="delivery">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -237,9 +237,16 @@
               </div>
             </div>
 
-            <div class="form-group">
-              <label for="fDeliAddress">လိပ်စာ / ပစ္စည်းအကြောင်းအရာ</label>
-              <input type="text" id="fDeliAddress" class="form-control" placeholder="မြို့နယ်၊ လိပ်စာ..." />
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fDeliCity">ပို့ရန်မြို့</label>
+                <input type="text" id="fDeliCity" class="form-control" list="deliCityList" placeholder="ဥပမာ- ရန်ကုန် / မန္တလေး" />
+                <datalist id="deliCityList"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="fDeliAddress">လိပ်စာ</label>
+                <input type="text" id="fDeliAddress" class="form-control" placeholder="ရပ်ကွက်၊ လမ်း..." />
+              </div>
             </div>
 
             <div class="form-group">

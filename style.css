@@ -4045,3 +4045,9 @@ body.role-staff .admin-only-row {
     font-size: 26px;
   }
 }
+
+.deli-box-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green-mid);
+}

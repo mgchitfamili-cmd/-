@@ -1,11 +1,14 @@
 /**
  * =========================================================
  * POS CHECKOUT CONTROLLER (pos.js)
- * Supports Simple Products & Variant Products (with per-variant barcode)
+ * Supports Simple & Variant Products + Direct Delivery Dropdown Linking
  * =========================================================
  */
 (function () {
   'use strict';
+
+  const CUSTOM_VAL = '__CUSTOM__';
+  const DIGITAL_PAYMENTS = ['KBZ Pay', 'Wave Pay', 'AYA Pay', 'CB Pay', 'Bank Transfer'];
 
   let products = [];
   let customers = [];
@@ -16,9 +19,9 @@
   let paymentMethod = 'Cash';
   let activeVariantProduct = null;
   let receivedManuallyEdited = false;
+  let deliCodManuallyEdited = false;
+  let deliFeeManuallyEdited = false;
   let toastTimer = null;
-
-  const DIGITAL_PAYMENTS = ['KBZ Pay', 'Wave Pay', 'AYA Pay', 'CB Pay', 'Bank Transfer'];
 
   const els = {
     searchInput: document.getElementById('posSearchInput'),
@@ -45,10 +48,20 @@
     custPhone: document.getElementById('custPhone'),
     custNote: document.getElementById('custNote'),
 
+    deliveryCity: document.getElementById('posDeliveryCity'),
+    deliveryCityCustom: document.getElementById('posDeliveryCityCustom'),
+    deliCarrierSelect: document.getElementById('posDeliCarrierSelect'),
+    deliCarrierCustom: document.getElementById('posDeliCarrierCustom'),
+    posDeliBox: document.getElementById('posDeliBox'),
+    posDeliCod: document.getElementById('posDeliCod'),
+    btnCodZero: document.getElementById('btnCodZero'),
+    btnCodFull: document.getElementById('btnCodFull'),
+    posDeliFee: document.getElementById('posDeliFee'),
+    posDeliTracking: document.getElementById('posDeliTracking'),
+
     paymentMethodGrid: document.getElementById('paymentMethodGrid'),
     txRefGroup: document.getElementById('txRefGroup'),
     inputTxRef: document.getElementById('inputTxRef'),
-    togglePending: document.getElementById('togglePending'),
     inputReceived: document.getElementById('inputReceived'),
     txtChange: document.getElementById('txtChange'),
     btnCheckout: document.getElementById('btnCheckout'),
@@ -130,6 +143,70 @@
 
   function makeCartKey(productId, variantId) {
     return variantId ? `${productId}__${variantId}` : productId;
+  }
+
+  function getSelectedDeliveryCity() {
+    if (!els.deliveryCity) return '';
+    if (els.deliveryCity.value === CUSTOM_VAL) {
+      return els.deliveryCityCustom.value.trim();
+    }
+    return els.deliveryCity.value.trim();
+  }
+
+  function getSelectedDeliveryCarrier() {
+    if (!els.deliCarrierSelect) return '';
+    if (els.deliCarrierSelect.value === CUSTOM_VAL) {
+      return els.deliCarrierCustom.value.trim();
+    }
+    return els.deliCarrierSelect.value.trim();
+  }
+
+  function isDeliverySelected() {
+    return Boolean(els.deliCarrierSelect && els.deliCarrierSelect.value !== '');
+  }
+
+  /* =======================================================
+     DELIVERY CITY & CARRIER DROPDOWNS
+     ======================================================= */
+  async function loadDeliveryDropdowns() {
+    if (!window.DeliveryStore) return;
+
+    // Cities
+    const cities = await DeliveryStore.getCities();
+    const prevCity = els.deliveryCity.value;
+    els.deliveryCity.innerHTML =
+      '<option value="">မြို့ ရွေးချယ်ရန်...</option>' +
+      cities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') +
+      `<option value="${CUSTOM_VAL}">+ အခြားမြို့ ထည့်ရန်...</option>`;
+    if (prevCity && (cities.includes(prevCity) || prevCity === CUSTOM_VAL)) {
+      els.deliveryCity.value = prevCity;
+    }
+
+    // Carriers
+    const carriers = await DeliveryStore.getCarriers();
+    const prevCarrier = els.deliCarrierSelect.value;
+    els.deliCarrierSelect.innerHTML =
+      '<option value="">မရွေးပါ (ဆိုင်ယူ)</option>' +
+      carriers.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') +
+      `<option value="${CUSTOM_VAL}">+ Delivery အသစ်ထည့်ရန်...</option>`;
+    if (prevCarrier && (carriers.includes(prevCarrier) || prevCarrier === CUSTOM_VAL)) {
+      els.deliCarrierSelect.value = prevCarrier;
+    }
+  }
+
+  function syncDeliveryBoxVisibility() {
+    const val = els.deliCarrierSelect.value;
+    const isCustom = val === CUSTOM_VAL;
+    els.deliCarrierCustom.classList.toggle('hidden', !isCustom);
+    if (isCustom) els.deliCarrierCustom.focus();
+
+    const active = val !== '';
+    els.posDeliBox.classList.toggle('hidden', !active);
+    if (active) {
+      deliCodManuallyEdited = false;
+      deliFeeManuallyEdited = false;
+      renderTotalsOnly();
+    }
   }
 
   /* =======================================================
@@ -300,6 +377,15 @@
       els.inputReceived.value = grandTotal;
     }
 
+    if (isDeliverySelected()) {
+      if (!deliCodManuallyEdited) {
+        els.posDeliCod.value = DIGITAL_PAYMENTS.includes(paymentMethod) ? 0 : grandTotal;
+      }
+      if (!deliFeeManuallyEdited) {
+        els.posDeliFee.value = delivery;
+      }
+    }
+
     const received = Math.max(0, Number(els.inputReceived.value) || 0);
     const change = Math.max(0, received - grandTotal);
 
@@ -440,11 +526,26 @@
     receivedManuallyEdited = false;
     els.inputReceived.value = 0;
     els.inputTxRef.value = '';
-    els.togglePending.checked = false;
+
     els.savedCustomerSelect.value = '';
     els.custName.value = '';
     els.custPhone.value = '';
     els.custNote.value = '';
+
+    els.deliveryCity.value = '';
+    els.deliveryCityCustom.value = '';
+    els.deliveryCityCustom.classList.add('hidden');
+
+    els.deliCarrierSelect.value = '';
+    els.deliCarrierCustom.value = '';
+    els.deliCarrierCustom.classList.add('hidden');
+    els.posDeliBox.classList.add('hidden');
+    els.posDeliCod.value = 0;
+    els.posDeliFee.value = 0;
+    els.posDeliTracking.value = '';
+    deliCodManuallyEdited = false;
+    deliFeeManuallyEdited = false;
+
     renderExtraCharges();
     renderCart();
   }
@@ -459,6 +560,15 @@
       return;
     }
 
+    const chosenCity = getSelectedDeliveryCity();
+    const chosenCarrier = getSelectedDeliveryCarrier();
+
+    if (els.deliCarrierSelect.value === CUSTOM_VAL && !chosenCarrier) {
+      showToast('Delivery အမည် ရိုက်ထည့်ပါ');
+      els.deliCarrierCustom.focus();
+      return;
+    }
+
     const activeChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
     const activeRole = window.AppSession ? window.AppSession.getRole() : 'admin';
 
@@ -467,9 +577,12 @@
       channel: activeChannel,
       soldByRole: activeRole,
       isWholesale: els.toggleWholesale.checked,
-      isPending: els.togglePending.checked,
+      isPending: false,
+      status: 'completed',
       paymentMethod,
       txRef: els.inputTxRef.value.trim(),
+      deliveryCity: chosenCity,
+      deliveryCarrier: chosenCarrier,
       customer: {
         name: els.custName.value.trim(),
         phone: els.custPhone.value.trim(),
@@ -496,19 +609,49 @@
     const savedOrder = await OrderStore.add(orderPayload);
     products = await ProductStore.deductStock(cart);
 
+    // Only create a Delivery record when a Delivery carrier is selected
+    let savedDelivery = null;
+    if (chosenCarrier && window.DeliveryStore) {
+      const codVal = Math.max(0, Number(els.posDeliCod.value) || 0);
+      const feeVal = Math.max(0, Number(els.posDeliFee.value) || 0);
+      const itemsSummary = orderPayload.items.map(i => `${i.name} × ${i.qty}`).join(', ');
+
+      savedDelivery = await DeliveryStore.add({
+        orderId: savedOrder.id,
+        trackingNo: els.posDeliTracking.value.trim(),
+        carrier: chosenCarrier,
+        deliveryCity: chosenCity,
+        handedDate: orderPayload.saleDate,
+        customerName: orderPayload.customer.name || 'လက်လီဝယ်သူ',
+        customerPhone: orderPayload.customer.phone,
+        customerAddress: orderPayload.customer.note,
+        itemsSummary,
+        items: orderPayload.items,
+        codAmount: codVal,
+        codReceived: false,
+        deliFee: feeVal,
+        feePaid: false,
+        status: 'handed'
+      });
+      await loadDeliveryDropdowns();
+    } else if (chosenCity && window.DeliveryStore) {
+      await DeliveryStore.addCity(chosenCity);
+      await loadDeliveryDropdowns();
+    }
+
     if (orderPayload.customer.name || orderPayload.customer.phone) {
       await CustomerStore.save(orderPayload.customer);
       customers = await CustomerStore.getAll();
       renderCustomerDropdown();
     }
 
-    showReceiptModal(savedOrder);
+    showReceiptModal(savedOrder, savedDelivery);
     resetPosForm();
     renderCatalog();
-    showToast(orderPayload.isPending ? 'Pending ဘောင်ချာ သိမ်းပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
+    showToast(savedDelivery ? 'ငွေရှင်းပြီး Delivery စာရင်းထဲ ထည့်ပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
   }
 
-  function showReceiptModal(order) {
+  function showReceiptModal(order, deliveryRec = null) {
     const itemsHtml = order.items.map(i => `
       <div class="receipt-row">
         <span>${escapeHtml(i.name)} × ${i.qty}</span>
@@ -522,7 +665,9 @@
         <div class="receipt-row"><span>ဘောင်ချာနံပါတ်</span><strong>${escapeHtml(order.id)}</strong></div>
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(order.saleDate))}</span></div>
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
-        <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}${order.isPending ? ' (Pending)' : ''}</span></div>
+        ${order.deliveryCity ? `<div class="receipt-row"><span>ပို့ရန်မြို့</span><span>${escapeHtml(order.deliveryCity)}</span></div>` : ''}
+        ${deliveryRec ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(deliveryRec.carrier)}${deliveryRec.codAmount > 0 ? ' (COD: ' + formatMMK(deliveryRec.codAmount) + ')' : ' (COD မပါ)'}</span></div>` : ''}
+        <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}</span></div>
         ${order.customer.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}</span></div>` : ''}
         ${order.customer.note ? `<div class="receipt-row"><span>လိပ်စာ/မှတ်ချက်</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}
         <div class="receipt-divider"></div>
@@ -542,7 +687,7 @@
   }
 
   /* =======================================================
-     BARCODE SCANNER (Matches both Simple & Variant Barcodes)
+     BARCODE SCANNER
      ======================================================= */
   function scanBarcode() {
     const code = els.barcodeInput.value.trim();
@@ -728,6 +873,35 @@
       showToast('ဖောက်သည် သိမ်းဆည်းပြီးပါပြီ');
     });
 
+    // City Dropdown
+    els.deliveryCity.addEventListener('change', () => {
+      const isCustom = els.deliveryCity.value === CUSTOM_VAL;
+      els.deliveryCityCustom.classList.toggle('hidden', !isCustom);
+      if (isCustom) els.deliveryCityCustom.focus();
+    });
+
+    // Delivery Carrier Dropdown
+    els.deliCarrierSelect.addEventListener('change', syncDeliveryBoxVisibility);
+
+    els.posDeliCod.addEventListener('input', () => {
+      deliCodManuallyEdited = true;
+    });
+
+    els.posDeliFee.addEventListener('input', () => {
+      deliFeeManuallyEdited = true;
+    });
+
+    els.btnCodZero.addEventListener('click', () => {
+      deliCodManuallyEdited = true;
+      els.posDeliCod.value = 0;
+    });
+
+    els.btnCodFull.addEventListener('click', () => {
+      deliCodManuallyEdited = true;
+      const t = calculateTotals();
+      els.posDeliCod.value = t.grandTotal;
+    });
+
     // Payment Method
     els.paymentMethodGrid.addEventListener('click', (e) => {
       const btn = e.target.closest('.pay-btn');
@@ -737,6 +911,7 @@
         b.classList.toggle('active', b === btn);
       });
       els.txRefGroup.classList.toggle('hidden', !DIGITAL_PAYMENTS.includes(paymentMethod));
+      renderTotalsOnly();
     });
 
     // Checkout & Hold
@@ -758,6 +933,8 @@
         customerName: els.custName.value.trim(),
         customerPhone: els.custPhone.value.trim(),
         customerNote: els.custNote.value.trim(),
+        deliveryCity: getSelectedDeliveryCity(),
+        deliveryCarrier: getSelectedDeliveryCarrier(),
         isWholesale: els.toggleWholesale.checked,
         grandTotal: t.grandTotal
       });
@@ -793,6 +970,31 @@
         els.custPhone.value = h.customerPhone || '';
         els.custNote.value = h.customerNote || '';
         els.toggleWholesale.checked = Boolean(h.isWholesale);
+
+        if (h.deliveryCity) {
+          const hasCityOpt = [...els.deliveryCity.options].some(o => o.value === h.deliveryCity);
+          if (hasCityOpt) {
+            els.deliveryCity.value = h.deliveryCity;
+            els.deliveryCityCustom.classList.add('hidden');
+          } else {
+            els.deliveryCity.value = CUSTOM_VAL;
+            els.deliveryCityCustom.value = h.deliveryCity;
+            els.deliveryCityCustom.classList.remove('hidden');
+          }
+        }
+        if (h.deliveryCarrier) {
+          const hasCarOpt = [...els.deliCarrierSelect.options].some(o => o.value === h.deliveryCarrier);
+          if (hasCarOpt) {
+            els.deliCarrierSelect.value = h.deliveryCarrier;
+            els.deliCarrierCustom.classList.add('hidden');
+          } else {
+            els.deliCarrierSelect.value = CUSTOM_VAL;
+            els.deliCarrierCustom.value = h.deliveryCarrier;
+            els.deliCarrierCustom.classList.remove('hidden');
+          }
+          syncDeliveryBoxVisibility();
+        }
+
         heldCarts = await HoldStore.remove(id);
         updateHeldBadge();
         renderCatalog();
@@ -829,6 +1031,7 @@
     customers = await CustomerStore.getAll();
     heldCarts = await HoldStore.getAll();
 
+    await loadDeliveryDropdowns();
     updateCategoryOptions();
     renderCustomerDropdown();
     updateHeldBadge();

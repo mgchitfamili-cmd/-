@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=12" />
-  <script src="sidebar.js?v=12" defer></script>
-  <script src="store.js?v=12" defer></script>
-  <script src="pos.js?v=12" defer></script>
+  <link rel="stylesheet" href="style.css?v=13" />
+  <script src="sidebar.js?v=13" defer></script>
+  <script src="store.js?v=13" defer></script>
+  <script src="pos.js?v=13" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -149,51 +149,34 @@
             <label for="custNote">လိပ်စာ နှင့် မှတ်ချက်</label>
             <textarea id="custNote" class="form-textarea" rows="2" placeholder="လိပ်စာ၊ ပို့ဆောင်မည့်အချိန် သို့မဟုတ် မှတ်ချက်..."></textarea>
           </div>
-        </div>
 
-        <div class="pos-section-block">
-          <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
-          <div class="payment-grid" id="paymentMethodGrid">
-            <button type="button" class="pay-btn active" data-method="Cash">Cash</button>
-            <button type="button" class="pay-btn" data-method="KBZ Pay">KBZ Pay</button>
-            <button type="button" class="pay-btn" data-method="Wave Pay">Wave Pay</button>
-            <button type="button" class="pay-btn" data-method="AYA Pay">AYA Pay</button>
-            <button type="button" class="pay-btn" data-method="CB Pay">CB Pay</button>
-            <button type="button" class="pay-btn" data-method="Bank Transfer">Bank Transfer</button>
-            <button type="button" class="pay-btn" data-method="Card">Card</button>
-            <button type="button" class="pay-btn" data-method="Credit">Credit</button>
-          </div>
-
-          <div class="form-group mt-10 hidden" id="txRefGroup">
-            <label for="inputTxRef">ငွေလွှဲနံပါတ် နောက်ဆုံး ၆ လုံး (ရွေးချယ်ရန်)</label>
-            <input type="text" id="inputTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
-          </div>
-
-          <div class="pending-row">
-            <span>Pending ဘောင်ချာအဖြစ်သိမ်းမည်</span>
-            <label class="switch">
-              <input type="checkbox" id="togglePending" />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <!-- Delivery Handoff Toggle -->
-          <div class="pending-row">
-            <span>Delivery အပ်မည် (ပါဆယ်မှတ်တမ်းထည့်)</span>
-            <label class="switch">
-              <input type="checkbox" id="toggleDeliveryHandoff" />
-              <span class="slider"></span>
-            </label>
-          </div>
-
-          <div class="pos-deli-box hidden" id="posDeliBox">
+          <!-- Delivery City & Carrier Dropdowns under Customer -->
+          <div class="form-row-2 mt-10">
             <div class="form-group">
-              <label for="posDeliCarrier">Delivery အမည် *</label>
-              <input type="text" id="posDeliCarrier" class="form-control" list="posCarrierSuggestions" placeholder="ဥပမာ- Royal Express / ကိုယ်ပိုင်ကား" />
-              <datalist id="posCarrierSuggestions"></datalist>
+              <label for="posDeliveryCity">ပို့ရန်မြို့</label>
+              <div class="select-wrap full-width">
+                <select id="posDeliveryCity" class="form-control exp-select">
+                  <option value="">မြို့ ရွေးချယ်ရန်...</option>
+                </select>
+              </div>
+              <input type="text" id="posDeliveryCityCustom" class="form-control mt-8 hidden" placeholder="မြို့အမည် ရိုက်ထည့်ပါ..." />
             </div>
 
-            <div class="form-row-2 mt-10">
+            <div class="form-group">
+              <label for="posDeliCarrierSelect">Delivery</label>
+              <div class="select-wrap full-width">
+                <select id="posDeliCarrierSelect" class="form-control exp-select">
+                  <option value="">မရွေးပါ (ဆိုင်ယူ)</option>
+                </select>
+              </div>
+              <input type="text" id="posDeliCarrierCustom" class="form-control mt-8 hidden" placeholder="Delivery အမည် ရိုက်ထည့်ပါ..." />
+            </div>
+          </div>
+
+          <!-- Auto-shown Delivery Details when a Delivery Carrier is selected -->
+          <div class="pos-deli-box hidden" id="posDeliBox">
+            <div class="deli-box-hint">Delivery စာရင်းထဲ အလိုအလျောက် ထည့်သွင်းပေးမည်</div>
+            <div class="form-row-2 mt-8">
               <div class="form-group">
                 <label for="posDeliCod">COD ငွေကောက် (MMK)</label>
                 <input type="number" id="posDeliCod" class="form-control" min="0" step="any" value="0" />
@@ -212,6 +195,25 @@
               <label for="posDeliTracking">Tracking / ပါဆယ်နံပါတ် (ရွေးချယ်ရန်)</label>
               <input type="text" id="posDeliTracking" class="form-control" placeholder="ဥပမာ- RE-123456" />
             </div>
+          </div>
+        </div>
+
+        <div class="pos-section-block">
+          <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
+          <div class="payment-grid" id="paymentMethodGrid">
+            <button type="button" class="pay-btn active" data-method="Cash">Cash</button>
+            <button type="button" class="pay-btn" data-method="KBZ Pay">KBZ Pay</button>
+            <button type="button" class="pay-btn" data-method="Wave Pay">Wave Pay</button>
+            <button type="button" class="pay-btn" data-method="AYA Pay">AYA Pay</button>
+            <button type="button" class="pay-btn" data-method="CB Pay">CB Pay</button>
+            <button type="button" class="pay-btn" data-method="Bank Transfer">Bank Transfer</button>
+            <button type="button" class="pay-btn" data-method="Card">Card</button>
+            <button type="button" class="pay-btn" data-method="Credit">Credit</button>
+          </div>
+
+          <div class="form-group mt-10 hidden" id="txRefGroup">
+            <label for="inputTxRef">ငွေလွှဲနံပါတ် နောက်ဆုံး ၆ လုံး (ရွေးချယ်ရန်)</label>
+            <input type="text" id="inputTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
           </div>
 
           <div class="form-group mt-12">
