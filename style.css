@@ -2800,3 +2800,212 @@ body.role-staff .admin-only-col,
 body.role-staff .admin-only-row {
   display: none !important;
 }
+
+
+/* =========================================================
+   12. ORDERS PAGE (Matches Screenshot)
+   ========================================================= */
+.btn-link-primary {
+  text-decoration: none;
+}
+
+.orders-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.kpi-card {
+  padding: 14px 16px;
+}
+
+.kpi-label {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.kpi-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-warn {
+  color: var(--status-low-text);
+}
+
+.orders-filter-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.orders-date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.date-mode-toggle {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  gap: 4px;
+}
+
+.date-mode-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.date-mode-btn.active {
+  background: var(--green-dark);
+  color: #ffffff;
+}
+
+.day-nav-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  height: 46px;
+}
+
+.day-step-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.day-step-btn:hover {
+  background: var(--bg-hover);
+}
+
+.day-step-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.day-picker-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 36px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.date-range-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.range-date-input {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.range-sep {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.orders-select-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.order-filter-select {
+  width: 100%;
+}
+
+.order-csv-btn {
+  width: 100%;
+}
+
+.badge-sm {
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.order-cust-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cashier-pill {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: #f0eee6;
+  color: var(--text-body);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.order-pay-method {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.icon-btn.btn-ok {
+  border-color: #b7e3c7;
+  color: var(--status-ok-text);
+}
+
+.icon-btn.btn-ok:hover {
+  background: var(--status-ok-bg);
+}
+
+@media (min-width: 768px) {
+  .kpi-value {
+    font-size: 20px;
+  }
+
+  .orders-select-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

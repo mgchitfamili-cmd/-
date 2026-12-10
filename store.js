@@ -299,6 +299,25 @@
       return this.saveAll(all);
     },
 
+    async restoreStock(orderItems) {
+      const all = await this.getAll();
+      (orderItems || []).forEach(ci => {
+        const p = all.find(x => x.id === ci.productId);
+        if (!p) return;
+        const qty = Number(ci.qty) || 0;
+        if (p.productType === 'variant' && ci.variantId) {
+          const v = p.variants.find(vx => vx.id === ci.variantId);
+          if (v) {
+            v.stock = Math.max(0, Number((v.stock + qty).toFixed(2)));
+          }
+          p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
+        } else {
+          p.stock = Math.max(0, Number((p.stock + qty).toFixed(2)));
+        }
+      });
+      return this.saveAll(all);
+    },
+
     normalizeProduct,
     normalizeVariant,
     calculateItemPrice,
@@ -336,20 +355,50 @@
     }
   };
 
+  function normalizeOrder(o) {
+    const status = o.status || (o.isPending ? 'pending' : 'completed');
+    return {
+      ...o,
+      status,
+      isPending: status === 'pending',
+      channel: o.channel === 'online' ? 'online' : 'shop',
+      soldByRole: o.soldByRole === 'staff' ? 'staff' : 'admin',
+      customer: o.customer || { name: '', phone: '', note: '' },
+      items: Array.isArray(o.items) ? o.items : []
+    };
+  }
+
   const OrderStore = {
     async getAll() {
-      return readJson(KEYS.ORDERS, []);
+      const list = readJson(KEYS.ORDERS, []);
+      return Array.isArray(list) ? list.map(normalizeOrder) : [];
     },
     async add(order) {
       const list = await this.getAll();
-      const newOrder = {
+      const status = order.status || (order.isPending ? 'pending' : 'completed');
+      const newOrder = normalizeOrder({
         id: 'INV-' + Date.now().toString().slice(-6),
         createdAt: Date.now(),
-        ...order
-      };
+        ...order,
+        status,
+        isPending: status === 'pending'
+      });
       list.unshift(newOrder);
       writeJson(KEYS.ORDERS, list);
       return newOrder;
+    },
+    async updateStatus(id, nextStatus) {
+      const list = await this.getAll();
+      const idx = list.findIndex(o => o.id === id);
+      if (idx === -1) return null;
+      list[idx] = normalizeOrder({
+        ...list[idx],
+        status: nextStatus,
+        isPending: nextStatus === 'pending',
+        updatedAt: Date.now()
+      });
+      writeJson(KEYS.ORDERS, list);
+      return list[idx];
     }
   };
 

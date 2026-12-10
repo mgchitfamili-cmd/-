@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>အော်ဒါများ - POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=7" />
+  <script src="sidebar.js?v=7" defer></script>
+  <script src="store.js?v=7" defer></script>
+  <script src="orders.js?v=7" defer></script>
+</head>
+<body data-page="orders">
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">အော်ဒါများ</h1>
+        <p class="page-subtitle">ရောင်းပြီးသော နှင့် ငွေပြန်အမ်းထားသော အော်ဒါများ။</p>
+      </div>
+      <a href="pos.html" class="btn-primary btn-link-primary">
+        <span>+</span>
+        <span>အရောင်းအသစ်</span>
+      </a>
+    </header>
+
+    <!-- Summary KPI Strip -->
+    <section class="orders-kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-label">စုစုပေါင်းအရောင်း</div>
+        <div class="kpi-value" id="kpiTotalSales">MMK 0.00</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">အော်ဒါအရေအတွက်</div>
+        <div class="kpi-value" id="kpiOrderCount">0</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Pending ကျန်ငွေ</div>
+        <div class="kpi-value kpi-warn" id="kpiPendingAmount">MMK 0.00</div>
+      </div>
+    </section>
+
+    <!-- Filter Toolbar (Matches Screenshot) -->
+    <section class="card toolbar-card orders-filter-card">
+      <div class="orders-filter-stack">
+        <!-- Search -->
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="orderSearchInput" class="pill-input" placeholder="ဖောက်သည်အမည်၊ ဖုန်း သို့မဟုတ် ဘောင်ချာနံပါတ် ရိုက်ပါ..." />
+        </div>
+
+        <!-- Date Mode Toggle & Date Navigator -->
+        <div class="orders-date-row">
+          <div class="date-mode-toggle" id="dateModeToggle">
+            <button type="button" class="date-mode-btn active" data-mode="day">တစ်ရက်</button>
+            <button type="button" class="date-mode-btn" data-mode="range">ရက်အကွာအဝေး</button>
+          </div>
+
+          <!-- Single Day Navigator: < [cal Dec 10, 2026] > -->
+          <div class="day-nav-box" id="singleDayNav">
+            <button type="button" class="day-step-btn" id="btnPrevDay" aria-label="ယခင်နေ့">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div class="day-picker-trigger">
+              <svg class="date-cal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span id="singleDayText"></span>
+              <input type="date" id="singleDayInput" class="date-native-input" />
+            </div>
+            <button type="button" class="day-step-btn" id="btnNextDay" aria-label="နောက်နေ့">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Date Range Inputs -->
+          <div class="date-range-box hidden" id="dateRangeNav">
+            <input type="date" id="rangeStartInput" class="range-date-input" aria-label="စတင်ရက်" />
+            <span class="range-sep">–</span>
+            <input type="date" id="rangeEndInput" class="range-date-input" aria-label="ပြီးဆုံးရက်" />
+          </div>
+        </div>
+
+        <!-- Status, Channel, Sort, CSV -->
+        <div class="orders-select-row">
+          <div class="select-wrap order-filter-select">
+            <select id="statusFilter" class="pill-select full-width">
+              <option value="ALL">အခြေအနေအားလုံး</option>
+              <option value="completed">ရောင်းပြီး (Completed)</option>
+              <option value="pending">Pending</option>
+              <option value="refunded">ငွေပြန်အမ်း (Refunded)</option>
+            </select>
+          </div>
+
+          <div class="select-wrap order-filter-select">
+            <select id="channelFilter" class="pill-select full-width">
+              <option value="ALL">လမ်းကြောင်းအားလုံး</option>
+              <option value="shop">ဆိုင်အရောင်း</option>
+              <option value="online">Online အရောင်း</option>
+            </select>
+          </div>
+
+          <div class="select-wrap order-filter-select">
+            <select id="orderSortSelect" class="pill-select full-width">
+              <option value="newest">အသစ်ဆုံး အရင်</option>
+              <option value="oldest">အဟောင်းဆုံး အရင်</option>
+              <option value="total_desc">ငွေပမာဏ (များ → နည်း)</option>
+              <option value="total_asc">ငွေပမာဏ (နည်း → များ)</option>
+            </select>
+          </div>
+
+          <button class="pill-btn order-csv-btn" id="btnExportOrdersCsv" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>CSV ထုတ်ယူရန်</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Orders Table -->
+    <section class="card table-card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>ဘောင်ချာ</th>
+              <th>ဖောက်သည်</th>
+              <th>ငွေကိုင်</th>
+              <th>ငွေပေးချေမှု</th>
+              <th class="text-right">စုစုပေါင်း</th>
+              <th class="text-right">အခြေအနေ</th>
+              <th class="text-right">လုပ်ဆောင်ချက်များ</th>
+            </tr>
+          </thead>
+          <tbody id="ordersTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <div class="footer-count" id="orderCountText">0 အော်ဒါ</div>
+        <div class="pagination-controls">
+          <button class="pill-btn pill-btn-sm" id="btnPrevOrderPage" type="button">ယခင်</button>
+          <span class="page-info" id="orderPageInfoText">စာမျက်နှာ 1 / 1</span>
+          <button class="pill-btn pill-btn-sm" id="btnNextOrderPage" type="button">နောက်</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Order Detail / Receipt Modal -->
+  <div class="modal-backdrop" id="orderDetailModal">
+    <div class="modal-box modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="orderDetailTitle">ဘောင်ချာအသေးစိတ်</h2>
+        <button class="modal-close" type="button" data-close="orderDetailModal">&times;</button>
+      </div>
+      <div class="modal-body" id="orderDetailBody"></div>
+      <div class="modal-footer" id="orderDetailFooter">
+        <button type="button" class="pill-btn" data-close="orderDetailModal">ပိတ်မည်</button>
+        <button type="button" class="btn-primary btn-save" id="btnPrintOrder">Print ထုတ်မည်</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>
