@@ -34,6 +34,7 @@
 
   const ICONS = {
     menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
@@ -248,6 +249,10 @@
             ${ICONS.refresh}
           </button>
 
+          <button type="button" class="top-icon-btn" id="btnInstallApp" title="App အဖြစ် Install လုပ်ရန်" aria-label="Install App">
+            ${ICONS.download}
+          </button>
+
           <div class="popover-anchor">
             <button type="button" class="top-icon-btn" id="btnNotiMenu" title="အသိပေးချက်များ" aria-label="Notifications">
               ${ICONS.bell}
@@ -458,11 +463,67 @@
     });
   }
 
+
+  /* =======================================================
+     PWA INSTALL & SERVICE WORKER
+     ======================================================= */
+  let deferredInstallPrompt = null;
+
+  function isRunningStandalone() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function isIosDevice() {
+    return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+  }
+
+  function initPWA() {
+    // Register Service Worker (required for Chrome PWA install)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const installBtn = document.getElementById('btnInstallApp');
+    if (installBtn && isRunningStandalone()) {
+      installBtn.classList.add('hidden');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (installBtn) installBtn.classList.add('hidden');
+    });
+
+    installBtn?.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          installBtn.classList.add('hidden');
+        }
+        deferredInstallPrompt = null;
+        return;
+      }
+
+      if (isIosDevice()) {
+        alert('iPad / iPhone မှာ App လိုတင်ရန်:\nSafari အောက်ခြေ (သို့) အပေါ်က Share (↑) ခလုတ်ကိုနှိပ်ပြီး "Add to Home Screen" ကို ရွေးပါ။');
+      } else {
+        alert('Chrome ညာဘက်အပေါ်က ⋮ (Menu) ကိုနှိပ်ပြီး "Add to Home screen" သို့မဟုတ် "Install app" ကို ရွေးပါ။');
+      }
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     applyRoleClass(AppSession.getRole());
     renderTopBar();
     renderSidebar();
     bindEvents();
     loadNotifications();
+    initPWA();
   });
 })(window);
