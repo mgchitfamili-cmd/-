@@ -1,6 +1,7 @@
 /**
  * =========================================================
  * PRODUCTS PAGE CONTROLLER (products.js)
+ * Supports Simple Products & Variant Products (with per-variant barcode)
  * =========================================================
  */
 (function () {
@@ -12,7 +13,6 @@
   let pendingImageBase64 = '';
   let toastTimer = null;
 
-  // DOM Cache
   const els = {
     tableBody: document.getElementById('productTableBody'),
     searchInput: document.getElementById('searchInput'),
@@ -35,36 +35,34 @@
     productForm: document.getElementById('productForm'),
 
     prodId: document.getElementById('prodId'),
-    prodSaleType: document.getElementById('prodSaleType'),
-    saleTypeGroup: document.getElementById('saleTypeGroup'),
+    prodType: document.getElementById('prodType'),
+    productTypeGroup: document.getElementById('productTypeGroup'),
     prodName: document.getElementById('prodName'),
-    prodBarcode: document.getElementById('prodBarcode'),
-    btnGenerateBarcode: document.getElementById('btnGenerateBarcode'),
-    prodSku: document.getElementById('prodSku'),
     prodCategory: document.getElementById('prodCategory'),
     categorySuggestions: document.getElementById('categorySuggestions'),
     prodExpiry: document.getElementById('prodExpiry'),
     expiryDisplayText: document.getElementById('expiryDisplayText'),
     btnClearExpiry: document.getElementById('btnClearExpiry'),
+    prodImageFile: document.getElementById('prodImageFile'),
+    imagePreview: document.getElementById('imagePreview'),
+    btnClearImage: document.getElementById('btnClearImage'),
+
+    simpleProductSection: document.getElementById('simpleProductSection'),
+    prodBarcode: document.getElementById('prodBarcode'),
+    btnGenerateBarcode: document.getElementById('btnGenerateBarcode'),
+    prodSku: document.getElementById('prodSku'),
     prodStock: document.getElementById('prodStock'),
     prodLowStock: document.getElementById('prodLowStock'),
     prodBuyPrice: document.getElementById('prodBuyPrice'),
     prodSellPrice: document.getElementById('prodSellPrice'),
     prodWholesalePrice: document.getElementById('prodWholesalePrice'),
-    prodImageFile: document.getElementById('prodImageFile'),
-    imagePreview: document.getElementById('imagePreview'),
-    btnClearImage: document.getElementById('btnClearImage'),
-
-    lblStock: document.getElementById('lblStock'),
-    lblLowStock: document.getElementById('lblLowStock'),
-    weightStockHint: document.getElementById('weightStockHint'),
-    priceSectionTitle: document.getElementById('priceSectionTitle'),
-    lblBuyPrice: document.getElementById('lblBuyPrice'),
-    lblSellPrice: document.getElementById('lblSellPrice'),
-    lblWholesalePrice: document.getElementById('lblWholesalePrice'),
-    lblTierTitle: document.getElementById('lblTierTitle'),
     tierList: document.getElementById('tierList'),
     btnAddTier: document.getElementById('btnAddTier'),
+
+    variantProductSection: document.getElementById('variantProductSection'),
+    variantEditorList: document.getElementById('variantEditorList'),
+    btnAddVariant: document.getElementById('btnAddVariant'),
+
     toast: document.getElementById('toast')
   };
 
@@ -80,21 +78,13 @@
     return (Number(val) || 0).toLocaleString('en-US');
   }
 
-  function formatStock(qty, saleType) {
-    const num = Number(qty) || 0;
-    if (saleType !== 'weight') return `${num} ခု`;
-    if (num >= 100) {
-      const viss = Math.floor(num / 100);
-      const rem = Number((num % 100).toFixed(2));
-      return rem > 0 ? `${viss} ပိဿာ ${rem} သား` : `${viss} ပိဿာ`;
-    }
-    return `${num} သား`;
-  }
-
-  function formatTierMin(minQty, saleType) {
-    if (saleType !== 'weight') return `${minQty} ခုအထက်`;
-    if (minQty >= 100 && minQty % 100 === 0) return `${minQty / 100} ပိဿာအထက်`;
-    return `${minQty} သားအထက်`;
+  function formatPriceRange(prices) {
+    const nums = prices.map(n => Number(n) || 0);
+    if (!nums.length) return formatMMK(0);
+    const min = Math.min(...nums);
+    const max = Math.max(...nums);
+    if (min === max) return formatMMK(min);
+    return `MMK ${formatShortMMK(min)} – ${formatShortMMK(max)}`;
   }
 
   function escapeHtml(str = '') {
@@ -130,17 +120,30 @@
     return { cls: '', label: `EXP: ${formatDisplayDate(isoDate)}` };
   }
 
-  function getStockStatus(stock, lowStockAt = 2) {
-    const qty = Number(stock) || 0;
-    const limit = Number(lowStockAt) || 0;
+  function getProductStockStatus(item) {
+    if (item.productType === 'variant' && item.variants.length) {
+      const totalStock = item.variants.reduce((s, v) => s + v.stock, 0);
+      if (totalStock <= 0) return { cls: 'status-out', text: 'ကုန်သွားပြီ' };
+      const anyLow = item.variants.some(v => v.stock <= 0 || (v.lowStockAt > 0 && v.stock <= v.lowStockAt));
+      if (anyLow) return { cls: 'status-low', text: 'နည်းနေ' };
+      return { cls: 'status-ok', text: 'လက်ကျန်ရှိ' };
+    }
+    const qty = Number(item.stock) || 0;
+    const limit = Number(item.lowStockAt) || 0;
     if (qty <= 0) return { cls: 'status-out', text: 'ကုန်သွားပြီ' };
     if (limit > 0 && qty <= limit) return { cls: 'status-low', text: 'နည်းနေ' };
     return { cls: 'status-ok', text: 'လက်ကျန်ရှိ' };
   }
 
   function generateEAN13() {
-    const existing = new Set(products.map(p => p.barcode).filter(Boolean));
-    for (let attempt = 0; attempt < 20; attempt++) {
+    const existing = ProductStore.collectAllBarcodes(products);
+    // Also avoid colliding with unsaved variant barcodes currently in the form
+    els.variantEditorList.querySelectorAll('.v-barcode').forEach(inp => {
+      if (inp.value.trim()) existing.add(inp.value.trim());
+    });
+    if (els.prodBarcode.value.trim()) existing.add(els.prodBarcode.value.trim());
+
+    for (let attempt = 0; attempt < 30; attempt++) {
       let base = '883';
       for (let i = 0; i < 9; i++) base += Math.floor(Math.random() * 10);
       let sum = 0;
@@ -153,39 +156,23 @@
   }
 
   /* =======================================================
-     SALE TYPE & TIER PRICING FORM UI
+     FORM TYPE SWITCHING, TIERS & VARIANTS
      ======================================================= */
-  function setSaleTypeUI(saleType) {
-    const isWeight = saleType === 'weight';
-    els.prodSaleType.value = isWeight ? 'weight' : 'unit';
+  function setProductTypeUI(type) {
+    const isVariant = type === 'variant';
+    els.prodType.value = isVariant ? 'variant' : 'simple';
 
-    els.saleTypeGroup.querySelectorAll('.segment-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.saleType === els.prodSaleType.value);
+    els.productTypeGroup.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.prodType === els.prodType.value);
     });
 
-    els.lblStock.textContent = isWeight ? 'လက်ကျန် (ကျပ်သား) *' : 'လက်ကျန် (ခု) *';
-    els.lblLowStock.textContent = isWeight ? 'နည်းနေသတိပေး (≤ သား)' : 'နည်းနေသတိပေး (≤ ခု)';
-    els.weightStockHint.classList.toggle('hidden', !isWeight);
+    els.simpleProductSection.classList.toggle('hidden', isVariant);
+    els.variantProductSection.classList.toggle('hidden', !isVariant);
 
-    els.priceSectionTitle.textContent = isWeight
-      ? 'ဈေးနှုန်းသတ်မှတ်ချက် (၁၀ ကျပ်သားနှုန်း)'
-      : 'ဈေးနှုန်းသတ်မှတ်ချက် (၁ ခုနှုန်း)';
-    els.lblBuyPrice.textContent = isWeight ? 'ဝယ်ဈေး (၁၀ သား / MMK)' : 'ဝယ်ဈေး (MMK)';
-    els.lblSellPrice.textContent = isWeight ? 'ပုံမှန်ရောင်းဈေး (၁၀ သား / MMK) *' : 'ပုံမှန်ရောင်းဈေး (MMK) *';
-    els.lblWholesalePrice.textContent = isWeight
-      ? 'ဖောက်သည်ဈေး (၁၀ သား / MMK - ရွေးချယ်ရန်)'
-      : 'ဖောက်သည်ဈေး (MMK - ရွေးချယ်ရန်)';
-    els.lblTierTitle.textContent = isWeight
-      ? 'အလေးချိန်အလိုက် ဈေးအဆင့် (ဥပမာ 50 သား, 100 သား)'
-      : 'အရေအတွက်အလိုက် ဈေးအဆင့် (ရွေးချယ်ရန်)';
-
-    // Update placeholders of existing tier inputs
-    els.tierList.querySelectorAll('.tier-row').forEach(row => {
-      const minInput = row.querySelector('.tier-min');
-      const priceInput = row.querySelector('.tier-price');
-      if (minInput) minInput.placeholder = isWeight ? 'အနည်းဆုံး (သား)' : 'အနည်းဆုံး (ခု)';
-      if (priceInput) priceInput.placeholder = isWeight ? '၁၀ သားနှုန်း (MMK)' : '၁ ခုနှုန်း (MMK)';
-    });
+    // Ensure at least one variant row exists when switching to variant mode
+    if (isVariant && !els.variantEditorList.querySelector('.variant-card')) {
+      appendVariantCard();
+    }
   }
 
   function renderTierRows(tiers = []) {
@@ -201,32 +188,93 @@
     const emptyEl = els.tierList.querySelector('.tier-empty');
     if (emptyEl) emptyEl.remove();
 
-    const isWeight = els.prodSaleType.value === 'weight';
     const row = document.createElement('div');
     row.className = 'tier-row';
     row.innerHTML = `
-      <input type="number" class="tier-input tier-min" min="1" step="any"
-        placeholder="${isWeight ? 'အနည်းဆုံး (သား)' : 'အနည်းဆုံး (ခု)'}"
-        value="${minQty !== '' ? escapeHtml(minQty) : ''}" />
-      <input type="number" class="tier-input tier-price" min="0" step="any"
-        placeholder="${isWeight ? '၁၀ သားနှုန်း (MMK)' : '၁ ခုနှုန်း (MMK)'}"
-        value="${price !== '' ? escapeHtml(price) : ''}" />
+      <input type="number" class="tier-input tier-min" min="1" step="1" placeholder="အနည်းဆုံး (ခု)" value="${minQty !== '' ? escapeHtml(minQty) : ''}" />
+      <input type="number" class="tier-input tier-price" min="0" step="any" placeholder="၁ ခုနှုန်း (MMK)" value="${price !== '' ? escapeHtml(price) : ''}" />
       <button type="button" class="tier-remove-btn" title="ဖယ်ရှားရန်">&times;</button>
     `;
     els.tierList.appendChild(row);
   }
 
   function collectTiersFromForm() {
-    const rows = els.tierList.querySelectorAll('.tier-row');
     const result = [];
-    rows.forEach(row => {
+    els.tierList.querySelectorAll('.tier-row').forEach(row => {
       const minQty = Number(row.querySelector('.tier-min')?.value) || 0;
       const price = Number(row.querySelector('.tier-price')?.value) || 0;
-      if (minQty > 0 && price > 0) {
-        result.push({ minQty, price });
-      }
+      if (minQty > 0 && price > 0) result.push({ minQty, price });
     });
     return result.sort((a, b) => a.minQty - b.minQty);
+  }
+
+  function appendVariantCard(v = {}) {
+    const card = document.createElement('div');
+    card.className = 'variant-card';
+    card.dataset.variantId = v.id || '';
+    card.innerHTML = `
+      <div class="variant-card-top">
+        <input type="text" class="form-control v-label" placeholder="အထုပ်အမည် (ဥပမာ- 500 တန်ထုပ် / 10 သားထုပ်)" value="${escapeHtml(v.label || '')}" />
+        <button type="button" class="tier-remove-btn v-remove-btn" title="ဖယ်ရှားရန်">&times;</button>
+      </div>
+      <div class="barcode-row mt-8">
+        <input type="text" class="barcode-input barcode-input-sm v-barcode" placeholder="အထုပ်ခွဲ ဘားကုဒ်" value="${escapeHtml(v.barcode || '')}" />
+        <button type="button" class="btn-generate btn-generate-sm v-gen-barcode">ဖန်တီးရန်</button>
+      </div>
+      <div class="variant-grid-3 mt-8">
+        <div>
+          <label class="mini-label">လက်ကျန် (ထုပ်)</label>
+          <input type="number" class="tier-input v-stock" min="0" step="1" value="${v.stock ?? 0}" />
+        </div>
+        <div>
+          <label class="mini-label">နည်းနေ (≤)</label>
+          <input type="number" class="tier-input v-low" min="0" step="1" value="${v.lowStockAt ?? 2}" />
+        </div>
+        <div>
+          <label class="mini-label">ဝယ်ဈေး</label>
+          <input type="number" class="tier-input v-buy" min="0" step="any" value="${v.buyPrice ?? 0}" />
+        </div>
+      </div>
+      <div class="form-row-2 mt-8">
+        <div>
+          <label class="mini-label">ပုံမှန်ရောင်းဈေး *</label>
+          <input type="number" class="tier-input v-sell" min="0" step="any" value="${v.sellPrice ?? 0}" />
+        </div>
+        <div>
+          <label class="mini-label">ဖောက်သည်ဈေး</label>
+          <input type="number" class="tier-input v-wholesale" min="0" step="any" placeholder="ရွေးချယ်ရန်" value="${v.wholesalePrice > 0 ? v.wholesalePrice : ''}" />
+        </div>
+      </div>
+    `;
+    els.variantEditorList.appendChild(card);
+  }
+
+  function renderVariantCards(variants = []) {
+    els.variantEditorList.innerHTML = '';
+    if (!variants.length) {
+      appendVariantCard();
+      return;
+    }
+    variants.forEach(v => appendVariantCard(v));
+  }
+
+  function collectVariantsFromForm() {
+    const list = [];
+    els.variantEditorList.querySelectorAll('.variant-card').forEach((card, idx) => {
+      const label = card.querySelector('.v-label')?.value.trim() || '';
+      if (!label) return;
+      list.push(ProductStore.normalizeVariant({
+        id: card.dataset.variantId || '',
+        label,
+        barcode: card.querySelector('.v-barcode')?.value.trim() || '',
+        stock: Number(card.querySelector('.v-stock')?.value) || 0,
+        lowStockAt: Number(card.querySelector('.v-low')?.value) || 0,
+        buyPrice: Number(card.querySelector('.v-buy')?.value) || 0,
+        sellPrice: Number(card.querySelector('.v-sell')?.value) || 0,
+        wholesalePrice: Number(card.querySelector('.v-wholesale')?.value) || 0
+      }, idx));
+    });
+    return list;
   }
 
   function updateExpiryDisplay() {
@@ -250,9 +298,7 @@
     const categories = [...new Set(products.map(p => (p.category || '').trim()).filter(Boolean))];
     els.categoryFilter.innerHTML = '<option value="ALL">အားလုံး</option>' +
       categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-    if (categories.includes(currentVal)) {
-      els.categoryFilter.value = currentVal;
-    }
+    if (categories.includes(currentVal)) els.categoryFilter.value = currentVal;
 
     els.categorySuggestions.innerHTML = categories
       .map(c => `<option value="${escapeHtml(c)}"></option>`)
@@ -267,12 +313,18 @@
 
     const list = products.filter(p => {
       const matchCat = cat === 'ALL' || p.category === cat;
-      const matchType = type === 'ALL' || p.saleType === type;
+      const matchType = type === 'ALL' || p.productType === type;
+      const variantMatch = Array.isArray(p.variants) && p.variants.some(v =>
+        (v.label || '').toLowerCase().includes(q) ||
+        (v.barcode || '').toLowerCase().includes(q) ||
+        (v.sku || '').toLowerCase().includes(q)
+      );
       const matchQ = !q ||
         (p.name || '').toLowerCase().includes(q) ||
         (p.sku || '').toLowerCase().includes(q) ||
         (p.barcode || '').toLowerCase().includes(q) ||
-        (p.category || '').toLowerCase().includes(q);
+        (p.category || '').toLowerCase().includes(q) ||
+        variantMatch;
       return matchCat && matchType && matchQ;
     });
 
@@ -314,26 +366,44 @@
     }
 
     els.tableBody.innerHTML = pageItems.map(item => {
-      const isWeight = item.saleType === 'weight';
-      const status = getStockStatus(item.stock, item.lowStockAt);
+      const isVariant = item.productType === 'variant';
+      const status = getProductStockStatus(item);
       const initial = (item.name || '?').trim().charAt(0).toUpperCase();
       const thumbHtml = item.image
         ? `<img src="${item.image}" alt="${escapeHtml(item.name)}" />`
         : `<span>${escapeHtml(initial)}</span>`;
 
-      const codeDisplay = [item.barcode, item.sku].filter(Boolean).join(' • ');
       const expInfo = getExpiryInfo(item.expiryDate);
       const expHtml = expInfo
         ? `<span class="expiry-tag ${expInfo.cls}">${escapeHtml(expInfo.label)}</span>`
         : '';
 
-      const rateSuffix = isWeight ? ' <span class="price-unit-label">/ ၁၀ သား</span>' : '';
+      const metaText = isVariant
+        ? item.variants.map(v => v.label).join(' • ')
+        : [item.barcode, item.sku].filter(Boolean).join(' • ');
+
+      const buyDisplay = isVariant
+        ? formatPriceRange(item.variants.map(v => v.buyPrice))
+        : formatMMK(item.buyPrice);
+
+      const sellDisplay = isVariant
+        ? formatPriceRange(item.variants.map(v => v.sellPrice))
+        : formatMMK(item.sellPrice);
+
       const subPriceParts = [];
-      if (item.wholesalePrice > 0) subPriceParts.push(`ဖောက်သည်: ${formatShortMMK(item.wholesalePrice)}`);
-      if (item.tiers && item.tiers.length > 0) subPriceParts.push(`အဆင့် ${item.tiers.length} ခု`);
+      if (!isVariant) {
+        if (item.wholesalePrice > 0) subPriceParts.push(`ဖောက်သည်: ${formatShortMMK(item.wholesalePrice)}`);
+        if (item.tiers && item.tiers.length > 0) subPriceParts.push(`အဆင့် ${item.tiers.length} ခု`);
+      } else {
+        const hasWh = item.variants.some(v => v.wholesalePrice > 0);
+        if (hasWh) subPriceParts.push('ဖောက်သည်ဈေး ပါဝင်');
+      }
+
       const subPriceHtml = subPriceParts.length
         ? `<div class="price-sub-info">${escapeHtml(subPriceParts.join(' • '))}</div>`
         : '';
+
+      const stockDisplay = isVariant ? `${item.stock} ထုပ်` : `${item.stock} ခု`;
 
       return `
         <tr data-id="${escapeHtml(item.id)}">
@@ -343,10 +413,10 @@
               <div>
                 <div class="product-name-row">
                   <span class="product-name">${escapeHtml(item.name)}</span>
-                  ${isWeight ? '<span class="type-badge">အလေးချိန်</span>' : ''}
+                  ${isVariant ? `<span class="type-badge">အထုပ်ခွဲ (${item.variants.length})</span>` : ''}
                 </div>
                 <div class="product-meta">
-                  ${codeDisplay ? `<span class="product-sku">${escapeHtml(codeDisplay)}</span>` : ''}
+                  ${metaText ? `<span class="product-sku">${escapeHtml(metaText)}</span>` : ''}
                   ${expHtml}
                 </div>
               </div>
@@ -357,16 +427,16 @@
           </td>
           <td class="text-right">
             <div class="stock-wrap">
-              <span class="stock-num">${escapeHtml(formatStock(item.stock, item.saleType))}</span>
+              <span class="stock-num">${escapeHtml(stockDisplay)}</span>
               <span class="status-pill ${status.cls}">
                 <span class="dot"></span>
                 <span>${status.text}</span>
               </span>
             </div>
           </td>
-          <td class="text-right price-buy">${formatMMK(item.buyPrice)}${rateSuffix}</td>
+          <td class="text-right price-buy">${buyDisplay}</td>
           <td class="text-right">
-            <div class="price-sell">${formatMMK(item.sellPrice)}${rateSuffix}</div>
+            <div class="price-sell">${sellDisplay}</div>
             ${subPriceHtml}
           </td>
           <td class="text-right">
@@ -424,8 +494,9 @@
     els.prodBarcode.value = '';
     els.prodExpiry.value = '';
     updateExpiryDisplay();
-    setSaleTypeUI('unit');
+    setProductTypeUI('simple');
     renderTierRows([]);
+    els.variantEditorList.innerHTML = '';
     pendingImageBase64 = '';
     els.imagePreview.innerHTML = 'ပုံမရှိ';
     openModal('productModal');
@@ -435,42 +506,68 @@
     const item = products.find(p => p.id === id);
     if (!item) return;
 
-    const isWeight = item.saleType === 'weight';
-    const unitLabel = isWeight ? ' (၁၀ သားနှုန်း)' : ' (၁ ခုနှုန်း)';
-    const status = getStockStatus(item.stock, item.lowStockAt);
-    const profit = (Number(item.sellPrice) || 0) - (Number(item.buyPrice) || 0);
+    const isVariant = item.productType === 'variant';
     const thumb = item.image
       ? `<img src="${item.image}" alt="" />`
       : `<span>${escapeHtml((item.name || '?').charAt(0).toUpperCase())}</span>`;
     const expiryText = item.expiryDate ? formatDisplayDate(item.expiryDate) : 'သက်တမ်းကုန်ရက် မရှိ';
 
-    const tiersHtml = item.tiers && item.tiers.length
-      ? `<div class="detail-tier-list">${item.tiers
-          .map(t => `<div>${escapeHtml(formatTierMin(t.minQty, item.saleType))} → ${formatMMK(t.price)}</div>`)
-          .join('')}</div>`
-      : 'မရှိပါ';
+    let bodyDetailHtml = '';
+    if (isVariant) {
+      const variantRows = item.variants.map(v => `
+        <div class="detail-variant-card">
+          <div class="detail-variant-top">
+            <strong>${escapeHtml(v.label)}</strong>
+            <span>လက်ကျန်: ${v.stock} ထုပ်</span>
+          </div>
+          <div class="detail-variant-meta">
+            <span>ဘားကုဒ်: ${escapeHtml(v.barcode || '-')}</span>
+          </div>
+          <div class="detail-variant-prices">
+            <span>ဝယ်: ${formatShortMMK(v.buyPrice)}</span>
+            <span>ရောင်း: <strong>${formatShortMMK(v.sellPrice)}</strong></span>
+            <span>ဖောက်သည်: ${v.wholesalePrice > 0 ? formatShortMMK(v.wholesalePrice) : '-'}</span>
+          </div>
+        </div>
+      `).join('');
+
+      bodyDetailHtml = `
+        <div class="detail-item"><span>ပုံစံ</span><span>အထုပ်ခွဲ (${item.variants.length} မျိုး)</span></div>
+        <div class="detail-item"><span>အမျိုးအစား</span><span>${escapeHtml(item.category || '-')}</span></div>
+        <div class="detail-item"><span>သက်တမ်းကုန်ရက်</span><span>${escapeHtml(expiryText)}</span></div>
+        <div class="detail-item"><span>စုစုပေါင်းလက်ကျန်</span><span>${item.stock} ထုပ်</span></div>
+        <div class="detail-variants-wrap">${variantRows}</div>
+      `;
+    } else {
+      const status = getProductStockStatus(item);
+      const profit = (Number(item.sellPrice) || 0) - (Number(item.buyPrice) || 0);
+      const tiersHtml = item.tiers && item.tiers.length
+        ? `<div class="detail-tier-list">${item.tiers.map(t => `<div>${t.minQty} ခုအထက် → ${formatMMK(t.price)}</div>`).join('')}</div>`
+        : 'မရှိပါ';
+
+      bodyDetailHtml = `
+        <div class="detail-item"><span>ဘားကုဒ်</span><span>${escapeHtml(item.barcode || '-')}</span></div>
+        <div class="detail-item"><span>SKU</span><span>${escapeHtml(item.sku || '-')}</span></div>
+        <div class="detail-item"><span>အမျိုးအစား</span><span>${escapeHtml(item.category || '-')}</span></div>
+        <div class="detail-item"><span>သက်တမ်းကုန်ရက်</span><span>${escapeHtml(expiryText)}</span></div>
+        <div class="detail-item"><span>လက်ကျန်</span><span>${item.stock} ခု (${status.text})</span></div>
+        <div class="detail-item"><span>ဝယ်ဈေး</span><span>${formatMMK(item.buyPrice)}</span></div>
+        <div class="detail-item"><span>ပုံမှန်ရောင်းဈေး</span><span>${formatMMK(item.sellPrice)}</span></div>
+        <div class="detail-item"><span>ဖောက်သည်ဈေး</span><span>${item.wholesalePrice > 0 ? formatMMK(item.wholesalePrice) : 'မသတ်မှတ်ပါ'}</span></div>
+        <div class="detail-item"><span>ဈေးအဆင့်များ</span><span>${tiersHtml}</span></div>
+        <div class="detail-item"><span>အမြတ် (၁ ခုလျှင်)</span><span class="detail-profit">${formatMMK(profit)}</span></div>
+      `;
+    }
 
     els.detailModalBody.innerHTML = `
       <div class="detail-header">
         <div class="product-thumb product-thumb-lg">${thumb}</div>
         <div>
           <div class="detail-name">${escapeHtml(item.name)}</div>
-          <div class="detail-sub">${escapeHtml(item.barcode || item.sku || 'ဘားကုဒ်မရှိပါ')}</div>
+          <div class="detail-sub">${escapeHtml(isVariant ? `အထုပ်ခွဲ ${item.variants.length} မျိုး` : (item.barcode || item.sku || 'ဘားကုဒ်မရှိပါ'))}</div>
         </div>
       </div>
-      <div class="detail-list">
-        <div class="detail-item"><span>ရောင်းချမှုပုံစံ</span><span>${isWeight ? 'အလေးချိန် (၁၀ သားနှုန်း)' : 'အရေအတွက် (Unit)'}</span></div>
-        <div class="detail-item"><span>ဘားကုဒ်</span><span>${escapeHtml(item.barcode || '-')}</span></div>
-        <div class="detail-item"><span>SKU</span><span>${escapeHtml(item.sku || '-')}</span></div>
-        <div class="detail-item"><span>အမျိုးအစား</span><span>${escapeHtml(item.category || '-')}</span></div>
-        <div class="detail-item"><span>သက်တမ်းကုန်ရက်</span><span>${escapeHtml(expiryText)}</span></div>
-        <div class="detail-item"><span>လက်ကျန်</span><span>${escapeHtml(formatStock(item.stock, item.saleType))} (${status.text})</span></div>
-        <div class="detail-item"><span>ဝယ်ဈေး${unitLabel}</span><span>${formatMMK(item.buyPrice)}</span></div>
-        <div class="detail-item"><span>ပုံမှန်ရောင်းဈေး${unitLabel}</span><span>${formatMMK(item.sellPrice)}</span></div>
-        <div class="detail-item"><span>ဖောက်သည်ဈေး${unitLabel}</span><span>${item.wholesalePrice > 0 ? formatMMK(item.wholesalePrice) : 'မသတ်မှတ်ပါ'}</span></div>
-        <div class="detail-item"><span>ဈေးအဆင့်များ</span><span>${tiersHtml}</span></div>
-        <div class="detail-item"><span>အမြတ်${unitLabel}</span><span class="detail-profit">${formatMMK(profit)}</span></div>
-      </div>
+      <div class="detail-list">${bodyDetailHtml}</div>
     `;
     openModal('detailModal');
   }
@@ -482,18 +579,26 @@
     els.modalTitle.textContent = 'ကုန်ပစ္စည်းပြင်ဆင်ရန်';
     els.prodId.value = item.id;
     els.prodName.value = item.name || '';
-    els.prodBarcode.value = item.barcode || '';
-    els.prodSku.value = item.sku || '';
+    els.prodCategory.value = item.category || '';
     els.prodExpiry.value = item.expiryDate || '';
     updateExpiryDisplay();
-    setSaleTypeUI(item.saleType || 'unit');
-    els.prodCategory.value = item.category || '';
-    els.prodStock.value = item.stock ?? 0;
-    els.prodLowStock.value = item.lowStockAt ?? 2;
-    els.prodBuyPrice.value = item.buyPrice ?? 0;
-    els.prodSellPrice.value = item.sellPrice ?? 0;
-    els.prodWholesalePrice.value = item.wholesalePrice > 0 ? item.wholesalePrice : '';
-    renderTierRows(item.tiers || []);
+
+    if (item.productType === 'variant') {
+      els.variantEditorList.innerHTML = '';
+      renderVariantCards(item.variants || []);
+      setProductTypeUI('variant');
+    } else {
+      els.prodBarcode.value = item.barcode || '';
+      els.prodSku.value = item.sku || '';
+      els.prodStock.value = item.stock ?? 0;
+      els.prodLowStock.value = item.lowStockAt ?? 2;
+      els.prodBuyPrice.value = item.buyPrice ?? 0;
+      els.prodSellPrice.value = item.sellPrice ?? 0;
+      els.prodWholesalePrice.value = item.wholesalePrice > 0 ? item.wholesalePrice : '';
+      renderTierRows(item.tiers || []);
+      setProductTypeUI('simple');
+    }
+
     pendingImageBase64 = item.image || '';
     els.imagePreview.innerHTML = pendingImageBase64 ? `<img src="${pendingImageBase64}" alt="" />` : 'ပုံမရှိ';
     els.prodImageFile.value = '';
@@ -503,12 +608,18 @@
   async function duplicateProduct(id) {
     const item = products.find(p => p.id === id);
     if (!item) return;
+
+    const clonedVariants = Array.isArray(item.variants)
+      ? item.variants.map((v, idx) => ({ ...v, id: '', barcode: '', sku: v.sku ? `${v.sku}-C` : '' }))
+      : [];
+
     const copy = ProductStore.normalizeProduct({
       ...item,
       id: '',
       name: `${item.name} (Copy)`,
       barcode: '',
-      sku: item.sku ? `${item.sku}-C` : '-C',
+      sku: item.sku ? `${item.sku}-C` : '',
+      variants: clonedVariants,
       createdAt: Date.now()
     });
     products.unshift(copy);
@@ -534,19 +645,25 @@
      IMPORT / EXPORT (CSV & EXCEL)
      ======================================================= */
   function exportCsv() {
-    const headers = ['Name', 'SaleType', 'Barcode', 'SKU', 'Category', 'ExpiryDate', 'Stock', 'BuyPrice', 'SellPrice', 'WholesalePrice'];
-    const rows = getFilteredProducts().map(p => [
-      p.name || '',
-      p.saleType || 'unit',
-      p.barcode || '',
-      p.sku || '',
-      p.category || '',
-      p.expiryDate || '',
-      p.stock ?? 0,
-      p.buyPrice ?? 0,
-      p.sellPrice ?? 0,
-      p.wholesalePrice ?? 0
-    ]);
+    const headers = ['Name', 'ProductType', 'Variant', 'Barcode', 'SKU', 'Category', 'ExpiryDate', 'Stock', 'BuyPrice', 'SellPrice', 'WholesalePrice'];
+    const rows = [];
+    getFilteredProducts().forEach(p => {
+      if (p.productType === 'variant' && p.variants.length) {
+        p.variants.forEach(v => {
+          rows.push([
+            p.name, 'variant', v.label, v.barcode || '', v.sku || '',
+            p.category || '', p.expiryDate || '', v.stock ?? 0,
+            v.buyPrice ?? 0, v.sellPrice ?? 0, v.wholesalePrice ?? 0
+          ]);
+        });
+      } else {
+        rows.push([
+          p.name, 'simple', '', p.barcode || '', p.sku || '',
+          p.category || '', p.expiryDate || '', p.stock ?? 0,
+          p.buyPrice ?? 0, p.sellPrice ?? 0, p.wholesalePrice ?? 0
+        ]);
+      }
+    });
 
     const csvContent = '\uFEFF' + [headers, ...rows]
       .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
@@ -577,27 +694,63 @@
 
       let added = 0;
       const now = Date.now();
+      const variantGroups = new Map();
+
       rows.forEach((row, idx) => {
-        const name = row.Name || row['အမည်'] || row['ကုန်ပစ္စည်း'] || '';
-        if (!String(name).trim()) return;
-        const saleTypeRaw = String(row.SaleType || row['ပုံစံ'] || 'unit').toLowerCase();
-        products.unshift(ProductStore.normalizeProduct({
-          id: 'p_' + (now + idx) + '_' + Math.random().toString(36).slice(2, 5),
-          name: String(name).trim(),
-          saleType: saleTypeRaw.includes('weight') || saleTypeRaw.includes('အလေး') ? 'weight' : 'unit',
-          barcode: String(row.Barcode || row['ဘားကုဒ်'] || '').trim(),
-          sku: String(row.SKU || '').trim(),
-          expiryDate: String(row.ExpiryDate || row['သက်တမ်းကုန်ရက်'] || '').trim(),
-          category: String(row.Category || row['အမျိုးအစား'] || 'အထွေထွေ').trim(),
-          stock: Number(row.Stock || row['လက်ကျန်'] || 0) || 0,
-          lowStockAt: 2,
-          buyPrice: Number(row.BuyPrice || row['ဝယ်ဈေး'] || 0) || 0,
-          sellPrice: Number(row.SellPrice || row['ရောင်းဈေး'] || 0) || 0,
-          wholesalePrice: Number(row.WholesalePrice || row['ဖောက်သည်ဈေး'] || 0) || 0,
-          tiers: [],
-          image: '',
-          createdAt: now + idx
-        }));
+        const name = String(row.Name || row['အမည်'] || row['ကုန်ပစ္စည်း'] || '').trim();
+        if (!name) return;
+        const variantLabel = String(row.Variant || row['အထုပ်ခွဲ'] || '').trim();
+        const category = String(row.Category || row['အမျိုးအစား'] || 'အထွေထွေ').trim();
+        const expiryDate = String(row.ExpiryDate || row['သက်တမ်းကုန်ရက်'] || '').trim();
+        const barcode = String(row.Barcode || row['ဘားကုဒ်'] || '').trim();
+        const sku = String(row.SKU || '').trim();
+        const stock = Number(row.Stock || row['လက်ကျန်'] || 0) || 0;
+        const buyPrice = Number(row.BuyPrice || row['ဝယ်ဈေး'] || 0) || 0;
+        const sellPrice = Number(row.SellPrice || row['ရောင်းဈေး'] || 0) || 0;
+        const wholesalePrice = Number(row.WholesalePrice || row['ဖောက်သည်ဈေး'] || 0) || 0;
+
+        if (variantLabel) {
+          if (!variantGroups.has(name)) {
+            variantGroups.set(name, {
+              name,
+              productType: 'variant',
+              category,
+              expiryDate,
+              variants: [],
+              createdAt: now + idx
+            });
+          }
+          variantGroups.get(name).variants.push({
+            label: variantLabel,
+            barcode,
+            sku,
+            stock,
+            lowStockAt: 2,
+            buyPrice,
+            sellPrice,
+            wholesalePrice
+          });
+        } else {
+          products.unshift(ProductStore.normalizeProduct({
+            name,
+            productType: 'simple',
+            barcode,
+            sku,
+            expiryDate,
+            category,
+            stock,
+            lowStockAt: 2,
+            buyPrice,
+            sellPrice,
+            wholesalePrice,
+            createdAt: now + idx
+          }));
+          added++;
+        }
+      });
+
+      variantGroups.forEach(group => {
+        products.unshift(ProductStore.normalizeProduct(group));
         added++;
       });
 
@@ -624,7 +777,7 @@
   function bindEvents() {
     els.btnAddProduct.addEventListener('click', openAddModal);
 
-    // Table Action Delegation (No inline onclick)
+    // Table Action Delegation
     els.tableBody.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-action]');
       if (!btn) return;
@@ -639,36 +792,58 @@
       else if (action === 'delete') deleteProduct(id);
     });
 
-    // Modal Close Buttons & Backdrop
+    // Modal Close
     document.querySelectorAll('[data-close]').forEach(btn => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
-
     [els.productModal, els.detailModal].forEach(modal => {
       modal.addEventListener('click', (e) => {
         if (e.target === modal) modal.classList.remove('open');
       });
     });
 
-    // Sale Type Switcher
-    els.saleTypeGroup.addEventListener('click', (e) => {
+    // Product Type Switcher
+    els.productTypeGroup.addEventListener('click', (e) => {
       const btn = e.target.closest('.segment-btn');
       if (!btn) return;
-      setSaleTypeUI(btn.dataset.saleType);
+      setProductTypeUI(btn.dataset.prodType);
     });
 
-    // Tier Pricing Add / Remove
+    // Simple Tier Pricing
     els.btnAddTier.addEventListener('click', () => appendTierRow());
     els.tierList.addEventListener('click', (e) => {
       const rmBtn = e.target.closest('.tier-remove-btn');
       if (!rmBtn) return;
       rmBtn.closest('.tier-row')?.remove();
-      if (!els.tierList.querySelector('.tier-row')) {
-        renderTierRows([]);
+      if (!els.tierList.querySelector('.tier-row')) renderTierRows([]);
+    });
+
+    // Variant Add / Remove / Per-Variant Barcode Generate
+    els.btnAddVariant.addEventListener('click', () => appendVariantCard());
+    els.variantEditorList.addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('.v-remove-btn');
+      if (rmBtn) {
+        const cards = els.variantEditorList.querySelectorAll('.variant-card');
+        if (cards.length <= 1) {
+          showToast('အထုပ်ခွဲ အနည်းဆုံး ၁ ခု ရှိရပါမယ်');
+          return;
+        }
+        rmBtn.closest('.variant-card')?.remove();
+        return;
+      }
+
+      const genBtn = e.target.closest('.v-gen-barcode');
+      if (genBtn) {
+        const card = genBtn.closest('.variant-card');
+        const inp = card?.querySelector('.v-barcode');
+        if (inp) {
+          inp.value = generateEAN13();
+          showToast('အထုပ်ခွဲ ဘားကုဒ် ဖန်တီးပြီးပါပြီ');
+        }
       }
     });
 
-    // Barcode Auto-Generate
+    // Simple Barcode Generate
     els.btnGenerateBarcode.addEventListener('click', () => {
       els.prodBarcode.value = generateEAN13();
       showToast('ဘားကုဒ် အသစ်ဖန်တီးပြီးပါပြီ');
@@ -723,21 +898,38 @@
     els.productForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = els.prodId.value;
-      const payload = {
+      const prodType = els.prodType.value;
+
+      const basePayload = {
         name: els.prodName.value.trim(),
-        saleType: els.prodSaleType.value,
-        barcode: els.prodBarcode.value.trim(),
-        sku: els.prodSku.value.trim(),
-        expiryDate: els.prodExpiry.value || '',
+        productType: prodType,
         category: els.prodCategory.value.trim() || 'အထွေထွေ',
-        stock: Math.max(0, Number(els.prodStock.value) || 0),
-        lowStockAt: Math.max(0, Number(els.prodLowStock.value) || 0),
-        buyPrice: Math.max(0, Number(els.prodBuyPrice.value) || 0),
-        sellPrice: Math.max(0, Number(els.prodSellPrice.value) || 0),
-        wholesalePrice: Math.max(0, Number(els.prodWholesalePrice.value) || 0),
-        tiers: collectTiersFromForm(),
+        expiryDate: els.prodExpiry.value || '',
         image: pendingImageBase64
       };
+
+      let payload;
+      if (prodType === 'variant') {
+        const variants = collectVariantsFromForm();
+        if (!variants.length) {
+          showToast('အထုပ်ခွဲ အမည် အနည်းဆုံး ၁ ခု ထည့်ပါ');
+          return;
+        }
+        payload = { ...basePayload, variants };
+      } else {
+        payload = {
+          ...basePayload,
+          barcode: els.prodBarcode.value.trim(),
+          sku: els.prodSku.value.trim(),
+          stock: Math.max(0, Number(els.prodStock.value) || 0),
+          lowStockAt: Math.max(0, Number(els.prodLowStock.value) || 0),
+          buyPrice: Math.max(0, Number(els.prodBuyPrice.value) || 0),
+          sellPrice: Math.max(0, Number(els.prodSellPrice.value) || 0),
+          wholesalePrice: Math.max(0, Number(els.prodWholesalePrice.value) || 0),
+          tiers: collectTiersFromForm(),
+          variants: []
+        };
+      }
 
       if (id) {
         const idx = products.findIndex(p => p.id === id);

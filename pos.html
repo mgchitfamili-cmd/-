@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3" />
-  <script src="store.js?v=3" defer></script>
-  <script src="pos.js?v=3" defer></script>
+  <link rel="stylesheet" href="style.css?v=4" />
+  <script src="store.js?v=4" defer></script>
+  <script src="pos.js?v=4" defer></script>
 </head>
 <body>
   <!-- Shared Top Bar -->
@@ -35,7 +35,6 @@
   <main class="container pos-layout">
     <!-- LEFT COLUMN: Search + Barcode + Product Grid -->
     <section class="pos-catalog-col">
-      <!-- Search & Barcode Toolbar -->
       <div class="card pos-search-card">
         <div class="pos-search-row">
           <div class="search-box">
@@ -67,7 +66,6 @@
         </div>
       </div>
 
-      <!-- Product Grid -->
       <div class="pos-product-grid" id="posProductGrid"></div>
     </section>
 
@@ -87,7 +85,6 @@
           <button type="button" class="pill-btn pill-btn-xs" id="btnClearCart">အားလုံးဖယ်ရန်</button>
         </div>
 
-        <!-- Wholesale Mode Toggle -->
         <div class="wholesale-bar">
           <span class="wholesale-label">ဖောက်သည်ဈေး (လက်ကား) ဖြင့်တွက်ရန်</span>
           <label class="switch">
@@ -96,10 +93,8 @@
           </label>
         </div>
 
-        <!-- Cart Items -->
         <div class="pos-cart-items" id="posCartItems"></div>
 
-        <!-- Totals & Fees -->
         <div class="pos-totals-box">
           <div class="total-line">
             <span>ပစ္စည်းဖိုး စုစုပေါင်း</span>
@@ -122,7 +117,6 @@
             <input type="number" id="inputDelivery" class="compact-num-input" min="0" step="any" value="0" />
           </div>
 
-          <!-- Extra Charges -->
           <div class="extra-charges-list" id="extraChargesList"></div>
           <button type="button" class="link-btn" id="btnAddExtraCharge">+ အခြားကောက်ခံငွေ ထည့်ရန်</button>
 
@@ -133,9 +127,8 @@
         </div>
       </div>
 
-      <!-- Sale Date, Customer & Payment Card -->
+      <!-- Customer & Payment Card -->
       <div class="card pos-meta-card">
-        <!-- Customer -->
         <div class="pos-customer-block">
           <h3 class="pos-section-title">ဖောက်သည်</h3>
           <div class="customer-select-row">
@@ -163,7 +156,6 @@
           </div>
         </div>
 
-        <!-- Payment Methods -->
         <div class="pos-section-block">
           <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
           <div class="payment-grid" id="paymentMethodGrid">
@@ -177,13 +169,11 @@
             <button type="button" class="pay-btn" data-method="Credit">Credit</button>
           </div>
 
-          <!-- Mobile Payment 6-digit Tx ID (Shows when digital pay selected) -->
           <div class="form-group mt-10 hidden" id="txRefGroup">
             <label for="inputTxRef">ငွေလွှဲနံပါတ် နောက်ဆုံး ၆ လုံး (ရွေးချယ်ရန်)</label>
             <input type="text" id="inputTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
           </div>
 
-          <!-- Pending Toggle -->
           <div class="pending-row">
             <span>Pending ဘောင်ချာအဖြစ်သိမ်းမည်</span>
             <label class="switch">
@@ -192,7 +182,6 @@
             </label>
           </div>
 
-          <!-- Received & Change -->
           <div class="form-group mt-12">
             <label for="inputReceived">လက်ခံရရှိငွေ</label>
             <input type="number" id="inputReceived" class="form-control" min="0" step="any" value="0" />
@@ -203,7 +192,6 @@
             <strong id="txtChange">MMK 0.00</strong>
           </div>
 
-          <!-- Checkout & Hold Buttons -->
           <div class="checkout-actions">
             <button type="button" class="btn-checkout" id="btnCheckout">ငွေရှင်းမည်</button>
             <button type="button" class="btn-hold" id="btnHoldCart">ခေတ္တသိမ်းထားမည်</button>
@@ -213,33 +201,15 @@
     </aside>
   </main>
 
-  <!-- Weight Picker Modal -->
-  <div class="modal-backdrop" id="weightModal">
+  <!-- Variant Picker Modal -->
+  <div class="modal-backdrop" id="variantModal">
     <div class="modal-box modal-sm">
       <div class="modal-header">
-        <h2 class="modal-title" id="weightModalTitle">အလေးချိန် ရွေးချယ်ရန်</h2>
-        <button class="modal-close" type="button" data-close="weightModal">&times;</button>
+        <h2 class="modal-title" id="variantModalTitle">အထုပ်ခွဲ ရွေးချယ်ရန်</h2>
+        <button class="modal-close" type="button" data-close="variantModal">&times;</button>
       </div>
       <div class="modal-body">
-        <div class="weight-prod-summary" id="weightProdSummary"></div>
-        <div class="weight-preset-grid" id="weightPresetGrid">
-          <button type="button" class="weight-chip" data-kyattha="5">5 သား</button>
-          <button type="button" class="weight-chip" data-kyattha="10">10 သား</button>
-          <button type="button" class="weight-chip" data-kyattha="15">15 သား</button>
-          <button type="button" class="weight-chip" data-kyattha="20">20 သား</button>
-          <button type="button" class="weight-chip" data-kyattha="25">25 သား</button>
-          <button type="button" class="weight-chip" data-kyattha="50">50 သား</button>
-          <button type="button" class="weight-chip" data-kyattha="100">1 ပိဿာ</button>
-          <button type="button" class="weight-chip" data-kyattha="200">2 ပိဿာ</button>
-        </div>
-
-        <div class="form-group mt-12">
-          <label for="customWeightInput">သို့မဟုတ် ကျပ်သား စိတ်ကြိုက်ရိုက်ထည့်ရန်</label>
-          <div class="barcode-row">
-            <input type="number" id="customWeightInput" class="form-control" min="1" step="any" placeholder="ဥပမာ- 30" />
-            <button type="button" class="btn-primary btn-save" id="btnConfirmCustomWeight">ထည့်မည်</button>
-          </div>
-        </div>
+        <div class="variant-picker-list" id="variantPickerList"></div>
       </div>
     </div>
   </div>

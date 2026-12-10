@@ -8,7 +8,7 @@
   'use strict';
 
   const KEYS = {
-    PRODUCTS: 'pos_products_v2',
+    PRODUCTS: 'pos_products_v3',
     ORDERS: 'pos_orders_v1',
     CUSTOMERS: 'pos_customers_v1',
     HELD: 'pos_held_carts_v1'
@@ -16,29 +16,56 @@
 
   const DEFAULT_PRODUCTS = [
     {
-      id: 'p_w1',
+      id: 'p_v1',
       name: 'ပုဇွန်ခြောက် (ရှယ်)',
-      saleType: 'weight',
-      sku: 'PZ-001',
-      barcode: '8830001000014',
-      expiryDate: '2027-06-30',
+      productType: 'variant',
       category: 'ရေထွက်',
-      stock: 250,
-      lowStockAt: 50,
-      buyPrice: 7000,
-      sellPrice: 10000,
-      wholesalePrice: 8000,
-      tiers: [
-        { minQty: 50, price: 9000 },
-        { minQty: 100, price: 8000 }
-      ],
+      expiryDate: '2027-06-30',
       image: '',
+      variants: [
+        {
+          id: 'v_101',
+          label: '500 တန်ထုပ်',
+          barcode: '8830001000014',
+          sku: 'PZ-500',
+          stock: 20,
+          lowStockAt: 5,
+          buyPrice: 350,
+          sellPrice: 500,
+          wholesalePrice: 450,
+          tiers: []
+        },
+        {
+          id: 'v_102',
+          label: '10 သားထုပ်',
+          barcode: '8830001000021',
+          sku: 'PZ-10',
+          stock: 15,
+          lowStockAt: 3,
+          buyPrice: 7000,
+          sellPrice: 10000,
+          wholesalePrice: 8000,
+          tiers: []
+        },
+        {
+          id: 'v_103',
+          label: '20 သားထုပ်',
+          barcode: '8830001000038',
+          sku: 'PZ-20',
+          stock: 10,
+          lowStockAt: 2,
+          buyPrice: 13500,
+          sellPrice: 19000,
+          wholesalePrice: 16000,
+          tiers: []
+        }
+      ],
       createdAt: 1733800010000
     },
     {
-      id: 'p_u1',
+      id: 'p_s1',
       name: 'Lovita (coffee mix)',
-      saleType: 'unit',
+      productType: 'simple',
       sku: '',
       barcode: '8830000015306',
       expiryDate: '2027-05-15',
@@ -53,9 +80,9 @@
       createdAt: 1733800008000
     },
     {
-      id: 'p_u2',
+      id: 'p_s2',
       name: 'SUNDAY (coffee mix)',
-      saleType: 'unit',
+      productType: 'simple',
       sku: '',
       barcode: '8834000004193',
       expiryDate: '2026-12-28',
@@ -70,9 +97,9 @@
       createdAt: 1733800007000
     },
     {
-      id: 'p_u3',
+      id: 'p_s3',
       name: 'Best (ထိုင်းတီး)',
-      saleType: 'unit',
+      productType: 'simple',
       sku: '',
       barcode: '',
       expiryDate: '',
@@ -87,43 +114,9 @@
       createdAt: 1733800006000
     },
     {
-      id: 'p_u4',
-      name: 'Lovita (Tea Mix)',
-      saleType: 'unit',
-      sku: '',
-      barcode: '8830000016358',
-      expiryDate: '',
-      category: 'မုန့်',
-      stock: 4,
-      lowStockAt: 1,
-      buyPrice: 16000,
-      sellPrice: 17000,
-      wholesalePrice: 0,
-      tiers: [],
-      image: '',
-      createdAt: 1733800005000
-    },
-    {
-      id: 'p_u5',
-      name: 'Nestle (Coffee mate)',
-      saleType: 'unit',
-      sku: '',
-      barcode: '8850011060744',
-      expiryDate: '',
-      category: 'မုန့်',
-      stock: 6,
-      lowStockAt: 2,
-      buyPrice: 26000,
-      sellPrice: 27000,
-      wholesalePrice: 0,
-      tiers: [],
-      image: '',
-      createdAt: 1733800004000
-    },
-    {
-      id: 'p_u6',
+      id: 'p_s4',
       name: 'SP cookie',
-      saleType: 'unit',
+      productType: 'simple',
       sku: '',
       barcode: '50412000513158',
       expiryDate: '',
@@ -152,53 +145,71 @@
     localStorage.setItem(key, JSON.stringify(value));
   }
 
+  function normalizeTiers(tiers) {
+    if (!Array.isArray(tiers)) return [];
+    return tiers
+      .map(t => ({
+        minQty: Number(t.minQty) || 0,
+        price: Number(t.price) || 0
+      }))
+      .filter(t => t.minQty > 0 && t.price > 0)
+      .sort((a, b) => a.minQty - b.minQty);
+  }
+
+  function normalizeVariant(v, idx = 0) {
+    return {
+      id: v.id || ('v_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5)),
+      label: String(v.label || '').trim() || `အထုပ် ${idx + 1}`,
+      barcode: String(v.barcode || '').trim(),
+      sku: String(v.sku || '').trim(),
+      stock: Math.max(0, Number(v.stock) || 0),
+      lowStockAt: Math.max(0, Number(v.lowStockAt) || 0),
+      buyPrice: Math.max(0, Number(v.buyPrice) || 0),
+      sellPrice: Math.max(0, Number(v.sellPrice) || 0),
+      wholesalePrice: Math.max(0, Number(v.wholesalePrice) || 0),
+      tiers: normalizeTiers(v.tiers)
+    };
+  }
+
   function normalizeProduct(item) {
-    const tiers = Array.isArray(item.tiers)
-      ? item.tiers
-          .map(t => ({
-            minQty: Number(t.minQty) || 0,
-            price: Number(t.price) || 0
-          }))
-          .filter(t => t.minQty > 0 && t.price > 0)
-          .sort((a, b) => a.minQty - b.minQty)
-      : [];
+    const isVariant = item.productType === 'variant' && Array.isArray(item.variants) && item.variants.length > 0;
+    const variants = isVariant ? item.variants.map((v, idx) => normalizeVariant(v, idx)) : [];
 
     return {
       id: item.id || ('p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
       name: String(item.name || '').trim(),
-      saleType: item.saleType === 'weight' ? 'weight' : 'unit',
-      sku: String(item.sku || '').trim(),
-      barcode: String(item.barcode || '').trim(),
+      productType: isVariant ? 'variant' : 'simple',
+      sku: isVariant ? '' : String(item.sku || '').trim(),
+      barcode: isVariant ? '' : String(item.barcode || '').trim(),
       expiryDate: String(item.expiryDate || '').trim(),
       category: String(item.category || 'အထွေထွေ').trim(),
-      stock: Math.max(0, Number(item.stock) || 0),
+      stock: isVariant ? variants.reduce((s, v) => s + v.stock, 0) : Math.max(0, Number(item.stock) || 0),
       lowStockAt: Math.max(0, Number(item.lowStockAt) || 0),
-      buyPrice: Math.max(0, Number(item.buyPrice) || 0),
-      sellPrice: Math.max(0, Number(item.sellPrice) || 0),
-      wholesalePrice: Math.max(0, Number(item.wholesalePrice) || 0),
-      tiers,
+      buyPrice: isVariant ? (variants[0]?.buyPrice || 0) : Math.max(0, Number(item.buyPrice) || 0),
+      sellPrice: isVariant ? (variants[0]?.sellPrice || 0) : Math.max(0, Number(item.sellPrice) || 0),
+      wholesalePrice: isVariant ? (variants[0]?.wholesalePrice || 0) : Math.max(0, Number(item.wholesalePrice) || 0),
+      tiers: isVariant ? [] : normalizeTiers(item.tiers),
+      variants,
       image: item.image || '',
       createdAt: Number(item.createdAt) || Date.now()
     };
   }
 
   /**
-   * Shared Pricing Engine
-   * - unit: qty = units, rate = per 1 unit
-   * - weight: qty = kyattha (e.g. 5, 10, 50, 100), rate = per 10 kyattha
+   * Shared Pricing Engine (Works for both Simple Product and Variant)
    */
-  function calculateItemPrice(product, qty, isWholesale = false) {
+  function calculateItemPrice(itemOrVariant, qty, isWholesale = false) {
     const amount = Number(qty) || 0;
-    if (amount <= 0) return { rate: 0, total: 0, source: 'regular' };
+    if (!itemOrVariant || amount <= 0) return { rate: 0, total: 0, source: 'regular' };
 
-    let rate = Number(product.sellPrice) || 0;
+    let rate = Number(itemOrVariant.sellPrice) || 0;
     let source = 'regular';
 
-    if (isWholesale && Number(product.wholesalePrice) > 0) {
-      rate = Number(product.wholesalePrice);
+    if (isWholesale && Number(itemOrVariant.wholesalePrice) > 0) {
+      rate = Number(itemOrVariant.wholesalePrice);
       source = 'wholesale';
-    } else if (Array.isArray(product.tiers) && product.tiers.length > 0) {
-      const sortedDesc = [...product.tiers].sort((a, b) => b.minQty - a.minQty);
+    } else if (Array.isArray(itemOrVariant.tiers) && itemOrVariant.tiers.length > 0) {
+      const sortedDesc = [...itemOrVariant.tiers].sort((a, b) => b.minQty - a.minQty);
       const matched = sortedDesc.find(t => amount >= t.minQty);
       if (matched) {
         rate = Number(matched.price);
@@ -206,11 +217,50 @@
       }
     }
 
-    const total = product.saleType === 'weight'
-      ? Math.round((amount / 10) * rate)
-      : Math.round(amount * rate);
+    return {
+      rate,
+      total: Math.round(amount * rate),
+      source
+    };
+  }
 
-    return { rate, total, source };
+  function findByBarcodeOrSku(list, code) {
+    const q = String(code || '').trim().toLowerCase();
+    if (!q) return null;
+
+    for (const product of list) {
+      if (product.productType === 'variant' && Array.isArray(product.variants)) {
+        for (const variant of product.variants) {
+          if (
+            (variant.barcode && variant.barcode.toLowerCase() === q) ||
+            (variant.sku && variant.sku.toLowerCase() === q)
+          ) {
+            return { product, variant };
+          }
+        }
+      } else {
+        if (
+          (product.barcode && product.barcode.toLowerCase() === q) ||
+          (product.sku && product.sku.toLowerCase() === q)
+        ) {
+          return { product, variant: null };
+        }
+      }
+    }
+    return null;
+  }
+
+  function collectAllBarcodes(list) {
+    const set = new Set();
+    list.forEach(p => {
+      if (p.barcode) set.add(p.barcode);
+      if (Array.isArray(p.variants)) {
+        p.variants.forEach(v => {
+          if (v.barcode) set.add(v.barcode);
+        });
+      }
+    });
+    return set;
   }
 
   const ProductStore = {
@@ -235,7 +285,14 @@
       const all = await this.getAll();
       cartItems.forEach(ci => {
         const p = all.find(x => x.id === ci.productId);
-        if (p) {
+        if (!p) return;
+        if (p.productType === 'variant' && ci.variantId) {
+          const v = p.variants.find(vx => vx.id === ci.variantId);
+          if (v) {
+            v.stock = Math.max(0, Number((v.stock - ci.qty).toFixed(2)));
+          }
+          p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
+        } else {
           p.stock = Math.max(0, Number((p.stock - ci.qty).toFixed(2)));
         }
       });
@@ -243,7 +300,10 @@
     },
 
     normalizeProduct,
-    calculateItemPrice
+    normalizeVariant,
+    calculateItemPrice,
+    findByBarcodeOrSku,
+    collectAllBarcodes
   };
 
   const CustomerStore = {

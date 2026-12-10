@@ -9,10 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=4" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="store.js" defer></script>
-  <script src="products.js" defer></script>
+  <script src="store.js?v=4" defer></script>
+  <script src="products.js?v=4" defer></script>
 </head>
 <body>
   <!-- Shared Top Bar -->
@@ -63,8 +63,8 @@
           <div class="select-wrap">
             <select id="typeFilter" class="pill-select">
               <option value="ALL">ပုံစံ- အားလုံး</option>
-              <option value="unit">အရေအတွက် (Unit)</option>
-              <option value="weight">အလေးချိန် (Weight)</option>
+              <option value="simple">ရိုးရိုးပစ္စည်း</option>
+              <option value="variant">အထုပ်ခွဲ (Variant)</option>
             </select>
           </div>
 
@@ -143,6 +143,7 @@
         <div class="modal-body">
           <input type="hidden" id="prodId" />
           <div class="form-grid">
+            <!-- Image -->
             <div class="form-group">
               <label>ပစ္စည်းပုံ (ရွေးချယ်ရန်)</label>
               <div class="image-upload-row">
@@ -154,32 +155,21 @@
               </div>
             </div>
 
+            <!-- Product Type Switcher (Simple vs Variant) -->
             <div class="form-group">
-              <label>ရောင်းချမှုပုံစံ *</label>
-              <div class="segment-control" id="saleTypeGroup">
-                <button type="button" class="segment-btn active" data-sale-type="unit">အရေအတွက် (Unit)</button>
-                <button type="button" class="segment-btn" data-sale-type="weight">အလေးချိန် (၁၀ သားနှုန်း)</button>
+              <label>ကုန်ပစ္စည်းပုံစံ *</label>
+              <div class="segment-control" id="productTypeGroup">
+                <button type="button" class="segment-btn active" data-prod-type="simple">ရိုးရိုးပစ္စည်း</button>
+                <button type="button" class="segment-btn" data-prod-type="variant">အထုပ်ခွဲ (Variant)</button>
               </div>
-              <input type="hidden" id="prodSaleType" value="unit" />
+              <input type="hidden" id="prodType" value="simple" />
             </div>
 
-            <div class="form-group">
-              <label for="prodName">ကုန်ပစ္စည်းအမည် *</label>
-              <input type="text" id="prodName" class="form-control" required placeholder="ဥပမာ- ပုဇွန်ခြောက် / Lovita" />
-            </div>
-
-            <div class="form-group">
-              <label for="prodBarcode">ဘားကုဒ်</label>
-              <div class="barcode-row">
-                <input type="text" id="prodBarcode" class="barcode-input" placeholder="ဘားကုဒ်ရိုက်ထည့်ရန် (သို့) ဖန်တီးရန်" />
-                <button type="button" id="btnGenerateBarcode" class="btn-generate">ဖန်တီးရန်</button>
-              </div>
-            </div>
-
+            <!-- Name & Category -->
             <div class="form-row-2">
               <div class="form-group">
-                <label for="prodSku">SKU (ရွေးချယ်ရန်)</label>
-                <input type="text" id="prodSku" class="form-control" placeholder="ဥပမာ- PZ-001" />
+                <label for="prodName">ကုန်ပစ္စည်းအမည် *</label>
+                <input type="text" id="prodName" class="form-control" required placeholder="ဥပမာ- ပုဇွန်ခြောက် / Lovita" />
               </div>
               <div class="form-group">
                 <label for="prodCategory">အမျိုးအစား *</label>
@@ -188,6 +178,7 @@
               </div>
             </div>
 
+            <!-- Expiry Date -->
             <div class="form-group">
               <label for="prodExpiry">သက်တမ်းကုန်ရက်</label>
               <div class="date-picker-box" id="expiryBox">
@@ -210,44 +201,70 @@
               </div>
             </div>
 
-            <div class="form-row-2">
+            <!-- SIMPLE PRODUCT FIELDS -->
+            <div id="simpleProductSection" class="form-grid">
               <div class="form-group">
-                <label for="prodStock" id="lblStock">လက်ကျန် (ခု) *</label>
-                <input type="number" id="prodStock" class="form-control" min="0" step="any" required value="0" />
-                <div class="field-hint hidden" id="weightStockHint">၁ ပိဿာ = 100 ကျပ်သား</div>
+                <label for="prodBarcode">ဘားကုဒ်</label>
+                <div class="barcode-row">
+                  <input type="text" id="prodBarcode" class="barcode-input" placeholder="ဘားကုဒ်ရိုက်ထည့်ရန် (သို့) ဖန်တီးရန်" />
+                  <button type="button" id="btnGenerateBarcode" class="btn-generate">ဖန်တီးရန်</button>
+                </div>
               </div>
-              <div class="form-group">
-                <label for="prodLowStock" id="lblLowStock">နည်းနေသတိပေး (≤ ခု)</label>
-                <input type="number" id="prodLowStock" class="form-control" min="0" step="any" value="2" />
-              </div>
-            </div>
-
-            <div class="form-section-box">
-              <div class="section-box-title" id="priceSectionTitle">ဈေးနှုန်းသတ်မှတ်ချက် (၁ ခုနှုန်း)</div>
 
               <div class="form-row-2">
                 <div class="form-group">
-                  <label for="prodBuyPrice" id="lblBuyPrice">ဝယ်ဈေး (MMK)</label>
-                  <input type="number" id="prodBuyPrice" class="form-control" min="0" step="any" value="0" />
+                  <label for="prodSku">SKU (ရွေးချယ်ရန်)</label>
+                  <input type="text" id="prodSku" class="form-control" placeholder="ဥပမာ- LV-001" />
                 </div>
                 <div class="form-group">
-                  <label for="prodSellPrice" id="lblSellPrice">ပုံမှန်ရောင်းဈေး (MMK) *</label>
-                  <input type="number" id="prodSellPrice" class="form-control" min="0" step="any" required value="0" />
+                  <label for="prodStock">လက်ကျန် (ခု) *</label>
+                  <input type="number" id="prodStock" class="form-control" min="0" step="1" value="0" />
                 </div>
               </div>
 
-              <div class="form-group mt-12">
-                <label for="prodWholesalePrice" id="lblWholesalePrice">ဖောက်သည်ဈေး (MMK - ရွေးချယ်ရန်)</label>
-                <input type="number" id="prodWholesalePrice" class="form-control" min="0" step="any" placeholder="မထည့်ပါက ပုံမှန်ဈေးအတိုင်းတွက်မည်" />
+              <div class="form-group">
+                <label for="prodLowStock">နည်းနေသတိပေး (≤ ခု)</label>
+                <input type="number" id="prodLowStock" class="form-control" min="0" step="1" value="2" />
               </div>
 
-              <div class="tier-section">
-                <div class="tier-header">
-                  <span class="tier-title" id="lblTierTitle">အရေအတွက်အလိုက် ဈေးအဆင့် (ရွေးချယ်ရန်)</span>
-                  <button type="button" class="pill-btn pill-btn-xs" id="btnAddTier">+ အဆင့်ထည့်</button>
+              <div class="form-section-box">
+                <div class="section-box-title">ဈေးနှုန်းသတ်မှတ်ချက်</div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="prodBuyPrice">ဝယ်ဈေး (MMK)</label>
+                    <input type="number" id="prodBuyPrice" class="form-control" min="0" step="any" value="0" />
+                  </div>
+                  <div class="form-group">
+                    <label for="prodSellPrice">ပုံမှန်ရောင်းဈေး (MMK) *</label>
+                    <input type="number" id="prodSellPrice" class="form-control" min="0" step="any" value="0" />
+                  </div>
                 </div>
-                <div class="tier-list" id="tierList"></div>
+
+                <div class="form-group mt-12">
+                  <label for="prodWholesalePrice">ဖောက်သည်ဈေး (MMK - ရွေးချယ်ရန်)</label>
+                  <input type="number" id="prodWholesalePrice" class="form-control" min="0" step="any" placeholder="မထည့်ပါက ပုံမှန်ဈေးအတိုင်းတွက်မည်" />
+                </div>
+
+                <div class="tier-section">
+                  <div class="tier-header">
+                    <span class="tier-title">အရေအတွက်အလိုက် ဈေးအဆင့် (ရွေးချယ်ရန်)</span>
+                    <button type="button" class="pill-btn pill-btn-xs" id="btnAddTier">+ အဆင့်ထည့်</button>
+                  </div>
+                  <div class="tier-list" id="tierList"></div>
+                </div>
               </div>
+            </div>
+
+            <!-- VARIANT PRODUCT FIELDS -->
+            <div id="variantProductSection" class="variant-section hidden">
+              <div class="variant-section-header">
+                <div>
+                  <div class="section-box-title">အထုပ်ခွဲများ (Variants)</div>
+                  <div class="field-hint">အထုပ်ခွဲတစ်ခုချင်းစီမှာ ကိုယ်ပိုင်ဘားကုဒ်၊ လက်ကျန်နဲ့ ဈေးနှုန်း သီးသန့်ထည့်နိုင်ပါတယ်</div>
+                </div>
+                <button type="button" class="pill-btn pill-btn-xs" id="btnAddVariant">+ အထုပ်ခွဲထည့်</button>
+              </div>
+              <div class="variant-editor-list" id="variantEditorList"></div>
             </div>
           </div>
         </div>

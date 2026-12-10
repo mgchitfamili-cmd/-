@@ -1,6 +1,7 @@
 /**
  * =========================================================
  * POS CHECKOUT CONTROLLER (pos.js)
+ * Supports Simple Products & Variant Products (with per-variant barcode)
  * =========================================================
  */
 (function () {
@@ -9,12 +10,11 @@
   let products = [];
   let customers = [];
   let heldCarts = [];
-  let cart = []; // { productId, qty, note, editingNote }
+  let cart = []; // { key, productId, variantId, qty, note, editingNote }
   let extraCharges = []; // { id, label, amount }
-  let discountType = 'mmk'; // 'mmk' | 'percent'
+  let discountType = 'mmk';
   let paymentMethod = 'Cash';
-  let activeWeightProduct = null;
-  let editingCartProductId = null;
+  let activeVariantProduct = null;
   let receivedManuallyEdited = false;
   let toastTimer = null;
 
@@ -59,12 +59,9 @@
     heldModal: document.getElementById('heldModal'),
     heldModalBody: document.getElementById('heldModalBody'),
 
-    weightModal: document.getElementById('weightModal'),
-    weightModalTitle: document.getElementById('weightModalTitle'),
-    weightProdSummary: document.getElementById('weightProdSummary'),
-    weightPresetGrid: document.getElementById('weightPresetGrid'),
-    customWeightInput: document.getElementById('customWeightInput'),
-    btnConfirmCustomWeight: document.getElementById('btnConfirmCustomWeight'),
+    variantModal: document.getElementById('variantModal'),
+    variantModalTitle: document.getElementById('variantModalTitle'),
+    variantPickerList: document.getElementById('variantPickerList'),
 
     receiptModal: document.getElementById('receiptModal'),
     receiptModalBody: document.getElementById('receiptModalBody'),
@@ -80,15 +77,17 @@
     return 'MMK ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  function formatQty(qty, saleType) {
-    const num = Number(qty) || 0;
-    if (saleType !== 'weight') return `${num} ခု`;
-    if (num >= 100) {
-      const viss = Math.floor(num / 100);
-      const rem = Number((num % 100).toFixed(2));
-      return rem > 0 ? `${viss} ပိဿာ ${rem} သား` : `${viss} ပိဿာ`;
-    }
-    return `${num} သား`;
+  function formatShortMMK(val) {
+    return (Number(val) || 0).toLocaleString('en-US');
+  }
+
+  function formatPriceRange(prices) {
+    const nums = prices.map(n => Number(n) || 0);
+    if (!nums.length) return formatMMK(0);
+    const min = Math.min(...nums);
+    const max = Math.max(...nums);
+    if (min === max) return formatMMK(min);
+    return `MMK ${formatShortMMK(min)} – ${formatShortMMK(max)}`;
   }
 
   function getLocalTodayIso() {
@@ -129,6 +128,10 @@
     document.getElementById(id).classList.remove('open');
   }
 
+  function makeCartKey(productId, variantId) {
+    return variantId ? `${productId}__${variantId}` : productId;
+  }
+
   /* =======================================================
      CATALOG RENDERING
      ======================================================= */
@@ -147,81 +150,110 @@
 
     const filtered = products.filter(p => {
       const matchCat = cat === 'ALL' || p.category === cat;
+      const variantMatch = Array.isArray(p.variants) && p.variants.some(v =>
+        (v.label || '').toLowerCase().includes(q) ||
+        (v.barcode || '').toLowerCase().includes(q) ||
+        (v.sku || '').toLowerCase().includes(q)
+      );
       const matchQ = !q ||
         (p.name || '').toLowerCase().includes(q) ||
         (p.sku || '').toLowerCase().includes(q) ||
-        (p.barcode || '').toLowerCase().includes(q);
+        (p.barcode || '').toLowerCase().includes(q) ||
+        variantMatch;
       return matchCat && matchQ;
     });
 
     if (!filtered.length) {
-      els.productGrid.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">ကုန်ပစ္စည်း မတွေ့ပါ။</div>';
+      els.productGrid.innerHTML = '<div class="empty-state pos-grid-empty">ကုန်ပစ္စည်း မတွေ့ပါ။</div>';
       return;
     }
 
     els.productGrid.innerHTML = filtered.map(p => {
-      const isWeight = p.saleType === 'weight';
-      const displayRate = (isWholesale && p.wholesalePrice > 0) ? p.wholesalePrice : p.sellPrice;
+      const isVariant = p.productType === 'variant';
       const initial = (p.name || '?').charAt(0).toUpperCase();
       const imgHtml = p.image
         ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" />`
         : `<span>${escapeHtml(initial)}</span>`;
 
+      let priceText = '';
+      if (isVariant) {
+        const prices = p.variants.map(v => (isWholesale && v.wholesalePrice > 0) ? v.wholesalePrice : v.sellPrice);
+        priceText = formatPriceRange(prices);
+      } else {
+        const displayRate = (isWholesale && p.wholesalePrice > 0) ? p.wholesalePrice : p.sellPrice;
+        priceText = formatMMK(displayRate);
+      }
+
+      const stockText = isVariant ? `${p.stock} ထုပ် ကျန်` : `${p.stock} ခု ကျန်`;
+
       return `
         <button type="button" class="pos-prod-card ${p.stock <= 0 ? 'out-of-stock' : ''}" data-prod-id="${escapeHtml(p.id)}">
           <div class="pos-prod-img">
             ${imgHtml}
-            ${isWeight ? '<span class="pos-weight-pill">အလေးချိန်</span>' : ''}
+            ${isVariant ? `<span class="pos-weight-pill">အထုပ်ခွဲ (${p.variants.length})</span>` : ''}
           </div>
           <div class="pos-prod-name">${escapeHtml(p.name)}</div>
-          <div class="pos-prod-price">${formatMMK(displayRate)}${isWeight ? ' / ၁၀ သား' : ''}</div>
-          <div class="pos-prod-stock">${escapeHtml(formatQty(p.stock, p.saleType))} ကျန်</div>
+          <div class="pos-prod-price">${escapeHtml(priceText)}</div>
+          <div class="pos-prod-stock">${escapeHtml(stockText)}</div>
         </button>
       `;
     }).join('');
   }
 
   /* =======================================================
-     CART & WEIGHT PICKER LOGIC
+     CART & VARIANT PICKER LOGIC
      ======================================================= */
-  function addOrUpdateCart(product, qtyToAdd, replaceQty = false) {
-    if (!product) return;
-    const existing = cart.find(c => c.productId === product.id);
+  function addToCart(productId, variantId = null, qtyToAdd = 1) {
+    const key = makeCartKey(productId, variantId);
+    const existing = cart.find(c => c.key === key);
     if (existing) {
-      existing.qty = replaceQty ? qtyToAdd : Number((existing.qty + qtyToAdd).toFixed(2));
+      existing.qty += qtyToAdd;
     } else {
-      cart.push({ productId: product.id, qty: qtyToAdd, note: '', editingNote: false });
+      cart.push({
+        key,
+        productId,
+        variantId,
+        qty: qtyToAdd,
+        note: '',
+        editingNote: false
+      });
     }
     renderCart();
   }
 
-  function openWeightModal(product, isEditing = false) {
-    activeWeightProduct = product;
-    editingCartProductId = isEditing ? product.id : null;
-    els.weightModalTitle.textContent = product.name;
-
+  function openVariantModal(product) {
+    activeVariantProduct = product;
+    els.variantModalTitle.textContent = product.name;
     const isWholesale = els.toggleWholesale.checked;
-    const rate = (isWholesale && product.wholesalePrice > 0) ? product.wholesalePrice : product.sellPrice;
-    const tierNote = (!isWholesale && product.tiers && product.tiers.length)
-      ? '<br/>' + product.tiers.map(t => `${t.minQty} သားအထက် → ${formatMMK(t.price)}`).join(' | ')
-      : '';
 
-    els.weightProdSummary.innerHTML = `
-      <strong>${formatMMK(rate)}</strong> (၁၀ သားနှုန်း) • လက်ကျန်: ${escapeHtml(formatQty(product.stock, 'weight'))}
-      ${tierNote}
-    `;
-    els.customWeightInput.value = '';
-    openModal('weightModal');
+    els.variantPickerList.innerHTML = product.variants.map(v => {
+      const rate = (isWholesale && v.wholesalePrice > 0) ? v.wholesalePrice : v.sellPrice;
+      const isOut = v.stock <= 0;
+      return `
+        <button type="button" class="variant-pick-btn ${isOut ? 'is-out' : ''}" data-variant-id="${escapeHtml(v.id)}">
+          <div class="variant-pick-left">
+            <span class="variant-pick-name">${escapeHtml(v.label)}</span>
+            <span class="variant-pick-stock">လက်ကျန်: ${v.stock} ထုပ်${v.barcode ? ' • ' + escapeHtml(v.barcode) : ''}</span>
+          </div>
+          <div class="variant-pick-price">
+            <strong>${formatMMK(rate)}</strong>
+            ${isWholesale && v.wholesalePrice > 0 ? '<span class="variant-pick-wh">ဖောက်သည်ဈေး</span>' : ''}
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    openModal('variantModal');
   }
 
   function handleProductTap(productId) {
     const product = products.find(p => p.id === productId);
     if (!product) return;
 
-    if (product.saleType === 'weight') {
-      openWeightModal(product, false);
+    if (product.productType === 'variant' && product.variants.length) {
+      openVariantModal(product);
     } else {
-      addOrUpdateCart(product, 1, false);
+      addToCart(product.id, null, 1);
     }
   }
 
@@ -232,11 +264,23 @@
     const detailedItems = cart.map(ci => {
       const product = products.find(p => p.id === ci.productId);
       if (!product) return null;
-      const calc = ProductStore.calculateItemPrice(product, ci.qty, isWholesale);
+
+      let variant = null;
+      let priceTarget = product;
+      if (ci.variantId && product.productType === 'variant') {
+        variant = product.variants.find(v => v.id === ci.variantId) || null;
+        if (!variant) return null;
+        priceTarget = variant;
+      }
+
+      const calc = ProductStore.calculateItemPrice(priceTarget, ci.qty, isWholesale);
       subtotal += calc.total;
+
       return {
         ...ci,
         product,
+        variant,
+        displayName: variant ? `${product.name} (${variant.label})` : product.name,
         rate: calc.rate,
         total: calc.total,
         priceSource: calc.source
@@ -278,7 +322,7 @@
     els.txtChange.textContent = formatMMK(t.change);
   }
 
-  function renderCart(focusNoteForId = null) {
+  function renderCart(focusNoteForKey = null) {
     const t = calculateTotals();
 
     if (!t.detailedItems.length) {
@@ -289,7 +333,6 @@
       `;
     } else {
       els.cartItems.innerHTML = t.detailedItems.map(item => {
-        const isWeight = item.product.saleType === 'weight';
         const badgeText = item.priceSource === 'wholesale'
           ? ' • ဖောက်သည်ဈေး'
           : item.priceSource === 'tier'
@@ -300,25 +343,27 @@
         const noteSectionHtml = item.editingNote
           ? `
             <div class="cart-note-editor">
-              <input type="text" class="cart-note-input" data-note-input="true" placeholder="မှတ်ချက်ထည့်ရန်..." value="${escapeHtml(item.note || '')}" />
+              <input type="text" class="cart-note-input" placeholder="မှတ်ချက်ထည့်ရန်..." value="${escapeHtml(item.note || '')}" />
               <button type="button" class="cart-note-done-btn" data-cart-action="save-note">သိမ်း</button>
             </div>
           `
           : (hasNote ? `<div class="cart-item-note-preview">${escapeHtml(item.note)}</div>` : '');
 
+        const unitWord = item.variant ? 'ထုပ်' : 'ခု';
+
         return `
-          <div class="cart-item-row" data-cart-id="${escapeHtml(item.productId)}">
+          <div class="cart-item-row" data-cart-key="${escapeHtml(item.key)}">
             <div class="cart-item-top">
               <div>
-                <div class="cart-item-name">${escapeHtml(item.product.name)}</div>
-                <div class="cart-item-rate">${formatMMK(item.rate)}${isWeight ? ' / ၁၀ သား' : ''}${badgeText}</div>
+                <div class="cart-item-name">${escapeHtml(item.displayName)}</div>
+                <div class="cart-item-rate">${formatMMK(item.rate)}${badgeText}</div>
               </div>
               <button type="button" class="cart-item-remove" data-cart-action="remove" title="ဖယ်ရန်">&times;</button>
             </div>
             <div class="cart-item-bottom">
               <div class="qty-stepper">
                 <button type="button" class="qty-btn" data-cart-action="dec">−</button>
-                <button type="button" class="qty-val-btn" data-cart-action="edit-qty">${escapeHtml(formatQty(item.qty, item.product.saleType))}</button>
+                <span class="qty-val-pill">${item.qty} ${unitWord}</span>
                 <button type="button" class="qty-btn" data-cart-action="inc">+</button>
               </div>
               <div class="cart-item-total">${formatMMK(item.total)}</div>
@@ -336,8 +381,8 @@
 
     renderTotalsOnly();
 
-    if (focusNoteForId) {
-      const targetRow = els.cartItems.querySelector(`.cart-item-row[data-cart-id="${CSS.escape(focusNoteForId)}"]`);
+    if (focusNoteForKey) {
+      const targetRow = els.cartItems.querySelector(`.cart-item-row[data-cart-key="${CSS.escape(focusNoteForKey)}"]`);
       const noteInput = targetRow?.querySelector('.cart-note-input');
       if (noteInput) {
         noteInput.focus();
@@ -376,10 +421,10 @@
     els.heldModalBody.innerHTML = heldCarts.map(h => `
       <div class="held-item" data-held-id="${escapeHtml(h.id)}">
         <div>
-          <div style="font-weight: 700; color: var(--text-primary);">${escapeHtml(h.customerName || 'ဖောက်သည်အမည်မရှိ')}</div>
-          <div style="font-size: 12.5px; color: var(--text-muted);">${h.cart.length} မျိုး • ${formatMMK(h.grandTotal)}</div>
+          <div class="held-name">${escapeHtml(h.customerName || 'ဖောက်သည်အမည်မရှိ')}</div>
+          <div class="held-sub">${h.cart.length} မျိုး • ${formatMMK(h.grandTotal)}</div>
         </div>
-        <div style="display: flex; gap: 6px;">
+        <div class="held-actions">
           <button type="button" class="pill-btn pill-btn-xs" data-held-action="restore">ပြန်ယူမည်</button>
           <button type="button" class="pill-btn pill-btn-xs" data-held-action="delete">ဖျက်</button>
         </div>
@@ -427,8 +472,8 @@
       },
       items: t.detailedItems.map(i => ({
         productId: i.productId,
-        name: i.product.name,
-        saleType: i.product.saleType,
+        variantId: i.variantId || null,
+        name: i.displayName,
         qty: i.qty,
         rate: i.rate,
         total: i.total,
@@ -461,7 +506,7 @@
   function showReceiptModal(order) {
     const itemsHtml = order.items.map(i => `
       <div class="receipt-row">
-        <span>${escapeHtml(i.name)} (${escapeHtml(formatQty(i.qty, i.saleType))})</span>
+        <span>${escapeHtml(i.name)} × ${i.qty}</span>
         <strong>${formatMMK(i.total)}</strong>
       </div>
       ${i.note ? `<div class="receipt-item-note">• ${escapeHtml(i.note)}</div>` : ''}
@@ -480,7 +525,7 @@
         <div class="receipt-row"><span>ပစ္စည်းဖိုး</span><span>${formatMMK(order.subtotal)}</span></div>
         ${order.discountAmount > 0 ? `<div class="receipt-row"><span>လျှော့ဈေး</span><span>- ${formatMMK(order.discountAmount)}</span></div>` : ''}
         ${order.delivery > 0 ? `<div class="receipt-row"><span>ပို့ဆောင်ခ</span><span>${formatMMK(order.delivery)}</span></div>` : ''}
-        <div class="receipt-row" style="font-size: 16px; font-weight: 700; color: var(--text-primary);">
+        <div class="receipt-row receipt-grand-row">
           <span>စုစုပေါင်း</span>
           <span>${formatMMK(order.grandTotal)}</span>
         </div>
@@ -491,19 +536,24 @@
   }
 
   /* =======================================================
-     BARCODE SCANNER INPUT
+     BARCODE SCANNER (Matches both Simple & Variant Barcodes)
      ======================================================= */
   function scanBarcode() {
     const code = els.barcodeInput.value.trim();
     if (!code) return;
-    const found = products.find(p => p.barcode === code || p.sku === code);
-    if (!found) {
+    const match = ProductStore.findByBarcodeOrSku(products, code);
+    if (!match) {
       showToast('ဒီဘားကုဒ်နဲ့ ပစ္စည်းမတွေ့ပါ');
       return;
     }
     els.barcodeInput.value = '';
-    handleProductTap(found.id);
-    showToast(`"${found.name}" ထည့်ပြီးပါပြီ`);
+    if (match.variant) {
+      addToCart(match.product.id, match.variant.id, 1);
+      showToast(`"${match.product.name} (${match.variant.label})" ထည့်ပြီးပါပြီ`);
+    } else {
+      addToCart(match.product.id, null, 1);
+      showToast(`"${match.product.name}" ထည့်ပြီးပါပြီ`);
+    }
   }
 
   /* =======================================================
@@ -527,54 +577,38 @@
       handleProductTap(card.dataset.prodId);
     });
 
-    // Weight Modal Presets
-    els.weightPresetGrid.addEventListener('click', (e) => {
-      const chip = e.target.closest('.weight-chip');
-      if (!chip || !activeWeightProduct) return;
-      const kyattha = Number(chip.dataset.kyattha);
-      addOrUpdateCart(activeWeightProduct, kyattha, Boolean(editingCartProductId));
-      closeModal('weightModal');
+    // Variant Picker Click
+    els.variantPickerList.addEventListener('click', (e) => {
+      const btn = e.target.closest('.variant-pick-btn');
+      if (!btn || !activeVariantProduct) return;
+      addToCart(activeVariantProduct.id, btn.dataset.variantId, 1);
+      closeModal('variantModal');
     });
 
-    els.btnConfirmCustomWeight.addEventListener('click', () => {
-      const val = Number(els.customWeightInput.value) || 0;
-      if (val <= 0 || !activeWeightProduct) {
-        showToast('ကျပ်သား မှန်ကန်စွာ ထည့်ပါ');
-        return;
-      }
-      addOrUpdateCart(activeWeightProduct, val, Boolean(editingCartProductId));
-      closeModal('weightModal');
-    });
-
-    // Cart Actions (Qty, Remove, + Note)
+    // Cart Actions
     els.cartItems.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-cart-action]');
       if (!btn) return;
       const row = btn.closest('.cart-item-row');
       if (!row) return;
-      const pid = row.dataset.cartId;
-      const item = cart.find(c => c.productId === pid);
-      const product = products.find(p => p.id === pid);
-      if (!item || !product) return;
+      const key = row.dataset.cartKey;
+      const item = cart.find(c => c.key === key);
+      if (!item) return;
 
-      const step = product.saleType === 'weight' ? 5 : 1;
       const action = btn.dataset.cartAction;
-
       if (action === 'inc') {
-        item.qty = Number((item.qty + step).toFixed(2));
+        item.qty += 1;
         renderCart();
       } else if (action === 'dec') {
-        item.qty = Number((item.qty - step).toFixed(2));
-        if (item.qty <= 0) cart = cart.filter(c => c.productId !== pid);
+        item.qty -= 1;
+        if (item.qty <= 0) cart = cart.filter(c => c.key !== key);
         renderCart();
       } else if (action === 'remove') {
-        cart = cart.filter(c => c.productId !== pid);
+        cart = cart.filter(c => c.key !== key);
         renderCart();
-      } else if (action === 'edit-qty' && product.saleType === 'weight') {
-        openWeightModal(product, true);
       } else if (action === 'toggle-note') {
         item.editingNote = !item.editingNote;
-        renderCart(item.editingNote ? pid : null);
+        renderCart(item.editingNote ? key : null);
       } else if (action === 'save-note') {
         const inp = row.querySelector('.cart-note-input');
         if (inp) item.note = inp.value.trim();
@@ -583,11 +617,10 @@
       }
     });
 
-    // Save note on typing or Enter key
     els.cartItems.addEventListener('input', (e) => {
       if (!e.target.matches('.cart-note-input')) return;
       const row = e.target.closest('.cart-item-row');
-      const item = cart.find(c => c.productId === row?.dataset.cartId);
+      const item = cart.find(c => c.key === row?.dataset.cartKey);
       if (item) item.note = e.target.value;
     });
 
@@ -595,7 +628,7 @@
       if (e.key === 'Enter' && e.target.matches('.cart-note-input')) {
         e.preventDefault();
         const row = e.target.closest('.cart-item-row');
-        const item = cart.find(c => c.productId === row?.dataset.cartId);
+        const item = cart.find(c => c.key === row?.dataset.cartKey);
         if (item) {
           item.note = e.target.value.trim();
           item.editingNote = false;
@@ -689,7 +722,7 @@
       showToast('ဖောက်သည် သိမ်းဆည်းပြီးပါပြီ');
     });
 
-    // Payment Method Selection
+    // Payment Method
     els.paymentMethodGrid.addEventListener('click', (e) => {
       const btn = e.target.closest('.pay-btn');
       if (!btn) return;
@@ -709,7 +742,13 @@
       }
       const t = calculateTotals();
       heldCarts = await HoldStore.add({
-        cart: cart.map(c => ({ productId: c.productId, qty: c.qty, note: c.note || '' })),
+        cart: cart.map(c => ({
+          key: c.key,
+          productId: c.productId,
+          variantId: c.variantId || null,
+          qty: c.qty,
+          note: c.note || ''
+        })),
         customerName: els.custName.value.trim(),
         customerPhone: els.custPhone.value.trim(),
         customerNote: els.custNote.value.trim(),
@@ -736,7 +775,14 @@
       if (!h) return;
 
       if (btn.dataset.heldAction === 'restore') {
-        cart = h.cart.map(c => ({ productId: c.productId, qty: c.qty, note: c.note || '', editingNote: false }));
+        cart = h.cart.map(c => ({
+          key: c.key || makeCartKey(c.productId, c.variantId),
+          productId: c.productId,
+          variantId: c.variantId || null,
+          qty: c.qty,
+          note: c.note || '',
+          editingNote: false
+        }));
         els.custName.value = h.customerName || '';
         els.custPhone.value = h.customerPhone || '';
         els.custNote.value = h.customerNote || '';
@@ -761,7 +807,7 @@
     document.querySelectorAll('[data-close]').forEach(btn => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
-    [els.weightModal, els.heldModal, els.receiptModal].forEach(modal => {
+    [els.variantModal, els.heldModal, els.receiptModal].forEach(modal => {
       modal.addEventListener('click', (e) => {
         if (e.target === modal) modal.classList.remove('open');
       });

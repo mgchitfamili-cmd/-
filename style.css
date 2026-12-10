@@ -1986,3 +1986,215 @@ tbody td {
   margin-bottom: 4px;
   padding-left: 10px;
 }
+
+
+/* =========================================================
+   9. VARIANT EDITOR & POS VARIANT PICKER
+   ========================================================= */
+.mt-8 { margin-top: 8px; }
+
+.variant-section {
+  background: #f6f2e8;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.variant-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.variant-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.variant-card {
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.variant-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.barcode-input-sm {
+  height: 38px;
+  font-size: 13.5px;
+  padding: 0 14px;
+}
+
+.btn-generate-sm {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.variant-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mini-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+/* Detail Modal Variants */
+.detail-variants-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.detail-variant-card {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.detail-variant-top {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-primary);
+}
+
+.detail-variant-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.detail-variant-prices {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-color);
+  color: var(--text-body);
+}
+
+/* POS Variant Picker Modal */
+.variant-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.variant-pick-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.variant-pick-btn:hover {
+  border-color: var(--green-mid);
+  background: var(--cat-bg);
+}
+
+.variant-pick-btn:active {
+  transform: scale(0.98);
+}
+
+.variant-pick-btn.is-out {
+  opacity: 0.6;
+}
+
+.variant-pick-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.variant-pick-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.variant-pick-stock {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.variant-pick-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--green-dark);
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+.variant-pick-wh {
+  font-size: 11px;
+  color: var(--status-ok-text);
+  font-weight: 600;
+}
+
+.qty-val-pill {
+  min-width: 54px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background: var(--bg-input-soft);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pos-grid-empty {
+  grid-column: 1 / -1;
+}
+
+.held-name {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.held-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.held-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.receipt-grand-row {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
