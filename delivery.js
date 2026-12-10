@@ -340,7 +340,12 @@
               <span class="product-name">${escapeHtml(d.orderId || d.id)}</span>
               ${ageBadge}
             </div>
-            <div class="product-sku">${escapeHtml(formatDisplayDate(d.handedDate))}${d.trackingNo ? ' • #' + escapeHtml(d.trackingNo) : ''}</div>
+            <div class="product-sku">${escapeHtml(formatDisplayDate(d.handedDate))}</div>
+            <div class="deli-track-wrap">
+              <button type="button" class="deli-track-btn ${d.trackingNo ? 'has-track' : ''}" data-deli-action="tracking">
+                ${d.trackingNo ? '#' + escapeHtml(d.trackingNo) + ' ✎' : '+ Tracking ထည့်'}
+              </button>
+            </div>
             ${d.itemsSummary ? `<div class="deli-items-sub">${escapeHtml(d.itemsSummary)}</div>` : ''}
           </td>
           <td>
@@ -405,7 +410,7 @@
     els.modal.classList.add('open');
   }
 
-  function openEditModal(id) {
+  function openEditModal(id, focusTracking = false) {
     const d = deliveries.find(x => x.id === id);
     if (!d) return;
     els.modalTitle.textContent = `ပြင်ဆင်ရန် (${d.orderId || d.id})`;
@@ -426,6 +431,12 @@
     els.fFeePaid.checked = Boolean(d.feePaid);
     els.fComplaint.value = d.complaint || '';
     els.modal.classList.add('open');
+    if (focusTracking && els.fTracking) {
+      setTimeout(() => {
+        els.fTracking.focus();
+        els.fTracking.select();
+      }, 60);
+    }
   }
 
   async function maybeRestoreStockOnReturn(delivery) {
@@ -592,7 +603,8 @@
 
       if (action === 'toggle-cod') toggleCod(id);
       else if (action === 'toggle-fee') toggleFee(id);
-      else if (action === 'edit') openEditModal(id);
+      else if (action === 'tracking') openEditModal(id, true);
+      else if (action === 'edit') openEditModal(id, false);
       else if (action === 'delete') deleteDelivery(id);
     });
 

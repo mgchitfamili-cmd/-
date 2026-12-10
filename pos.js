@@ -59,7 +59,6 @@
     btnCodZero: document.getElementById('btnCodZero'),
     btnCodFull: document.getElementById('btnCodFull'),
     posDeliFee: document.getElementById('posDeliFee'),
-    posDeliTracking: document.getElementById('posDeliTracking'),
 
     paymentMethodGrid: document.getElementById('paymentMethodGrid'),
     txRefGroup: document.getElementById('txRefGroup'),
@@ -69,8 +68,6 @@
     btnCheckout: document.getElementById('btnCheckout'),
     btnHoldCart: document.getElementById('btnHoldCart'),
 
-    btnOpenHeld: document.getElementById('btnOpenHeld'),
-    heldCountBadge: document.getElementById('heldCountBadge'),
     heldModal: document.getElementById('heldModal'),
     heldModalBody: document.getElementById('heldModalBody'),
 
@@ -528,7 +525,11 @@
   }
 
   function updateHeldBadge() {
-    els.heldCountBadge.textContent = String(heldCarts.length);
+    if (els.btnHoldCart) {
+      els.btnHoldCart.textContent = heldCarts.length > 0
+        ? `ခေတ္တသိမ်း (${heldCarts.length})`
+        : 'ခေတ္တသိမ်းထားမည်';
+    }
   }
 
   function renderHeldModal() {
@@ -575,7 +576,6 @@
     if (els.posPayModeBadge) els.posPayModeBadge.classList.add('hidden');
     els.posDeliCod.value = 0;
     els.posDeliFee.value = 0;
-    els.posDeliTracking.value = '';
     deliCodManuallyEdited = false;
     deliFeeManuallyEdited = false;
 
@@ -666,7 +666,7 @@
 
       savedDelivery = await DeliveryStore.add({
         orderId: savedOrder.id,
-        trackingNo: els.posDeliTracking.value.trim(),
+        trackingNo: '',
         carrier: chosenCarrier,
         deliveryCity: chosenCity,
         handedDate: orderPayload.saleDate,
@@ -990,7 +990,12 @@
     els.btnCheckout.addEventListener('click', handleCheckout);
     els.btnHoldCart.addEventListener('click', async () => {
       if (!cart.length) {
-        showToast('သိမ်းစရာ ပစ္စည်းမရှိပါ');
+        if (heldCarts.length) {
+          renderHeldModal();
+          openModal('heldModal');
+        } else {
+          showToast('သိမ်းစရာ ပစ္စည်းမရှိပါ');
+        }
         return;
       }
       const t = calculateTotals();
@@ -1013,12 +1018,6 @@
       updateHeldBadge();
       resetPosForm();
       showToast('ဘောင်ချာ ခေတ္တသိမ်းထားပြီးပါပြီ');
-    });
-
-    // Held Modal
-    els.btnOpenHeld.addEventListener('click', () => {
-      renderHeldModal();
-      openModal('heldModal');
     });
 
     els.heldModalBody.addEventListener('click', async (e) => {
