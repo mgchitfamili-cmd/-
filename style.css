@@ -3545,3 +3545,58 @@ body.role-staff .admin-only-row {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+
+/* Mobile Top Bar Compact Fix (prevents select overlapping Refresh icon on 360px screens) */
+@media (max-width: 480px) {
+  .top-nav {
+    padding: 8px 10px;
+  }
+
+  .top-nav-inner {
+    gap: 6px;
+  }
+
+  .top-bar-left {
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .top-bar-actions {
+    gap: 5px;
+  }
+
+  .top-icon-btn,
+  .menu-toggle-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .top-icon-btn svg,
+  .menu-toggle-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .channel-select-wrap {
+    flex: 1 1 auto;
+    max-width: 118px;
+  }
+
+  .channel-select {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    font-size: 12.5px;
+    padding: 0 24px 0 10px;
+    border-radius: 10px;
+  }
+
+  .channel-select-wrap::after {
+    right: 9px;
+    width: 6px;
+    height: 6px;
+  }
+}
