@@ -17,7 +17,9 @@
     EXPENSES: 'pos_expenses_v1',
     EXPENSE_CATS: 'pos_expense_cats_v1',
     CITIES: 'pos_cities_v1',
-    SETTINGS: 'pos_settings_v1'
+    SETTINGS: 'pos_settings_v1',
+    ACTIVITY: 'pos_activity_v1',
+    STAFF: 'pos_staff_v1'
   };
 
   const DEFAULT_CITIES = [
@@ -219,6 +221,91 @@
     localStorage.setItem(key, JSON.stringify(value));
   }
 
+  function getCurrentActorInfo() {
+    try {
+      const role = localStorage.getItem('pos_role_v1') === 'staff' ? 'staff' : 'admin';
+      if (role === 'admin') return { name: 'Owner', role: 'admin', staffId: '' };
+      const rawStaff = localStorage.getItem('pos_active_staff_v1');
+      if (rawStaff) {
+        const parsed = JSON.parse(rawStaff);
+        if (parsed && parsed.name) {
+          return { name: String(parsed.name), role: 'staff', staffId: String(parsed.id || '') };
+        }
+      }
+      return { name: 'Staff', role: 'staff', staffId: '' };
+    } catch {
+      return { name: 'Owner', role: 'admin', staffId: '' };
+    }
+  }
+
+  function fmtLogNum(val) {
+    return (Number(val) || 0).toLocaleString('en-US');
+  }
+
+  function normalizeActivity(item) {
+    const validModules = ['order', 'product', 'delivery', 'customer', 'expense', 'staff', 'barcode', 'system'];
+    const validActions = ['create', 'update', 'delete', 'alert', 'auth', 'print'];
+    const ts = Number(item.timestamp) || Date.now();
+    const d = new Date(ts);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return {
+      id: item.id || ('ACT-' + ts.toString(36) + '-' + Math.random().toString(36).slice(2, 5)),
+      timestamp: ts,
+      date: item.date || iso,
+      module: validModules.includes(item.module) ? item.module : 'system',
+      action: validActions.includes(item.action) ? item.action : 'update',
+      unusual: Boolean(item.unusual),
+      actorName: String(item.actorName || 'Owner').trim(),
+      actorRole: item.actorRole === 'staff' ? 'staff' : 'admin',
+      staffId: String(item.staffId || '').trim(),
+      title: String(item.title || '').trim(),
+      detail: String(item.detail || '').trim(),
+      refId: String(item.refId || '').trim()
+    };
+  }
+
+  const ActivityStore = {
+    MAX_LOGS: 1000,
+
+    log(entry) {
+      if (!entry || !entry.title) return null;
+      const actor = getCurrentActorInfo();
+      const record = normalizeActivity({
+        ...entry,
+        actorName: entry.actorName || actor.name,
+        actorRole: entry.actorRole || actor.role,
+        staffId: entry.staffId !== undefined ? entry.staffId : actor.staffId,
+        timestamp: Date.now()
+      });
+      const list = readJson(KEYS.ACTIVITY, []);
+      const arr = Array.isArray(list) ? list : [];
+      arr.unshift(record);
+      if (arr.length > this.MAX_LOGS) arr.length = this.MAX_LOGS;
+      writeJson(KEYS.ACTIVITY, arr);
+      return record;
+    },
+
+    async getAll() {
+      const list = readJson(KEYS.ACTIVITY, []);
+      return Array.isArray(list) ? list.map(normalizeActivity) : [];
+    },
+
+    async clear() {
+      const actor = getCurrentActorInfo();
+      const kept = [normalizeActivity({
+        module: 'system',
+        action: 'delete',
+        unusual: true,
+        actorName: actor.name,
+        actorRole: actor.role,
+        title: 'လုပ်ဆောင်မှုမှတ်တမ်းများ ရှင်းလင်းခဲ့သည်',
+        detail: 'မှတ်တမ်းအဟောင်းများကို ဖျက်လိုက်သည်'
+      })];
+      writeJson(KEYS.ACTIVITY, kept);
+      return kept;
+    }
+  };
+
   function normalizeSavedPrinters(list) {
     if (!Array.isArray(list)) return [];
     const seen = new Set();
@@ -302,6 +389,42 @@
       const current = this.getSync();
       const next = normalizeSettings({ ...current, ...(patch || {}) });
       writeJson(KEYS.SETTINGS, next);
+      if (patch && typeof patch === 'object') {
+        const keys = Object.keys(patch);
+        if (keys.includes('ownerPin') && patch.ownerPin !== current.ownerPin) {
+          ActivityStore.log({
+            module: 'system',
+            action: 'auth',
+            unusual: true,
+            title: next.ownerPin ? (current.ownerPin ? 'Owner PIN ပြောင်းလဲခဲ့သည်' : 'Owner PIN သတ်မှတ်ခဲ့သည်') : 'Owner PIN ဖြုတ်လိုက်သည်',
+            detail: next.ownerPin ? 'လုံခြုံရေး PIN ဖွင့်ထားသည်' : 'Owner PIN ပိတ်ထားသည်'
+          });
+        } else if (keys.some(k => ['shopName', 'shopPhone', 'shopAddress', 'receiptFooter', 'shopLogo'].includes(k))) {
+          ActivityStore.log({
+            module: 'system',
+            action: 'update',
+            unusual: false,
+            title: 'ဆိုင်အချက်အလက် / Logo ပြင်ဆင်ခဲ့သည်',
+            detail: next.shopName
+          });
+        } else if (keys.some(k => ['printerType', 'printerName', 'autoPrint', 'paperSize', 'printCopies'].includes(k))) {
+          ActivityStore.log({
+            module: 'system',
+            action: 'update',
+            unusual: false,
+            title: 'Printer Setting ပြင်ဆင်ခဲ့သည်',
+            detail: `${next.printerName || next.printerType} · ${next.paperSize} · Auto Print: ${next.autoPrint ? 'ON' : 'OFF'}`
+          });
+        } else if (keys.some(k => ['deliOverdueDays', 'expiryWarnDays', 'posItemLayout', 'theme'].includes(k))) {
+          ActivityStore.log({
+            module: 'system',
+            action: 'update',
+            unusual: false,
+            title: 'မျက်နှာပြင် / သတိပေးချက် Setting ပြင်ဆင်ခဲ့သည်',
+            detail: `Theme: ${next.theme} · POS: ${next.posItemLayout} · Deli ≥ ${next.deliOverdueDays}ရက်`
+          });
+        }
+      }
       document.dispatchEvent(new CustomEvent('app:settingschange', { detail: { settings: next } }));
       return next;
     },
@@ -309,6 +432,13 @@
     async reset() {
       const fresh = normalizeSettings(DEFAULT_SETTINGS);
       writeJson(KEYS.SETTINGS, fresh);
+      ActivityStore.log({
+        module: 'system',
+        action: 'delete',
+        unusual: true,
+        title: 'Setting များ မူလအတိုင်း ပြန်ထားခဲ့သည်',
+        detail: 'Default Settings Reset'
+      });
       document.dispatchEvent(new CustomEvent('app:settingschange', { detail: { settings: fresh } }));
       return fresh;
     }
@@ -444,9 +574,91 @@
       return Array.isArray(parsed) ? parsed.map(normalizeProduct) : [];
     },
 
-    async saveAll(list) {
+    async saveAll(list, opts = {}) {
+      const prevRaw = readJson(KEYS.PRODUCTS, []);
+      const prev = Array.isArray(prevRaw) ? prevRaw.map(normalizeProduct) : [];
       const clean = list.map(normalizeProduct);
       writeJson(KEYS.PRODUCTS, clean);
+
+      if (!opts.silent && prev.length > 0) {
+        const prevMap = new Map(prev.map(p => [p.id, p]));
+        const nextMap = new Map(clean.map(p => [p.id, p]));
+
+        // Added products
+        const added = clean.filter(p => !prevMap.has(p.id));
+        if (added.length === 1) {
+          const p = added[0];
+          ActivityStore.log({
+            module: 'product',
+            action: 'create',
+            unusual: false,
+            refId: p.id,
+            title: `ကုန်ပစ္စည်းအသစ် ထည့်သည် — ${p.name}`,
+            detail: `${p.category} · လက်ကျန် ${p.stock} · ရောင်းဈေး ${fmtLogNum(p.sellPrice)}`
+          });
+        } else if (added.length > 1) {
+          ActivityStore.log({
+            module: 'product',
+            action: 'create',
+            unusual: false,
+            title: `ကုန်ပစ္စည်း ${added.length} မျိုး ထည့်သွင်းခဲ့သည်`,
+            detail: added.slice(0, 3).map(p => p.name).join(', ') + (added.length > 3 ? '...' : '')
+          });
+        }
+
+        // Deleted products (unusual!)
+        const removed = prev.filter(p => !nextMap.has(p.id));
+        removed.forEach(p => {
+          ActivityStore.log({
+            module: 'product',
+            action: 'delete',
+            unusual: true,
+            refId: p.id,
+            title: `ကုန်ပစ္စည်း ဖျက်လိုက်သည် — ${p.name}`,
+            detail: `${p.category} · ဖျက်ချိန်လက်ကျန် ${p.stock}`
+          });
+        });
+
+        // Modified products (price/stock/name/barcode)
+        clean.forEach(p => {
+          const old = prevMap.get(p.id);
+          if (!old) return;
+          const diffs = [];
+          let unusual = false;
+          if (old.name !== p.name) diffs.push(`အမည်: ${old.name} → ${p.name}`);
+          if (old.sellPrice !== p.sellPrice) {
+            diffs.push(`ရောင်းဈေး: ${fmtLogNum(old.sellPrice)} → ${fmtLogNum(p.sellPrice)}`);
+            unusual = true;
+          }
+          if (old.buyPrice !== p.buyPrice) {
+            diffs.push(`ဝယ်ဈေး: ${fmtLogNum(old.buyPrice)} → ${fmtLogNum(p.buyPrice)}`);
+            unusual = true;
+          }
+          if (old.stock !== p.stock) {
+            diffs.push(`လက်ကျန်: ${old.stock} → ${p.stock}`);
+            unusual = true;
+          }
+          if (old.barcode !== p.barcode) diffs.push(`Barcode: ${old.barcode || '-'} → ${p.barcode || '-'}`);
+          if (old.productType === 'variant' && p.productType === 'variant') {
+            const oldV = JSON.stringify(old.variants.map(v => [v.label, v.stock, v.sellPrice, v.buyPrice, v.barcode]));
+            const newV = JSON.stringify(p.variants.map(v => [v.label, v.stock, v.sellPrice, v.buyPrice, v.barcode]));
+            if (oldV !== newV && !diffs.length) {
+              diffs.push(`အထုပ်ခွဲ (${p.variants.length} မျိုး) ပြင်ဆင်`);
+              unusual = true;
+            }
+          }
+          if (diffs.length) {
+            ActivityStore.log({
+              module: 'product',
+              action: 'update',
+              unusual,
+              refId: p.id,
+              title: `ကုန်ပစ္စည်း ပြင်ဆင်သည် — ${p.name}`,
+              detail: diffs.join(' · ')
+            });
+          }
+        });
+      }
       return clean;
     },
 
@@ -465,7 +677,7 @@
           p.stock = Math.max(0, Number((p.stock - ci.qty).toFixed(2)));
         }
       });
-      return this.saveAll(all);
+      return this.saveAll(all, { silent: true });
     },
 
     async restoreStock(orderItems) {
@@ -484,7 +696,7 @@
           p.stock = Math.max(0, Number((p.stock + qty).toFixed(2)));
         }
       });
-      return this.saveAll(all);
+      return this.saveAll(all, { silent: true });
     },
 
     normalizeProduct,
@@ -540,15 +752,36 @@
         updatedAt: Date.now()
       });
 
-      if (existingIdx >= 0) list[existingIdx] = record;
+      const isEdit = existingIdx >= 0;
+      if (isEdit) list[existingIdx] = record;
       else list.unshift(record);
 
       writeJson(KEYS.CUSTOMERS, list);
+      ActivityStore.log({
+        module: 'customer',
+        action: isEdit ? 'update' : 'create',
+        unusual: false,
+        refId: record.id,
+        title: isEdit ? `ဖောက်သည် ပြင်ဆင်သည် — ${record.name}` : `ဖောက်သည်အသစ် ထည့်သည် — ${record.name}`,
+        detail: [record.phone, record.note].filter(Boolean).join(' · ')
+      });
       return record;
     },
     async remove(id) {
-      const list = (await this.getAll()).filter(c => c.id !== id);
+      const all = await this.getAll();
+      const target = all.find(c => c.id === id);
+      const list = all.filter(c => c.id !== id);
       writeJson(KEYS.CUSTOMERS, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'customer',
+          action: 'delete',
+          unusual: true,
+          refId: id,
+          title: `ဖောက်သည် ဖျက်လိုက်သည် — ${target.name}`,
+          detail: target.phone || ''
+        });
+      }
       return list;
     }
   };
@@ -580,6 +813,8 @@
       isPending: status === 'pending',
       channel: o.channel === 'online' ? 'online' : 'shop',
       soldByRole: o.soldByRole === 'staff' ? 'staff' : 'admin',
+      soldByName: String(o.soldByName || (o.soldByRole === 'staff' ? 'Staff' : 'Owner')).trim(),
+      soldByStaffId: String(o.soldByStaffId || '').trim(),
       grandTotal,
       paidNow,
       codAmount,
@@ -612,12 +847,28 @@
       });
       list.unshift(newOrder);
       writeJson(KEYS.ORDERS, list);
+      const hasDiscount = (Number(newOrder.discountAmount) || 0) > 0;
+      const isCredit = newOrder.paymentMethod === 'Credit' || newOrder.status === 'pending';
+      ActivityStore.log({
+        module: 'order',
+        action: 'create',
+        unusual: hasDiscount || isCredit,
+        refId: newOrder.id,
+        title: `အရောင်းအသစ် ${newOrder.id} — MMK ${fmtLogNum(newOrder.grandTotal)}`,
+        detail: [
+          newOrder.channel === 'online' ? 'Online' : 'ဆိုင်',
+          newOrder.paymentMethod,
+          newOrder.customer?.name || 'လက်လီဝယ်သူ',
+          hasDiscount ? `လျှော့ဈေး -${fmtLogNum(newOrder.discountAmount)}` : ''
+        ].filter(Boolean).join(' · ')
+      });
       return newOrder;
     },
     async updateStatus(id, nextStatus) {
       const list = await this.getAll();
       const idx = list.findIndex(o => o.id === id);
       if (idx === -1) return null;
+      const prevStatus = list[idx].status;
       list[idx] = normalizeOrder({
         ...list[idx],
         status: nextStatus,
@@ -625,32 +876,67 @@
         updatedAt: Date.now()
       });
       writeJson(KEYS.ORDERS, list);
+      const isRefund = nextStatus === 'refunded';
+      ActivityStore.log({
+        module: 'order',
+        action: isRefund ? 'alert' : 'update',
+        unusual: isRefund,
+        refId: id,
+        title: isRefund ? `ငွေပြန်အမ်း (Refund) — ${id}` : `အော်ဒါအခြေအနေပြောင်း — ${id}`,
+        detail: `${prevStatus} → ${nextStatus} · MMK ${fmtLogNum(list[idx].grandTotal)}`
+      });
       return list[idx];
     },
     async update(id, patch) {
       const list = await this.getAll();
       const idx = list.findIndex(o => o.id === id);
       if (idx === -1) return null;
+      const prev = list[idx];
       const mergedCustomer = patch.customer
-        ? { ...(list[idx].customer || {}), ...patch.customer }
-        : list[idx].customer;
-      const nextStatus = patch.status || list[idx].status;
+        ? { ...(prev.customer || {}), ...patch.customer }
+        : prev.customer;
+      const nextStatus = patch.status || prev.status;
       list[idx] = normalizeOrder({
-        ...list[idx],
+        ...prev,
         ...patch,
-        id: list[idx].id,
-        createdAt: list[idx].createdAt,
+        id: prev.id,
+        createdAt: prev.createdAt,
         customer: mergedCustomer,
         status: nextStatus,
         isPending: nextStatus === 'pending',
         updatedAt: Date.now()
       });
       writeJson(KEYS.ORDERS, list);
+      const diffs = [];
+      if (prev.grandTotal !== list[idx].grandTotal) diffs.push(`စုစုပေါင်း: ${fmtLogNum(prev.grandTotal)} → ${fmtLogNum(list[idx].grandTotal)}`);
+      if (prev.status !== list[idx].status) diffs.push(`အခြေအနေ: ${prev.status} → ${list[idx].status}`);
+      if (prev.paymentMethod !== list[idx].paymentMethod) diffs.push(`ငွေပေးချေမှု: ${prev.paymentMethod} → ${list[idx].paymentMethod}`);
+      if (prev.discountAmount !== list[idx].discountAmount) diffs.push(`လျှော့ဈေး: ${fmtLogNum(prev.discountAmount)} → ${fmtLogNum(list[idx].discountAmount)}`);
+      ActivityStore.log({
+        module: 'order',
+        action: 'update',
+        unusual: true,
+        refId: id,
+        title: `အော်ဒါ ပြင်ဆင်ခဲ့သည် — ${id}`,
+        detail: diffs.length ? diffs.join(' · ') : (list[idx].customer?.name || 'အချက်အလက် ပြင်ဆင်')
+      });
       return list[idx];
     },
     async remove(id) {
-      const list = (await this.getAll()).filter(o => o.id !== id);
+      const all = await this.getAll();
+      const target = all.find(o => o.id === id);
+      const list = all.filter(o => o.id !== id);
       writeJson(KEYS.ORDERS, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'order',
+          action: 'delete',
+          unusual: true,
+          refId: id,
+          title: `အော်ဒါ ဖျက်လိုက်သည် — ${id}`,
+          detail: `MMK ${fmtLogNum(target.grandTotal)} · ${target.customer?.name || 'လက်လီဝယ်သူ'}`
+        });
+      }
       return list;
     }
   };
@@ -872,16 +1158,60 @@
         createdAt: list[idx].createdAt,
         updatedAt: Date.now()
       });
+      const prev = list[idx];
       list[idx] = updated;
       writeJson(KEYS.DELIVERIES, list);
       if (updated.carrier) await this.addCarrier(updated.carrier);
       if (updated.deliveryCity) await this.addCity(updated.deliveryCity);
+
+      const dDiffs = [];
+      let unusual = false;
+      if (prev.status !== updated.status) {
+        dDiffs.push(`အခြေအနေ: ${prev.status} → ${updated.status}`);
+        if (updated.status === 'returned') unusual = true;
+      }
+      if (prev.deliFee !== updated.deliFee) {
+        dDiffs.push(`Deli ခ: ${fmtLogNum(prev.deliFee)} → ${fmtLogNum(updated.deliFee)}`);
+        unusual = true;
+      }
+      if (prev.codAmount !== updated.codAmount) {
+        dDiffs.push(`COD: ${fmtLogNum(prev.codAmount)} → ${fmtLogNum(updated.codAmount)}`);
+        unusual = true;
+      }
+      if (prev.settled !== updated.settled) dDiffs.push(updated.settled ? 'ငွေရှင်းပြီး ✓' : 'မရှင်းသေး ပြန်ပြောင်း');
+      if (prev.trackingNo !== updated.trackingNo && updated.trackingNo) dDiffs.push(`Tracking #${updated.trackingNo}`);
+      if (prev.complaint !== updated.complaint && updated.complaint) {
+        dDiffs.push(`Complaint: ${updated.complaint}`);
+        unusual = true;
+      }
+      if (dDiffs.length) {
+        ActivityStore.log({
+          module: 'delivery',
+          action: updated.status === 'returned' ? 'alert' : 'update',
+          unusual,
+          refId: updated.orderId || updated.id,
+          title: `Delivery ပြင်ဆင် — ${updated.carrier} (${updated.customerName || updated.id})`,
+          detail: dDiffs.join(' · ')
+        });
+      }
       return updated;
     },
 
     async remove(id) {
-      const list = (await this.getAll()).filter(d => d.id !== id);
+      const all = await this.getAll();
+      const target = all.find(d => d.id === id);
+      const list = all.filter(d => d.id !== id);
       writeJson(KEYS.DELIVERIES, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'delivery',
+          action: 'delete',
+          unusual: true,
+          refId: target.orderId || id,
+          title: `Delivery မှတ်တမ်း ဖျက်လိုက်သည် — ${target.carrier}`,
+          detail: `${target.customerName || target.id} · COD ${fmtLogNum(target.codAmount)}`
+        });
+      }
       return list;
     }
   };
@@ -955,6 +1285,14 @@
       list.unshift(record);
       writeJson(KEYS.EXPENSES, list);
       if (record.category) await this.addCategory(record.category);
+      ActivityStore.log({
+        module: 'expense',
+        action: 'create',
+        unusual: false,
+        refId: record.id,
+        title: `အသုံးစရိတ် ထည့်သည် — MMK ${fmtLogNum(record.amount)}`,
+        detail: [record.category, record.note].filter(Boolean).join(' · ')
+      });
       return record;
     },
 
@@ -962,22 +1300,163 @@
       const list = await this.getAll();
       const idx = list.findIndex(e => e.id === id);
       if (idx === -1) return null;
+      const prev = list[idx];
       const updated = normalizeExpense({
-        ...list[idx],
+        ...prev,
         ...patch,
-        id: list[idx].id,
-        createdAt: list[idx].createdAt,
+        id: prev.id,
+        createdAt: prev.createdAt,
         updatedAt: Date.now()
       });
       list[idx] = updated;
       writeJson(KEYS.EXPENSES, list);
       if (updated.category) await this.addCategory(updated.category);
+      ActivityStore.log({
+        module: 'expense',
+        action: 'update',
+        unusual: prev.amount !== updated.amount,
+        refId: updated.id,
+        title: `အသုံးစရိတ် ပြင်ဆင်သည် — ${updated.category}`,
+        detail: `MMK ${fmtLogNum(prev.amount)} → ${fmtLogNum(updated.amount)}${updated.note ? ' · ' + updated.note : ''}`
+      });
       return updated;
     },
 
     async remove(id) {
-      const list = (await this.getAll()).filter(e => e.id !== id);
+      const all = await this.getAll();
+      const target = all.find(e => e.id === id);
+      const list = all.filter(e => e.id !== id);
       writeJson(KEYS.EXPENSES, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'expense',
+          action: 'delete',
+          unusual: true,
+          refId: id,
+          title: `အသုံးစရိတ် ဖျက်လိုက်သည် — ${target.category}`,
+          detail: `MMK ${fmtLogNum(target.amount)}${target.note ? ' · ' + target.note : ''}`
+        });
+      }
+      return list;
+    }
+  };
+
+  /* =======================================================
+     STAFF STORE (ဝန်ထမ်းများ)
+     ======================================================= */
+  const DEFAULT_STAFF_POSITIONS = [
+    'ငွေကိုင် (Cashier)',
+    'အရောင်းဝန်ထမ်း',
+    'ကားဆရာ (Delivery)',
+    'အကူ (Helper)',
+    'မန်နေဂျာ',
+    'စာရင်းကိုင်'
+  ];
+
+  function normalizeStaff(s) {
+    const perms = s.permissions && typeof s.permissions === 'object' ? s.permissions : {};
+    return {
+      id: s.id || ('STF-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase()),
+      name: String(s.name || '').trim(),
+      phone: String(s.phone || '').trim(),
+      position: String(s.position || 'အရောင်းဝန်ထမ်း').trim(),
+      role: s.role === 'admin' ? 'admin' : 'staff',
+      pin: String(s.pin || '').replace(/\D/g, '').slice(0, 6),
+      salary: Math.max(0, Number(s.salary) || 0),
+      joinDate: String(s.joinDate || getLocalIsoDate()).trim(),
+      status: s.status === 'inactive' ? 'inactive' : 'active',
+      permissions: {
+        canDiscount: perms.canDiscount !== undefined ? Boolean(perms.canDiscount) : true,
+        canRefund: Boolean(perms.canRefund),
+        canEditOrder: Boolean(perms.canEditOrder),
+        canViewExpense: Boolean(perms.canViewExpense)
+      },
+      note: String(s.note || '').trim(),
+      createdAt: Number(s.createdAt) || Date.now(),
+      updatedAt: Number(s.updatedAt) || Date.now()
+    };
+  }
+
+  const StaffStore = {
+    DEFAULT_POSITIONS: [...DEFAULT_STAFF_POSITIONS],
+
+    getAllSync() {
+      const list = readJson(KEYS.STAFF, []);
+      return Array.isArray(list) ? list.map(normalizeStaff) : [];
+    },
+
+    async getAll() {
+      return this.getAllSync();
+    },
+
+    async getActive() {
+      return this.getAllSync().filter(s => s.status === 'active');
+    },
+
+    async add(payload) {
+      const list = this.getAllSync();
+      const rec = normalizeStaff({
+        ...payload,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+      list.unshift(rec);
+      writeJson(KEYS.STAFF, list);
+      ActivityStore.log({
+        module: 'staff',
+        action: 'create',
+        unusual: false,
+        refId: rec.id,
+        title: `ဝန်ထမ်းအသစ် ထည့်သည် — ${rec.name}`,
+        detail: `${rec.position} · ${rec.role === 'admin' ? 'Admin' : 'Staff'}${rec.phone ? ' · ' + rec.phone : ''}`
+      });
+      return rec;
+    },
+
+    async update(id, patch) {
+      const list = this.getAllSync();
+      const idx = list.findIndex(s => s.id === id);
+      if (idx === -1) return null;
+      const prev = list[idx];
+      const updated = normalizeStaff({
+        ...prev,
+        ...patch,
+        id: prev.id,
+        permissions: patch.permissions ? { ...prev.permissions, ...patch.permissions } : prev.permissions,
+        createdAt: prev.createdAt,
+        updatedAt: Date.now()
+      });
+      list[idx] = updated;
+      writeJson(KEYS.STAFF, list);
+      const statusChanged = prev.status !== updated.status;
+      ActivityStore.log({
+        module: 'staff',
+        action: 'update',
+        unusual: statusChanged || prev.role !== updated.role || prev.pin !== updated.pin,
+        refId: updated.id,
+        title: `ဝန်ထမ်း ပြင်ဆင်သည် — ${updated.name}`,
+        detail: statusChanged
+          ? `အခြေအနေ: ${updated.status === 'active' ? 'တာဝန်ထမ်း (Active)' : 'နားထား (Inactive)'}`
+          : `${updated.position} · ${updated.role === 'admin' ? 'Admin' : 'Staff'}`
+      });
+      return updated;
+    },
+
+    async remove(id) {
+      const all = this.getAllSync();
+      const target = all.find(s => s.id === id);
+      const list = all.filter(s => s.id !== id);
+      writeJson(KEYS.STAFF, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'staff',
+          action: 'delete',
+          unusual: true,
+          refId: id,
+          title: `ဝန်ထမ်း ဖျက်လိုက်သည် — ${target.name}`,
+          detail: target.position
+        });
+      }
       return list;
     }
   };
@@ -985,4 +1464,6 @@
   global.DeliveryStore = DeliveryStore;
   global.ExpenseStore = ExpenseStore;
   global.SettingsStore = SettingsStore;
+  global.ActivityStore = ActivityStore;
+  global.StaffStore = StaffStore;
 })(window);

@@ -1082,7 +1082,7 @@ tbody td {
     flex-wrap: wrap;
   }
 
-  .search-box {
+  .toolbar-grid .search-box {
     flex: 1 1 260px;
   }
 
@@ -6627,5 +6627,375 @@ body.theme-dark .pos-mob-cart-btn {
   .pos-mob-cart-bar,
   .pos-mob-back-btn {
     display: none !important;
+  }
+}
+
+
+/* =========================================================
+   28. IPAD LAYOUT FIXES (ORDERS, DELIVERY, CUSTOMERS)
+   ========================================================= */
+.orders-filter-stack .search-box {
+  flex: 0 0 auto !important;
+  width: 100%;
+  min-width: 0;
+}
+
+.search-box {
+  min-width: 0;
+}
+
+.order-filter-select,
+.order-filter-select .pill-select,
+.orders-select-row .pill-select,
+.deli-filter-grid .pill-select,
+.cust-toolbar .search-box,
+.exp-sub-filters .search-box {
+  min-width: 0;
+}
+
+.order-filter-select .pill-select {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 600px) and (max-width: 959px) {
+  .orders-select-row,
+  .deli-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .cust-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .cust-toolbar .search-box {
+    flex: 1 1 auto;
+  }
+
+  .orders-kpi-grid .kpi-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+
+/* =========================================================
+   29. ACTIVITY LOGS, STAFF & BARCODE PAGES
+   ========================================================= */
+.settings-quick-links {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .settings-quick-links {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.settings-qlink-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-input-soft);
+  text-decoration: none;
+  color: var(--text-primary);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.settings-qlink-card:hover {
+  border-color: var(--green-mid);
+  background: var(--bg-hover);
+}
+
+.settings-qlink-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.settings-qlink-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Activity Logs Table */
+.act-table {
+  min-width: 760px;
+}
+
+.act-title-cell {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.act-detail-cell {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.act-actor-staff {
+  background: var(--status-low-bg);
+  color: var(--status-low-text);
+}
+
+/* Staff Page */
+.staff-filter-row {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .staff-filter-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+.staff-table {
+  min-width: 760px;
+}
+
+.staff-perm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+@media (max-width: 480px) {
+  .staff-perm-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Barcode Page */
+.bc-mode-tabs {
+  margin-bottom: 4px;
+}
+
+.bc-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .bc-layout {
+    grid-template-columns: minmax(0, 1.45fr) 370px;
+  }
+}
+
+.bc-table {
+  min-width: 640px;
+}
+
+.bc-mini-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bc-mini-svg {
+  width: 140px;
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 3px 5px;
+  border: 1px solid var(--border-color);
+}
+
+.bc-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bc-code-row,
+.bc-missing-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bc-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.bc-q-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+}
+
+.bc-q-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.bc-q-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bc-preview-frame {
+  width: 100%;
+  max-width: 240px;
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #d5cfc0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+}
+
+.bc-preview-frame.size-40x30 {
+  max-width: 195px;
+}
+
+.bc-sticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  color: #000000;
+  background: #ffffff;
+}
+
+.bc-st-shop {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bc-st-name {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.bc-st-bars {
+  width: 100%;
+  margin: 2px 0;
+}
+
+.bc-st-foot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+.bc-st-price {
+  font-weight: 700;
+}
+
+.bc-st-exp {
+  font-size: 9.5px;
+  color: #333333;
+}
+
+.bc-print-sheet {
+  display: none;
+}
+
+body.theme-dark .bc-q-row {
+  background-color: #1c2521;
+  border-color: var(--border-strong);
+}
+
+body.theme-dark .settings-qlink-card {
+  background-color: #1a231f;
+  border-color: var(--border-color);
+}
+
+/* Dedicated Barcode Sticker Print Layout */
+@media print {
+  body[data-page="barcodes"] > *:not(#bcPrintSheet) {
+    display: none !important;
+  }
+
+  body[data-page="barcodes"] #bcPrintSheet {
+    display: grid !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #bcPrintSheet.sheet-40x30 {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+  }
+
+  #bcPrintSheet.sheet-40x30 .bc-sticker {
+    width: 40mm !important;
+    height: 30mm !important;
+    padding: 2mm !important;
+    justify-content: center;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  #bcPrintSheet.sheet-50x30 {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+  }
+
+  #bcPrintSheet.sheet-50x30 .bc-sticker {
+    width: 50mm !important;
+    height: 30mm !important;
+    padding: 2mm !important;
+    justify-content: center;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  #bcPrintSheet.sheet-a4-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4mm !important;
+    padding: 6mm !important;
+  }
+
+  #bcPrintSheet.sheet-a4-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 3mm !important;
+    padding: 6mm !important;
+  }
+
+  #bcPrintSheet.sheet-a4-3 .bc-sticker,
+  #bcPrintSheet.sheet-a4-4 .bc-sticker {
+    border: 0.4pt dashed #999999 !important;
+    padding: 3mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

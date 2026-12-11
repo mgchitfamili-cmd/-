@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0c3d26" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>ဝန်ထမ်းများ - POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=32" />
+  <script src="sidebar.js?v=32" defer></script>
+  <script src="store.js?v=32" defer></script>
+  <script src="staff.js?v=32" defer></script>
+</head>
+<body data-page="staff">
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
+
+  <main class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <div>
+        <div class="dash-eyebrow">စနစ် · စီမံခန့်ခွဲမှု</div>
+        <h1 class="page-title">ဝန်ထမ်းများ</h1>
+        <p class="page-subtitle">ဝန်ထမ်းစာရင်း၊ ရာထူး၊ ကိုယ်ပိုင် PIN နှင့် အရောင်းစွမ်းဆောင်ရည် မှတ်တမ်း။</p>
+      </div>
+      <button class="btn-primary" id="btnAddStaff" type="button">
+        <span>+</span>
+        <span>ဝန်ထမ်းအသစ်ထည့်</span>
+      </button>
+    </header>
+
+    <!-- Staff Lock Screen (Shown when Role is Staff & Owner PIN is enabled) -->
+    <section class="card settings-lock-card hidden" id="staffLockedCard">
+      <div class="settings-lock-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h2 class="settings-lock-title">Owner သီးသန့် စာမျက်နှာ</h2>
+      <p class="settings-lock-desc">ဝန်ထမ်းစာရင်း စီမံခန့်ခွဲရန် Owner PIN ထည့်ပြီး ဝင်ရောက်ပါ။</p>
+      <button type="button" class="btn-primary" id="btnUnlockStaff">Owner PIN ထည့်၍ ဖွင့်ရန်</button>
+    </section>
+
+    <div id="staffContent">
+      <!-- 4 KPI Cards -->
+      <section class="cust-kpi-grid deli-kpi-compact">
+        <article class="metric-card metric-dark">
+          <div class="metric-top">
+            <span class="metric-label">စုစုပေါင်း ဝန်ထမ်း</span>
+            <span class="metric-badge-icon badge-dark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </span>
+          </div>
+          <div class="metric-value" id="kpiStaffTotal">0</div>
+          <div class="metric-sub" id="subStaffActive">တာဝန်ထမ်း 0 ဦး</div>
+        </article>
+
+        <article class="metric-card metric-mint">
+          <div class="metric-top">
+            <span class="metric-label">တာဝန်ထမ်း (Active)</span>
+            <span class="metric-badge-icon badge-mint">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+          </div>
+          <div class="metric-value" id="kpiStaffActive">0</div>
+          <div class="metric-sub" id="subStaffPinCount">PIN ထားပြီး 0 ဦး</div>
+        </article>
+
+        <article class="metric-card metric-white">
+          <div class="metric-top">
+            <span class="metric-label">ဝန်ထမ်း အရောင်းစုစုပေါင်း</span>
+            <span class="metric-badge-icon badge-soft">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+              </svg>
+            </span>
+          </div>
+          <div class="metric-value" id="kpiStaffSales">MMK 0</div>
+          <div class="metric-sub" id="subStaffOrders">အော်ဒါ 0 ကြိမ်</div>
+        </article>
+
+        <article class="metric-card metric-peach admin-only-row">
+          <div class="metric-top">
+            <span class="metric-label">လစဉ် လစာစုစုပေါင်း</span>
+            <span class="metric-badge-icon badge-peach">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path>
+                <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path>
+                <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path>
+              </svg>
+            </span>
+          </div>
+          <div class="metric-value" id="kpiStaffSalary">MMK 0</div>
+          <div class="metric-sub">Active ဝန်ထမ်းများ လစာ</div>
+        </article>
+      </section>
+
+      <!-- Filter Toolbar -->
+      <section class="card toolbar-card orders-filter-card" id="staffFilterCard">
+        <button type="button" class="orders-filter-toggle" id="btnToggleStaffFilter" aria-expanded="false">
+          <div class="orders-filter-toggle-left">
+            <span class="orders-filter-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </span>
+            <div class="orders-filter-toggle-text">
+              <span class="orders-filter-toggle-title">ရှာဖွေ / စစ်ထုတ်ရန်</span>
+              <span class="orders-filter-summary" id="staffFilterSummary">အားလုံး</span>
+            </div>
+          </div>
+          <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div class="orders-filter-stack" id="staffFilterBody">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="staffSearchInput" class="pill-input" placeholder="ဝန်ထမ်းအမည်၊ ဖုန်း သို့မဟုတ် ရာထူး ရှာရန်..." />
+          </div>
+
+          <div class="orders-select-row staff-filter-row">
+            <div class="select-wrap order-filter-select">
+              <select id="staffPosFilter" class="pill-select full-width">
+                <option value="ALL">ရာထူး အားလုံး</option>
+              </select>
+            </div>
+
+            <div class="select-wrap order-filter-select">
+              <select id="staffStatusFilter" class="pill-select full-width">
+                <option value="ALL">အခြေအနေ အားလုံး</option>
+                <option value="active">တာဝန်ထမ်း (Active)</option>
+                <option value="inactive">နားထား (Inactive)</option>
+              </select>
+            </div>
+
+            <button class="pill-btn order-csv-btn" id="btnExportStaffCsv" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>CSV ထုတ်ယူရန်</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Staff Table -->
+      <section class="card table-card">
+        <div class="table-scroll">
+          <table class="staff-table">
+            <thead>
+              <tr>
+                <th>ဝန်ထမ်း</th>
+                <th>ရာထူး / အဆင့်</th>
+                <th class="text-right">အရောင်းမှတ်တမ်း</th>
+                <th class="text-right admin-only-col">လစာ</th>
+                <th>အခြေအနေ</th>
+                <th class="text-right">လုပ်ဆောင်ချက်များ</th>
+              </tr>
+            </thead>
+            <tbody id="staffTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-footer">
+          <div class="footer-count" id="staffCountText">0 ဦး</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add / Edit Staff Modal -->
+  <div class="modal-backdrop" id="staffModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title" id="staffModalTitle">ဝန်ထမ်းအသစ် ထည့်ရန်</h2>
+        <button class="modal-close" type="button" data-close="staffModal">&times;</button>
+      </div>
+      <form id="staffForm">
+        <div class="modal-body">
+          <input type="hidden" id="editStaffId" />
+          <div class="form-grid">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fStaffName">ဝန်ထမ်းအမည် *</label>
+                <input type="text" id="fStaffName" class="form-control" required placeholder="ဥပမာ- မစု / ကိုအောင်" />
+              </div>
+              <div class="form-group">
+                <label for="fStaffPhone">ဖုန်းနံပါတ်</label>
+                <input type="tel" id="fStaffPhone" class="form-control" placeholder="09..." />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fStaffPosition">ရာထူး *</label>
+                <input type="text" id="fStaffPosition" class="form-control" list="staffPositionList" required placeholder="ငွေကိုင် / ကားဆရာ / အကူ" />
+                <datalist id="staffPositionList"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="fStaffRole">စနစ်အဆင့် (Role)</label>
+                <select id="fStaffRole" class="form-control">
+                  <option value="staff">Staff (အရောင်းသီးသန့်)</option>
+                  <option value="admin">Admin (အားလုံးကြည့်နိုင်)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fStaffPin">ကိုယ်ပိုင် PIN (ရွေးချယ်ရန်)</label>
+                <input type="password" id="fStaffPin" class="form-control" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="ဂဏန်း ၄–၆ လုံး" />
+              </div>
+              <div class="form-group">
+                <label for="fStaffSalary">လစာ (MMK)</label>
+                <input type="number" id="fStaffSalary" class="form-control" min="0" step="any" value="0" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fStaffJoinDate">အလုပ်ဝင်ရက်</label>
+                <input type="date" id="fStaffJoinDate" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label for="fStaffStatus">အခြေအနေ</label>
+                <select id="fStaffStatus" class="form-control">
+                  <option value="active">တာဝန်ထမ်း (Active)</option>
+                  <option value="inactive">နားထား (Inactive)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-section-box">
+              <div class="section-box-title">လုပ်ပိုင်ခွင့် မှတ်သားချက်</div>
+              <div class="staff-perm-grid">
+                <label class="inline-check">
+                  <input type="checkbox" id="fPermDiscount" checked />
+                  <span>လျှော့ဈေး ပေးခွင့်</span>
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="fPermRefund" />
+                  <span>ငွေပြန်အမ်း (Refund) ခွင့်</span>
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="fPermEditOrder" />
+                  <span>အော်ဒါ ပြင်ခွင့်</span>
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="fPermViewExpense" />
+                  <span>အသုံးစရိတ် ကြည့်ခွင့်</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fStaffNote">မှတ်ချက်</label>
+              <input type="text" id="fStaffNote" class="form-control" placeholder="လိပ်စာ၊ မှတ်ပုံတင် သို့မဟုတ် မှတ်ချက်..." />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" data-close="staffModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save">သိမ်းဆည်းမည်</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>

@@ -17,7 +17,8 @@
     CHANNEL: 'pos_channel_v1', // 'shop' | 'online'
     ROLE: 'pos_role_v1',       // 'admin' | 'staff'
     SETTINGS: 'pos_settings_v1',
-    SB_COLLAPSED: 'pos_sb_collapsed_v1'
+    SB_COLLAPSED: 'pos_sb_collapsed_v1',
+    ACTIVE_STAFF: 'pos_active_staff_v1'
   };
 
   const DEFAULT_BRAND = {
@@ -52,6 +53,9 @@
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>',
     collapse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>',
+    barcode: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14"></path><path d="M7 5v14"></path><path d="M11 5v14"></path><path d="M15 5v10"></path><path d="M18 5v14"></path><path d="M21 5v14"></path></svg>',
+    staff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
+    activity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><polyline points="8 15 10.5 12.5 13 15 16 12"></polyline></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
   };
 
@@ -77,7 +81,8 @@
       id: 'inventory',
       title: 'ကုန်ပစ္စည်း',
       items: [
-        { id: 'products', label: 'ကုန်ပစ္စည်းများ', href: 'index.html', icon: 'box' }
+        { id: 'products', label: 'ကုန်ပစ္စည်းများ', href: 'index.html', icon: 'box' },
+        { id: 'barcodes', label: 'Barcode များ', href: 'barcodes.html', icon: 'barcode' }
       ]
     },
     {
@@ -91,7 +96,9 @@
       id: 'system',
       title: 'စနစ်',
       items: [
-        { id: 'settings', label: 'Setting', href: 'settings.html', icon: 'settings' }
+        { id: 'staff', label: 'ဝန်ထမ်းများ', href: 'staff.html', icon: 'staff' },
+        { id: 'settings', label: 'Setting', href: 'settings.html', icon: 'settings' },
+        { id: 'activity', label: 'လုပ်ဆောင်မှုမှတ်တမ်းများ', href: 'activity.html', icon: 'activity' }
       ]
     }
   ];
@@ -148,6 +155,8 @@
      GLOBAL APP SESSION (Channel + Role + Theme + PIN Gate)
      ======================================================= */
   let pendingPinCallback = null;
+  let pendingPinExpected = '';
+  let pendingPinLabel = 'Owner (Admin)';
 
   const AppSession = {
     getChannel() {
@@ -167,13 +176,46 @@
       const v = localStorage.getItem(SESSION_KEYS.ROLE);
       return v === 'staff' ? 'staff' : 'admin';
     },
-    setRole(role) {
+    getActiveStaff() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEYS.ACTIVE_STAFF);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    },
+    getActorName() {
+      if (this.getRole() === 'admin') return 'Owner';
+      const st = this.getActiveStaff();
+      return (st && st.name) ? st.name : 'Staff';
+    },
+    setRole(role, staffObj = null) {
       const next = role === 'staff' ? 'staff' : 'admin';
       localStorage.setItem(SESSION_KEYS.ROLE, next);
+      if (next === 'staff' && staffObj && staffObj.name) {
+        localStorage.setItem(SESSION_KEYS.ACTIVE_STAFF, JSON.stringify({
+          id: staffObj.id || '',
+          name: staffObj.name,
+          position: staffObj.position || ''
+        }));
+      } else {
+        localStorage.removeItem(SESSION_KEYS.ACTIVE_STAFF);
+      }
       applyRoleClass(next);
       updateSidebarUserMeta();
-      updateRolePopoverUI();
-      document.dispatchEvent(new CustomEvent('app:rolechange', { detail: { role: next } }));
+      renderRolePopoverOptions();
+      if (global.ActivityStore) {
+        global.ActivityStore.log({
+          module: 'system',
+          action: 'auth',
+          unusual: false,
+          actorName: next === 'admin' ? 'Owner' : ((staffObj && staffObj.name) || 'Staff'),
+          actorRole: next,
+          title: next === 'admin' ? 'Owner (Admin) အဖြစ် ဝင်ရောက်ခဲ့သည်' : `ဝန်ထမ်း (${(staffObj && staffObj.name) || 'Staff'}) အဖြစ် ပြောင်းဝင်ခဲ့သည်`,
+          detail: this.getChannelLabel()
+        });
+      }
+      document.dispatchEvent(new CustomEvent('app:rolechange', { detail: { role: next, staff: staffObj } }));
     },
     hasOwnerPin() {
       return Boolean(readSettingsSync().ownerPin);
@@ -225,7 +267,39 @@
         if (typeof onSuccess === 'function') onSuccess();
         return;
       }
-      openPinModal(onSuccess);
+      openPinModal({
+        expectedPin: pin,
+        title: 'Owner PIN ထည့်ပါ',
+        hint: 'Owner (Admin) အဆင့်သို့ ပြောင်းရန် PIN နံပါတ် ထည့်ပါ။',
+        label: 'Owner (Admin)',
+        onSuccess: () => {
+          this.setRole('admin');
+          if (typeof onSuccess === 'function') onSuccess();
+        }
+      });
+    },
+    requestStaffSwitch(staffObj, onSuccess) {
+      if (!staffObj) {
+        this.setRole('staff', null);
+        if (typeof onSuccess === 'function') onSuccess();
+        return;
+      }
+      const nextRole = staffObj.role === 'admin' ? 'admin' : 'staff';
+      if (staffObj.pin) {
+        openPinModal({
+          expectedPin: staffObj.pin,
+          title: `${staffObj.name} PIN ထည့်ပါ`,
+          hint: `${staffObj.name} (${staffObj.position || 'Staff'}) အဖြစ် ဝင်ရန် PIN ထည့်ပါ။`,
+          label: staffObj.name,
+          onSuccess: () => {
+            this.setRole(nextRole, staffObj);
+            if (typeof onSuccess === 'function') onSuccess();
+          }
+        });
+      } else {
+        this.setRole(nextRole, staffObj);
+        if (typeof onSuccess === 'function') onSuccess();
+      }
     }
   };
 
@@ -240,28 +314,70 @@
   }
 
   function updateSidebarUserMeta() {
-    const roleInfo = ROLES[AppSession.getRole()];
+    const role = AppSession.getRole();
+    const activeStaff = AppSession.getActiveStaff();
     const chLabel = AppSession.getChannelLabel();
     const nameEl = document.getElementById('sbUserName');
     const roleEl = document.getElementById('sbUserRole');
     const profileBtn = document.getElementById('btnRoleMenu');
+    const displayName = role === 'admin' ? 'Owner' : ((activeStaff && activeStaff.name) || 'Staff');
+    const displayRole = role === 'admin' ? 'admin' : ((activeStaff && activeStaff.position) || 'staff');
 
-    if (nameEl) nameEl.textContent = roleInfo.name;
-    if (roleEl) roleEl.textContent = `${roleInfo.roleText} · ${chLabel}`;
+    if (nameEl) nameEl.textContent = displayName;
+    if (roleEl) roleEl.textContent = `${displayRole} · ${chLabel}`;
     if (profileBtn) {
-      profileBtn.classList.toggle('is-staff', AppSession.getRole() === 'staff');
-      profileBtn.title = `${roleInfo.name} (${roleInfo.roleText})`;
+      profileBtn.classList.toggle('is-staff', role === 'staff');
+      profileBtn.title = `${displayName} (${displayRole})`;
     }
   }
 
-  function updateRolePopoverUI() {
-    const current = AppSession.getRole();
+  function renderRolePopoverOptions() {
+    const container = document.getElementById('roleOptionsList');
+    if (!container) return;
+    const currentRole = AppSession.getRole();
+    const activeStaff = AppSession.getActiveStaff();
     const hasPin = AppSession.hasOwnerPin();
-    document.querySelectorAll('.role-opt-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.role === current);
-    });
-    const lockTag = document.getElementById('rolePinLockTag');
-    if (lockTag) lockTag.classList.toggle('hidden', !(hasPin && current === 'staff'));
+    const staffList = (global.StaffStore && typeof global.StaffStore.getAllSync === 'function')
+      ? global.StaffStore.getAllSync().filter(s => s.status === 'active')
+      : [];
+
+    const ownerActive = currentRole === 'admin' && !activeStaff;
+    let html = `
+      <button type="button" class="role-opt-btn ${ownerActive ? 'active' : ''}" data-role="admin">
+        <div class="role-opt-title">
+          Owner (Admin)
+          <span class="pin-mini-badge ${hasPin && currentRole === 'staff' ? '' : 'hidden'}" id="rolePinLockTag">PIN</span>
+        </div>
+        <div class="role-opt-desc">ဝယ်ဈေး၊ အမြတ်နှင့် အားလုံးကြည့်နိုင်</div>
+      </button>
+    `;
+
+    if (staffList.length) {
+      html += staffList.map(st => {
+        const isMe = activeStaff && activeStaff.id === st.id;
+        return `
+          <button type="button" class="role-opt-btn ${isMe ? 'active' : ''}" data-role="${st.role}" data-staff-id="${escapeHtml(st.id)}">
+            <div class="role-opt-title">
+              ${escapeHtml(st.name)}
+              ${st.pin ? '<span class="pin-mini-badge">PIN</span>' : ''}
+            </div>
+            <div class="role-opt-desc">${escapeHtml(st.position || 'Staff')} · ${st.role === 'admin' ? 'Admin' : 'ဝန်ထမ်း'}</div>
+          </button>
+        `;
+      }).join('');
+    } else {
+      html += `
+        <button type="button" class="role-opt-btn ${currentRole === 'staff' ? 'active' : ''}" data-role="staff">
+          <div class="role-opt-title">Staff (ဝန်ထမ်း)</div>
+          <div class="role-opt-desc">အရောင်းသီးသန့် (ဝယ်ဈေး/အမြတ် ဖျောက်ထားမည်)</div>
+        </button>
+      `;
+    }
+    container.innerHTML = html;
+  }
+
+  function updateRolePopoverUI() {
+    renderRolePopoverOptions();
   }
 
   function getActivePageId() {
@@ -275,6 +391,9 @@
     if (path.endsWith('delivery.html')) return 'delivery';
     if (path.endsWith('expenses.html')) return 'expenses';
     if (path.endsWith('settings.html')) return 'settings';
+    if (path.endsWith('activity.html')) return 'activity';
+    if (path.endsWith('staff.html')) return 'staff';
+    if (path.endsWith('barcodes.html')) return 'barcodes';
     return 'products';
   }
 
@@ -296,12 +415,12 @@
       <div class="modal-backdrop" id="ownerPinModal">
         <div class="modal-box modal-sm pin-modal-box">
           <div class="modal-header">
-            <h2 class="modal-title">Owner PIN ထည့်ပါ</h2>
+            <h2 class="modal-title" id="ownerPinModalTitle">Owner PIN ထည့်ပါ</h2>
             <button class="modal-close" type="button" id="btnClosePinModal">&times;</button>
           </div>
           <form id="ownerPinForm">
             <div class="modal-body">
-              <div class="pin-modal-hint">Owner (Admin) အဆင့်သို့ ပြောင်းရန် PIN နံပါတ် ထည့်ပါ။</div>
+              <div class="pin-modal-hint" id="ownerPinModalHint">Owner (Admin) အဆင့်သို့ ပြောင်းရန် PIN နံပါတ် ထည့်ပါ။</div>
               <input
                 type="password"
                 id="inputOwnerPinCheck"
@@ -326,12 +445,22 @@
     document.body.appendChild(wrap.firstElementChild);
   }
 
-  function openPinModal(onSuccess) {
+  function openPinModal(opts) {
     renderPinModal();
-    pendingPinCallback = onSuccess || null;
+    const cfg = typeof opts === 'function'
+      ? { onSuccess: opts, expectedPin: readSettingsSync().ownerPin, title: 'Owner PIN ထည့်ပါ', hint: 'Owner (Admin) အဆင့်သို့ ပြောင်းရန် PIN နံပါတ် ထည့်ပါ။', label: 'Owner (Admin)' }
+      : (opts || {});
+    pendingPinCallback = cfg.onSuccess || null;
+    pendingPinExpected = String(cfg.expectedPin || readSettingsSync().ownerPin || '');
+    pendingPinLabel = cfg.label || 'Owner (Admin)';
+
     const modal = document.getElementById('ownerPinModal');
+    const titleEl = document.getElementById('ownerPinModalTitle');
+    const hintEl = document.getElementById('ownerPinModalHint');
     const inp = document.getElementById('inputOwnerPinCheck');
     const err = document.getElementById('ownerPinError');
+    if (titleEl) titleEl.textContent = cfg.title || 'Owner PIN ထည့်ပါ';
+    if (hintEl) hintEl.textContent = cfg.hint || 'PIN နံပါတ် ထည့်ပါ။';
     if (inp) inp.value = '';
     if (err) err.classList.add('hidden');
     modal?.classList.add('open');
@@ -341,6 +470,7 @@
   function closePinModal() {
     document.getElementById('ownerPinModal')?.classList.remove('open');
     pendingPinCallback = null;
+    pendingPinExpected = '';
   }
 
   /* =======================================================
@@ -478,19 +608,7 @@
               <div class="popover-header">
                 <span>အသုံးပြုသူအဆင့်</span>
               </div>
-              <div class="role-options">
-                <button type="button" class="role-opt-btn ${currentRole === 'admin' ? 'active' : ''}" data-role="admin">
-                  <div class="role-opt-title">
-                    Owner (Admin)
-                    <span class="pin-mini-badge ${hasPin && currentRole === 'staff' ? '' : 'hidden'}" id="rolePinLockTag">PIN</span>
-                  </div>
-                  <div class="role-opt-desc">ဝယ်ဈေး၊ အမြတ်နှင့် အားလုံးကြည့်နိုင်</div>
-                </button>
-                <button type="button" class="role-opt-btn ${currentRole === 'staff' ? 'active' : ''}" data-role="staff">
-                  <div class="role-opt-title">Staff (ဝန်ထမ်း)</div>
-                  <div class="role-opt-desc">အရောင်းသီးသန့် (ဝယ်ဈေး/အမြတ် ဖျောက်ထားမည်)</div>
-                </button>
-              </div>
+              <div class="role-options" id="roleOptionsList"></div>
             </div>
           </div>
         </div>
@@ -641,12 +759,21 @@
       const btn = e.target.closest('.role-opt-btn');
       if (!btn) return;
       const targetRole = btn.dataset.role;
+      const staffId = btn.dataset.staffId || '';
       closeAllPopovers();
+
+      if (staffId && global.StaffStore) {
+        const st = global.StaffStore.getAllSync().find(x => x.id === staffId);
+        if (st) {
+          AppSession.requestStaffSwitch(st);
+          return;
+        }
+      }
 
       if (targetRole === 'admin' && AppSession.getRole() === 'staff' && AppSession.hasOwnerPin()) {
         AppSession.requestAdminUnlock();
       } else {
-        AppSession.setRole(targetRole);
+        AppSession.setRole(targetRole, null);
       }
     });
 
@@ -657,15 +784,24 @@
         const inp = document.getElementById('inputOwnerPinCheck');
         const err = document.getElementById('ownerPinError');
         const entered = String(inp?.value || '').trim();
-        const expected = readSettingsSync().ownerPin;
+        const expected = pendingPinExpected || readSettingsSync().ownerPin;
 
         if (entered === expected) {
           const cb = pendingPinCallback;
           closePinModal();
-          AppSession.setRole('admin');
           if (typeof cb === 'function') cb();
+          else AppSession.setRole('admin');
         } else {
           err?.classList.remove('hidden');
+          if (global.ActivityStore) {
+            global.ActivityStore.log({
+              module: 'system',
+              action: 'auth',
+              unusual: true,
+              title: `PIN နံပါတ် မှားရိုက်မိသည် (${pendingPinLabel})`,
+              detail: 'ဝင်ရောက်ရန် PIN စစ်ဆေးမှု မအောင်မြင်ပါ'
+            });
+          }
           if (inp) {
             inp.value = '';
             inp.focus();
@@ -808,6 +944,8 @@
     applyRoleClass(AppSession.getRole());
     renderTopBar();
     renderSidebar();
+    updateSidebarUserMeta();
+    renderRolePopoverOptions();
     AppSession.applySettings(readSettingsSync());
     bindEvents();
     loadNotifications();

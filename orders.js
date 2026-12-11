@@ -291,7 +291,7 @@
       const chBadge = o.channel === 'online'
         ? '<span class="type-badge">Online</span>'
         : '<span class="cat-badge badge-sm">ဆိုင်</span>';
-      const cashierText = o.soldByRole === 'staff' ? 'Staff' : 'Owner';
+      const cashierText = o.soldByName || (o.soldByRole === 'staff' ? 'Staff' : 'Owner');
       const custName = o.customer?.name || 'လက်လီဝယ်သူ';
       const custPhone = o.customer?.phone || '';
       const dateStr = formatDisplayDate(getOrderDateIso(o));
@@ -434,7 +434,7 @@
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
         ${order.deliveryCity ? `<div class="receipt-row"><span>ပို့ရန်မြို့</span><span>${escapeHtml(order.deliveryCity)}</span></div>` : ''}
         ${order.deliveryCarrier ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(order.deliveryCarrier)}</span></div>` : ''}
-        <div class="receipt-row"><span>ငွေကိုင်</span><span>${order.soldByRole === 'staff' ? 'Staff' : 'Owner'}</span></div>
+        <div class="receipt-row"><span>ငွေကိုင်</span><span>${escapeHtml(order.soldByName || (order.soldByRole === 'staff' ? 'Staff' : 'Owner'))}</span></div>
         <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod || 'Cash')}${order.txRef ? ' (#' + escapeHtml(order.txRef) + ')' : ''}</span></div>
         ${order.customer?.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}${order.customer.phone ? ' (' + escapeHtml(order.customer.phone) + ')' : ''}</span></div>` : ''}
         ${order.customer?.note ? `<div class="receipt-row"><span>လိပ်စာ/မှတ်ချက်</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}

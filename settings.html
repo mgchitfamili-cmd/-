@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=30" />
-  <script src="sidebar.js?v=30" defer></script>
-  <script src="store.js?v=30" defer></script>
-  <script src="printer.js?v=30" defer></script>
-  <script src="settings.js?v=30" defer></script>
+  <link rel="stylesheet" href="style.css?v=32" />
+  <script src="sidebar.js?v=32" defer></script>
+  <script src="store.js?v=32" defer></script>
+  <script src="printer.js?v=32" defer></script>
+  <script src="settings.js?v=32" defer></script>
 </head>
 <body data-page="settings">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -382,6 +382,31 @@
         <div class="settings-list-footer mt-12">
           <span class="footer-count" id="managedListCount">0 ခု</span>
           <button type="button" class="pill-btn pill-btn-xs" id="btnResetActiveList">မူလစာရင်း ပြန်ထားမည်</button>
+        </div>
+      </section>
+      <!-- 6. Quick Links: Activity Logs & Staff -->
+      <section class="card settings-card settings-card-wide">
+        <div class="settings-card-head">
+          <div>
+            <h2 class="settings-card-title">လုပ်ဆောင်မှုမှတ်တမ်း နှင့် ဝန်ထမ်းစီမံခန့်ခွဲမှု</h2>
+            <p class="settings-card-sub">ထူးခြားမှုမှတ်တမ်းများ ကြည့်ရှုရန် နှင့် ဝန်ထမ်းစာရင်း စီမံရန်</p>
+          </div>
+        </div>
+        <div class="settings-quick-links">
+          <a href="activity.html" class="settings-qlink-card">
+            <div>
+              <div class="settings-qlink-title">လုပ်ဆောင်မှုမှတ်တမ်းများ</div>
+              <div class="settings-qlink-sub">ဖျက်ခြင်း၊ Refund၊ ဈေးပြင်၊ PIN နှင့် ပြင်ဆင်ဖြည့်စွက်ချက် အားလုံး</div>
+            </div>
+            <span class="dash-alert-arrow">→</span>
+          </a>
+          <a href="staff.html" class="settings-qlink-card">
+            <div>
+              <div class="settings-qlink-title">ဝန်ထမ်းများ</div>
+              <div class="settings-qlink-sub">ဝန်ထမ်းအမည်၊ ရာထူး၊ ကိုယ်ပိုင် PIN နှင့် အရောင်းမှတ်တမ်း</div>
+            </div>
+            <span class="dash-alert-arrow">→</span>
+          </a>
         </div>
       </section>
     </div>

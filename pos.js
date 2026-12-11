@@ -966,6 +966,8 @@
 
     const activeChannel = getActiveChannel();
     const activeRole = window.AppSession ? window.AppSession.getRole() : 'admin';
+    const activeStaff = window.AppSession && window.AppSession.getActiveStaff ? window.AppSession.getActiveStaff() : null;
+    const activeActorName = window.AppSession && window.AppSession.getActorName ? window.AppSession.getActorName() : (activeRole === 'staff' ? 'Staff' : 'Owner');
 
     let finalPaymentMethod = paymentMethod;
     let paymentStatus = paymentMethod === 'Credit' ? 'unpaid' : 'paid';
@@ -1009,6 +1011,8 @@
       saleDate: getLocalTodayIso(),
       channel: activeChannel,
       soldByRole: activeRole,
+      soldByName: activeActorName,
+      soldByStaffId: (activeStaff && activeStaff.id) || '',
       isWholesale: els.toggleWholesale.checked,
       isPending: false,
       status: 'completed',

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0c3d26" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Barcode များ - POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=32" />
+  <script src="sidebar.js?v=32" defer></script>
+  <script src="store.js?v=32" defer></script>
+  <script src="barcodes.js?v=32" defer></script>
+</head>
+<body data-page="barcodes">
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
+
+  <main class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <div>
+        <div class="dash-eyebrow">ကုန်ပစ္စည်း · စတစ်ကာ</div>
+        <h1 class="page-title">Barcode များ</h1>
+        <p class="page-subtitle">ကုန်ပစ္စည်းနှင့် အထုပ်ခွဲ Barcode ဖန်တီးရန်၊ PNG သိမ်းရန် နှင့် Sticker Print ထုတ်ရန်။</p>
+      </div>
+      <button type="button" class="btn-primary" id="btnAutoGenMissing">
+        <span>+</span>
+        <span>မရှိသေးတာအကုန် ဖန်တီးမည်</span>
+      </button>
+    </header>
+
+    <!-- 3 Summary KPI Cards -->
+    <section class="orders-kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-label">Barcode ရှိပြီး</div>
+        <div class="kpi-value" id="kpiBcReady">0</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Barcode မရှိသေး</div>
+        <div class="kpi-value kpi-warn" id="kpiBcMissing">0</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Print စာရင်း (စောင်ရေ)</div>
+        <div class="kpi-value" id="kpiBcQueue">0</div>
+      </div>
+    </section>
+
+    <!-- Mode Tabs: Product Barcodes vs Custom Barcode -->
+    <div class="dash-channel-tabs bc-mode-tabs" id="bcModeTabs">
+      <button type="button" class="dash-ch-tab active" data-bc-tab="products">ကုန်ပစ္စည်း Barcode များ</button>
+      <button type="button" class="dash-ch-tab" data-bc-tab="custom">စိတ်ကြိုက် Barcode ဖန်တီး</button>
+    </div>
+
+    <!-- Main 2-Column Layout on Desktop/iPad -->
+    <div class="bc-layout mt-12">
+      <!-- LEFT: Product List OR Custom Form -->
+      <section class="bc-main-col">
+        <!-- TAB 1: Products & Variants List -->
+        <div id="bcProductsPane">
+          <section class="card toolbar-card orders-filter-card" id="bcFilterCard">
+            <button type="button" class="orders-filter-toggle" id="btnToggleBcFilter" aria-expanded="false">
+              <div class="orders-filter-toggle-left">
+                <span class="orders-filter-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <div class="orders-filter-toggle-text">
+                  <span class="orders-filter-toggle-title">ရှာဖွေ / စစ်ထုတ်ရန်</span>
+                  <span class="orders-filter-summary" id="bcFilterSummary">အားလုံး</span>
+                </div>
+              </div>
+              <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+
+            <div class="orders-filter-stack" id="bcFilterBody">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="bcSearchInput" class="pill-input" placeholder="ကုန်ပစ္စည်းအမည်၊ အထုပ်ခွဲ သို့မဟုတ် Barcode ရှာရန်..." />
+              </div>
+
+              <div class="orders-select-row staff-filter-row">
+                <div class="select-wrap order-filter-select">
+                  <select id="bcCatFilter" class="pill-select full-width">
+                    <option value="ALL">အမျိုးအစား အားလုံး</option>
+                  </select>
+                </div>
+
+                <div class="select-wrap order-filter-select">
+                  <select id="bcStatusFilter" class="pill-select full-width">
+                    <option value="ALL">Barcode အားလုံး</option>
+                    <option value="has">Barcode ရှိပြီး</option>
+                    <option value="missing">Barcode မရှိသေး</option>
+                  </select>
+                </div>
+
+                <button type="button" class="pill-btn order-csv-btn" id="btnAddAllStockToQueue">လက်ကျန်အတိုင်း Print ထည့်</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card table-card">
+            <div class="table-scroll">
+              <table class="bc-table">
+                <thead>
+                  <tr>
+                    <th>ကုန်ပစ္စည်း</th>
+                    <th>Barcode</th>
+                    <th class="text-right">ဈေးနှုန်း</th>
+                    <th class="text-right">Print စောင်ရေ</th>
+                  </tr>
+                </thead>
+                <tbody id="bcProductTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 2: Custom Barcode Generator -->
+        <section class="card settings-card hidden" id="bcCustomPane">
+          <div class="settings-card-head">
+            <div>
+              <h2 class="settings-card-title">စိတ်ကြိုက် Barcode ဖန်တီးရန်</h2>
+              <p class="settings-card-sub">ကုန်ပစ္စည်းစာရင်းထဲ မထည့်ဘဲ Barcode စတစ်ကာ အမြန်ဖန်တီး/Print ထုတ်ရန်</p>
+            </div>
+          </div>
+
+          <form id="bcCustomForm" class="settings-form">
+            <div class="form-group">
+              <label for="fCustomCode">Barcode နံပါတ် *</label>
+              <div class="barcode-row">
+                <input type="text" id="fCustomCode" class="barcode-input" required placeholder="ဥပမာ- 8830001234567 (EAN-13 / Code128)" />
+                <button type="button" class="btn-generate" id="btnGenCustomCode">ဖန်တီးရန်</button>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fCustomName">ပစ္စည်းအမည်</label>
+                <input type="text" id="fCustomName" class="form-control" placeholder="ဥပမာ- ဆိတ်သားခြောက် (10 သား)" />
+              </div>
+              <div class="form-group">
+                <label for="fCustomPrice">ဈေးနှုန်း (MMK)</label>
+                <input type="number" id="fCustomPrice" class="form-control" min="0" step="any" placeholder="0" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fCustomExpiry">သက်တမ်းကုန်ရက် (ရွေးချယ်ရန်)</label>
+                <input type="date" id="fCustomExpiry" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label for="fCustomQty">Print စောင်ရေ</label>
+                <input type="number" id="fCustomQty" class="form-control" min="1" max="200" value="4" />
+              </div>
+            </div>
+
+            <div class="receipt-preview-strip" id="bcCustomPreview"></div>
+
+            <div class="settings-card-actions">
+              <button type="button" class="pill-btn" id="btnDownloadCustomPng">PNG သိမ်းမည်</button>
+              <button type="submit" class="btn-primary btn-save">+ Print စာရင်းထဲ ထည့်မည်</button>
+            </div>
+          </form>
+        </section>
+      </section>
+
+      <!-- RIGHT: Print Queue & Label Settings -->
+      <aside class="bc-queue-col">
+        <section class="card settings-card">
+          <div class="settings-card-head">
+            <div>
+              <h2 class="settings-card-title">Print ထုတ်မည့် စတစ်ကာများ</h2>
+              <p class="settings-card-sub" id="bcQueueSubText">စုစုပေါင်း 0 စောင်</p>
+            </div>
+            <button type="button" class="pill-btn pill-btn-xs" id="btnClearBcQueue">ရှင်းမည်</button>
+          </div>
+
+          <!-- Label Size & Layout Selector -->
+          <div class="form-group">
+            <label for="bcLabelSizeSelect">စတစ်ကာ စက္ကူဆိုဒ် / ပုံစံ</label>
+            <div class="select-wrap full-width">
+              <select id="bcLabelSizeSelect" class="form-control exp-select">
+                <option value="40x30">40 × 30 mm (Thermal Sticker)</option>
+                <option value="50x30" selected>50 × 30 mm (Thermal Sticker)</option>
+                <option value="a4-3">A4 စက္ကူ (တစ်တန်း ၃ ခု)</option>
+                <option value="a4-4">A4 စက္ကူ (တစ်တန်း ၄ ခု)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Show Fields Checkboxes -->
+          <div class="staff-perm-grid">
+            <label class="inline-check">
+              <input type="checkbox" id="chkBcShowShop" checked />
+              <span>ဆိုင်အမည်</span>
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chkBcShowName" checked />
+              <span>ပစ္စည်းအမည်</span>
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chkBcShowPrice" checked />
+              <span>ဈေးနှုန်း</span>
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chkBcShowExpiry" />
+              <span>သက်တမ်းကုန်ရက်</span>
+            </label>
+          </div>
+
+          <!-- Queue List -->
+          <div class="bc-queue-list" id="bcQueueList"></div>
+
+          <!-- Live Sticker Sample Preview -->
+          <div class="receipt-preview-strip" id="bcStickerPreview"></div>
+
+          <button type="button" class="btn-primary full-width" id="btnPrintBarcodes">
+            <span>Barcode Sticker Print ထုတ်မည်</span>
+          </button>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Dedicated Printable Barcode Sticker Sheet (Visible only in @media print) -->
+  <section class="bc-print-sheet" id="bcPrintSheet" aria-hidden="true"></section>
+
+  <!-- Edit Single Barcode Modal -->
+  <div class="modal-backdrop" id="bcEditModal">
+    <div class="modal-box modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="bcEditModalTitle">Barcode ပြင်ဆင်ရန်</h2>
+        <button class="modal-close" type="button" data-close="bcEditModal">&times;</button>
+      </div>
+      <form id="bcEditForm">
+        <div class="modal-body">
+          <input type="hidden" id="editBcItemKey" />
+          <div class="form-group">
+            <label for="editBcCodeInput">Barcode နံပါတ် *</label>
+            <div class="barcode-row">
+              <input type="text" id="editBcCodeInput" class="barcode-input" required placeholder="EAN-13 သို့မဟုတ် Code128..." />
+              <button type="button" class="btn-generate" id="btnGenModalCode">ဖန်တီး</button>
+            </div>
+          </div>
+          <div class="receipt-preview-strip mt-12" id="bcEditModalPreview"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" data-close="bcEditModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save">သိမ်းဆည်းမည်</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>
