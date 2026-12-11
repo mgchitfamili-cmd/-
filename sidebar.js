@@ -61,12 +61,12 @@
       title: '',
       items: [
         { id: 'dashboard', label: 'Dashboard', href: 'dashboard.html', icon: 'grid' },
-        { id: 'pos', label: 'ငွေရှင်း', href: 'pos.html', icon: 'cart' }
+        { id: 'pos', label: 'အရောင်း', href: 'pos.html', icon: 'cart' }
       ]
     },
     {
       id: 'sales',
-      title: 'အရောင်း',
+      title: 'အရောင်းမှတ်တမ်း',
       items: [
         { id: 'orders', label: 'အော်ဒါများ', href: 'orders.html', icon: 'receipt' },
         { id: 'delivery', label: 'Delivery များ', href: 'delivery.html', icon: 'truck' },

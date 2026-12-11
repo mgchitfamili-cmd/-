@@ -6221,3 +6221,92 @@ body.theme-dark .bold-toggle-btn.active {
   border-color: var(--green-dark);
   color: #ffffff;
 }
+
+
+/* =========================================================
+   26. POS INDEPENDENT SPLIT SCROLL (iPad Landscape & Desktop >= 1024px)
+   ========================================================= */
+@media (min-width: 1024px) {
+  body[data-page="pos"] {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+
+  body[data-page="pos"] .top-nav {
+    flex-shrink: 0;
+    margin-bottom: 16px;
+  }
+
+  body[data-page="pos"] main.pos-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  body[data-page="pos"] .pos-catalog-col {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body[data-page="pos"] .pos-search-card {
+    flex-shrink: 0;
+  }
+
+  body[data-page="pos"] .pos-product-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    align-content: start;
+    padding-right: 6px;
+    padding-bottom: 28px;
+  }
+
+  body[data-page="pos"] .pos-checkout-col {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-right: 6px;
+    padding-bottom: 28px;
+  }
+
+  body[data-page="pos"] .pos-checkout-col > .card {
+    flex-shrink: 0;
+  }
+
+  body[data-page="pos"] .pos-product-grid::-webkit-scrollbar,
+  body[data-page="pos"] .pos-checkout-col::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  body[data-page="pos"] .pos-product-grid::-webkit-scrollbar-track,
+  body[data-page="pos"] .pos-checkout-col::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  body[data-page="pos"] .pos-product-grid::-webkit-scrollbar-thumb,
+  body[data-page="pos"] .pos-checkout-col::-webkit-scrollbar-thumb {
+    background: rgba(110, 120, 112, 0.28);
+    border-radius: 999px;
+  }
+}
+
+@media print {
+  body[data-page="pos"] {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+}
