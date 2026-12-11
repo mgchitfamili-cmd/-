@@ -4949,3 +4949,614 @@ body.role-staff .admin-only-row {
     font-size: 15.5px;
   }
 }
+
+
+/* =========================================================
+   22. SETTINGS PAGE, OWNER PIN MODAL & RECEIPT PRINT
+   ========================================================= */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 960px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings-card-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.settings-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settings-card-title {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.settings-card-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-danger-outline {
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.btn-danger-outline:hover {
+  background: var(--status-out-bg);
+}
+
+/* Staff Lock Card on Settings */
+.settings-lock-card {
+  max-width: 460px;
+  margin: 32px auto;
+  padding: 32px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.settings-lock-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--cat-bg);
+  color: var(--green-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.settings-lock-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.settings-lock-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.settings-lock-desc {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+/* Owner PIN Modal & Mini Badge */
+.pin-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--status-low-bg);
+  color: var(--status-low-text);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.pin-modal-hint {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.pin-code-input {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  height: 52px;
+}
+
+.pin-error-msg {
+  margin-top: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--status-out-text);
+  text-align: center;
+}
+
+/* Receipt Live Preview & Receipt Modal Header/Footer */
+.receipt-preview-strip {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-input-soft);
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.rp-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.rp-paper {
+  width: 100%;
+  max-width: 290px;
+  background: #ffffff;
+  color: #1a241d;
+  border: 1px solid #e2ddd0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+}
+
+.rp-paper.paper-58mm {
+  max-width: 215px;
+  font-size: 11.5px;
+  padding: 10px;
+}
+
+.rp-shop-name {
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.rp-shop-meta {
+  text-align: center;
+  font-size: 11px;
+  color: #556159;
+  margin-top: 1px;
+}
+
+.rp-dash {
+  border-top: 1px dashed #c8c3b5;
+  margin: 7px 0;
+}
+
+.rp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rp-total {
+  font-weight: 700;
+}
+
+.rp-footer {
+  text-align: center;
+  font-size: 11px;
+  color: #556159;
+  margin-top: 8px;
+}
+
+.receipt-shop-head {
+  text-align: center;
+  padding-bottom: 4px;
+}
+
+.receipt-shop-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.receipt-shop-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.receipt-footer-note {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+/* Lists Manager */
+.settings-list-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input-soft);
+  gap: 4px;
+  align-self: flex-start;
+}
+
+.list-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.list-add-row .form-control {
+  flex: 1;
+}
+
+.list-add-btn {
+  flex-shrink: 0;
+  padding: 0 18px;
+}
+
+.managed-tags-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.managed-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--cat-bg);
+  color: var(--cat-text);
+  border: 1px solid var(--border-color);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.managed-tag-rm {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.08);
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.managed-tag-rm:hover {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+}
+
+.settings-list-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+}
+
+/* Thermal Printer Print Rules (58mm / 80mm) */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body > *:not(.modal-backdrop.open) {
+    display: none !important;
+  }
+
+  .modal-backdrop.open {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .modal-backdrop.open .modal-box {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    max-height: none !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body[data-paper-size="58mm"] .modal-backdrop.open .modal-box {
+    width: 58mm !important;
+    max-width: 58mm !important;
+    font-size: 11px !important;
+  }
+
+  .modal-backdrop.open .modal-header,
+  .modal-backdrop.open .modal-footer {
+    display: none !important;
+  }
+
+  .modal-backdrop.open .modal-body {
+    padding: 6px !important;
+  }
+
+  .receipt-shop-name,
+  .receipt-row,
+  .receipt-grand-row {
+    color: #000000 !important;
+  }
+}
+
+/* =========================================================
+   23. MINIMALIST DARK THEME (html.theme-dark / body.theme-dark)
+   ========================================================= */
+html.theme-dark,
+body.theme-dark {
+  --bg-page: #0f1412;
+  --bg-card: #161d1a;
+  --bg-input-soft: #1d2622;
+  --bg-hover: #212c27;
+  --border-color: #27342e;
+  --border-strong: #34463e;
+  --text-primary: #edf4ef;
+  --text-body: #d0ddd5;
+  --text-muted: #8ea095;
+  --green-dark: #2a7848;
+  --green-mid: #47a368;
+  --green-light: #65bd81;
+  --cat-bg: #1e3327;
+  --cat-text: #a5e0b8;
+  --weight-bg: #1a2d3d;
+  --weight-text: #8ac6f5;
+  --status-ok-bg: #163324;
+  --status-ok-text: #6de09a;
+  --status-ok-dot: #3ad178;
+  --status-low-bg: #352b14;
+  --status-low-text: #f3c85c;
+  --status-low-dot: #eab308;
+  --status-out-bg: #381c1a;
+  --status-out-text: #f3887f;
+  --status-out-dot: #ef4444;
+  --danger-border: #6e352e;
+  --danger-text: #f3887f;
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.35);
+  --shadow-btn: 0 6px 18px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+body.theme-dark .pill-input,
+body.theme-dark .pill-select,
+body.theme-dark .pill-btn,
+body.theme-dark .channel-select,
+body.theme-dark .top-icon-btn,
+body.theme-dark .menu-toggle-btn,
+body.theme-dark .icon-btn,
+body.theme-dark .modal-close,
+body.theme-dark .date-mode-toggle,
+body.theme-dark .day-nav-box,
+body.theme-dark .range-date-input,
+body.theme-dark .dash-channel-tabs,
+body.theme-dark .compact-num-input,
+body.theme-dark .tier-input,
+body.theme-dark .mini-toggle,
+body.theme-dark .pay-btn,
+body.theme-dark .pay-preset-btn,
+body.theme-dark .deli-chip,
+body.theme-dark .deli-inline-select,
+body.theme-dark .btn-hold,
+body.theme-dark .variant-card,
+body.theme-dark .variant-pick-btn,
+body.theme-dark .weight-chip,
+body.theme-dark .cart-item-row,
+body.theme-dark .held-item,
+body.theme-dark .detail-item,
+body.theme-dark .detail-variant-card,
+body.theme-dark .noti-item,
+body.theme-dark .role-opt-btn,
+body.theme-dark .dash-delivery-row,
+body.theme-dark .chart-tooltip,
+body.theme-dark .product-thumb,
+body.theme-dark .image-preview,
+body.theme-dark .order-edit-totals,
+body.theme-dark .net-preview-box {
+  background-color: #1c2521;
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+body.theme-dark .form-control:focus,
+body.theme-dark .form-textarea:focus,
+body.theme-dark .barcode-input:focus,
+body.theme-dark .cart-note-input:focus,
+body.theme-dark .date-picker-box:focus-within {
+  background-color: #212c27;
+}
+
+body.theme-dark .form-section-box,
+body.theme-dark .variant-section,
+body.theme-dark .pos-deli-box,
+body.theme-dark .pos-online-pay-panel,
+body.theme-dark .pos-shop-split-panel,
+body.theme-dark .dash-total-row td {
+  background-color: #1a231f;
+  border-color: var(--border-color);
+}
+
+body.theme-dark .segment-control {
+  background-color: #121916;
+  border-color: var(--border-color);
+}
+
+body.theme-dark .segment-btn.active {
+  background-color: #24332c;
+  color: #ffffff;
+}
+
+body.theme-dark tbody tr {
+  border-bottom-color: #222e28;
+}
+
+body.theme-dark .pos-prod-img {
+  background-color: #202a25;
+}
+
+body.theme-dark .cashier-pill,
+body.theme-dark .expiry-tag,
+body.theme-dark .deli-inline-select.deli-st-handed,
+body.theme-dark .net-preview-box.is-zero {
+  background-color: #24302a;
+  color: var(--text-body);
+}
+
+body.theme-dark .metric-mint {
+  background: #172920;
+  border-color: #234031;
+}
+
+body.theme-dark .metric-peach {
+  background: #2e201b;
+  border-color: #4a3129;
+}
+
+body.theme-dark .badge-mint,
+body.theme-dark .badge-peach,
+body.theme-dark .badge-soft {
+  background: rgba(255, 255, 255, 0.08);
+  color: #b7e8c6;
+}
+
+body.theme-dark .ch-shop-card.is-selected {
+  border-color: #47a368;
+  background: #192b21;
+}
+
+body.theme-dark .ch-online-card.is-selected {
+  border-color: #4da0e0;
+  background: #172736;
+}
+
+body.theme-dark .ch-online-card .ch-amount,
+body.theme-dark .ratio-lbl-online {
+  color: #7cc0f7;
+}
+
+body.theme-dark .ratio-lbl-shop {
+  color: #6de09a;
+}
+
+body.theme-dark .split-ratio-bar {
+  background: #25322c;
+}
+
+body.theme-dark .chart-grid-line {
+  stroke: #26332d;
+}
+
+body.theme-dark .chart-line {
+  stroke: #56c27b;
+}
+
+body.theme-dark .chart-dot {
+  fill: #56c27b;
+  stroke: #161d1a;
+}
+
+body.theme-dark .chart-line-online {
+  stroke: #5eb0f2;
+}
+
+body.theme-dark .chart-dot-online {
+  fill: #5eb0f2;
+  stroke: #161d1a;
+}
+
+body.theme-dark .dash-alert-banner {
+  background: #291c19;
+  border-color: #54322b;
+}
+
+body.theme-dark .dash-alert-icon {
+  background: #472822;
+  color: #f3887f;
+}
+
+body.theme-dark .row-overdue {
+  background-color: #291918;
+}
+
+body.theme-dark .row-overdue:hover {
+  background-color: #33201e !important;
+}
+
+body.theme-dark .deli-complaint-preview {
+  background: #2d1c1a;
+}
+
+body.theme-dark .pay-btn.active {
+  background: #1e3a29;
+  border-color: #47a368;
+  color: #a5e0b8;
+}
+
+body.theme-dark .pay-preset-btn.active,
+body.theme-dark .dash-ch-tab.active,
+body.theme-dark .date-mode-btn.active,
+body.theme-dark .deli-chip.active,
+body.theme-dark .exp-period-btn.active {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: #ffffff;
+}
+
+body.theme-dark .top-icon-btn.role-btn {
+  background: #1e3327;
+  border-color: #2f523e;
+  color: #a5e0b8;
+}
+
+body.theme-dark .top-icon-btn.role-btn.is-staff {
+  background: #352b14;
+  border-color: #5c491d;
+  color: #f3c85c;
+}
+
+body.theme-dark .managed-tag-rm {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+body.theme-dark .toast {
+  background: #edf4ef;
+  color: #0f1412;
+}

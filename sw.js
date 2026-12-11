@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ssm-pos-cache-v28';
+const CACHE_NAME = 'ssm-pos-cache-v29';
 const CORE_ASSETS = [
   './',
   './pos.html',
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './delivery.html',
   './customers.html',
   './expenses.html',
+  './settings.html',
   './style.css',
   './sidebar.js',
   './store.js',
@@ -18,6 +19,7 @@ const CORE_ASSETS = [
   './dashboard.js',
   './customers.js',
   './expenses.js',
+  './settings.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'

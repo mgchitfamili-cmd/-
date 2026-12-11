@@ -407,8 +407,22 @@
       </div>
     `).join('');
 
+    const shopSet = window.SettingsStore ? SettingsStore.getSync() : {};
+    const shopHeaderHtml = `
+      <div class="receipt-shop-head">
+        <div class="receipt-shop-name">${escapeHtml(shopSet.shopName || 'စုံစုံမာမီ စားသောက်ကုန်')}</div>
+        ${shopSet.shopAddress ? `<div class="receipt-shop-meta">${escapeHtml(shopSet.shopAddress)}</div>` : ''}
+        ${shopSet.shopPhone ? `<div class="receipt-shop-meta">Ph: ${escapeHtml(shopSet.shopPhone)}</div>` : ''}
+      </div>
+      <div class="receipt-divider"></div>
+    `;
+    const receiptFooterHtml = shopSet.receiptFooter
+      ? `<div class="receipt-divider"></div><div class="receipt-footer-note">${escapeHtml(shopSet.receiptFooter)}</div>`
+      : '';
+
     els.detailBody.innerHTML = `
       <div class="receipt-box">
+        ${shopHeaderHtml}
         <div class="receipt-row"><span>အခြေအနေ</span><span class="status-pill ${st.cls}"><span class="dot"></span><span>${st.text}</span></span></div>
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(getOrderDateIso(order)))} ${escapeHtml(formatTime(order.createdAt))}</span></div>
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
@@ -436,6 +450,7 @@
           ${order.paidNow > 0 ? `<div class="receipt-row"><span>ကြိုရှင်းပြီး (${escapeHtml(order.paidMethod || '')})</span><span>${formatMMK(order.paidNow)}</span></div>` : ''}
           <div class="receipt-row"><span>Deli ကောက်ရမည့် COD</span><strong>${formatMMK(order.codAmount)}</strong></div>
         ` : (order.received > 0 ? `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>` : ''))}
+        ${receiptFooterHtml}
       </div>
     `;
 

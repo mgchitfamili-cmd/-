@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=26" />
-  <script src="sidebar.js?v=26" defer></script>
-  <script src="store.js?v=26" defer></script>
-  <script src="delivery.js?v=26" defer></script>
+  <link rel="stylesheet" href="style.css?v=27" />
+  <script src="sidebar.js?v=27" defer></script>
+  <script src="store.js?v=27" defer></script>
+  <script src="delivery.js?v=27" defer></script>
 </head>
 <body data-page="delivery">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -67,7 +67,7 @@
       <!-- 3. Active & Overdue (>= 7 days) -->
       <article class="metric-card metric-white">
         <div class="metric-top">
-          <span class="metric-label">ပို့ဆဲ / ရက်ကြာ (≥ ၇ ရက်)</span>
+          <span class="metric-label" id="lblOverdueKpi">ပို့ဆဲ / ရက်ကြာ (≥ 7 ရက်)</span>
           <span class="metric-badge-icon badge-soft">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
@@ -134,7 +134,7 @@
           <button type="button" class="deli-chip" data-qfilter="unsettled">ငွေမရှင်းသေး</button>
           <button type="button" class="deli-chip" data-qfilter="receivable">Deli ဆီက ရရန်</button>
           <button type="button" class="deli-chip" data-qfilter="payable">Deli ကို ပေးရန်</button>
-          <button type="button" class="deli-chip chip-danger" data-qfilter="overdue">ရက်ကြာ (≥ ၇ ရက်)</button>
+          <button type="button" class="deli-chip chip-danger" id="btnOverdueChip" data-qfilter="overdue">ရက်ကြာ (≥ 7 ရက်)</button>
           <button type="button" class="deli-chip" data-qfilter="complaint">Complaint ရှိ</button>
         </div>
 

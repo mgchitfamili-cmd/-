@@ -41,6 +41,8 @@
     subNetReceivable: document.getElementById('subNetReceivable'),
     kpiNetPayable: document.getElementById('kpiNetPayable'),
     subNetPayable: document.getElementById('subNetPayable'),
+    lblOverdueKpi: document.getElementById('lblOverdueKpi'),
+    btnOverdueChip: document.getElementById('btnOverdueChip'),
     kpiInTransit: document.getElementById('kpiInTransit'),
     subOverdueCount: document.getElementById('subOverdueCount'),
     kpiReturned: document.getElementById('kpiReturned'),
@@ -585,6 +587,10 @@
     if (!d) return;
     if (!confirm(`"${d.orderId || d.id} (${d.customerName || d.carrier})" မှတ်တမ်းကို ဖျက်မှာ သေချာပါသလား?`)) return;
     deliveries = await DeliveryStore.remove(id);
+    const ovDays = DeliveryStore.getOverdueDays ? DeliveryStore.getOverdueDays() : 7;
+    if (els.lblOverdueKpi) els.lblOverdueKpi.textContent = `ပို့ဆဲ / ရက်ကြာ (≥ ${ovDays} ရက်)`;
+    if (els.btnOverdueChip) els.btnOverdueChip.textContent = `ရက်ကြာ (≥ ${ovDays} ရက်)`;
+    QFILTER_LABELS.overdue = `ရက်ကြာ (≥ ${ovDays} ရက်)`;
     syncCarrierUI();
     renderTable();
     showToast('Delivery မှတ်တမ်း ဖျက်လိုက်ပါပြီ');
@@ -782,6 +788,10 @@
     carriers = await DeliveryStore.getCarriers();
     cities = await DeliveryStore.getCities();
     deliveries = await DeliveryStore.getAll();
+    const ovDays = DeliveryStore.getOverdueDays ? DeliveryStore.getOverdueDays() : 7;
+    if (els.lblOverdueKpi) els.lblOverdueKpi.textContent = `ပို့ဆဲ / ရက်ကြာ (≥ ${ovDays} ရက်)`;
+    if (els.btnOverdueChip) els.btnOverdueChip.textContent = `ရက်ကြာ (≥ ${ovDays} ရက်)`;
+    QFILTER_LABELS.overdue = `ရက်ကြာ (≥ ${ovDays} ရက်)`;
     syncCarrierUI();
     renderTable();
   }

@@ -16,7 +16,8 @@
     CARRIERS: 'pos_carriers_v1',
     EXPENSES: 'pos_expenses_v1',
     EXPENSE_CATS: 'pos_expense_cats_v1',
-    CITIES: 'pos_cities_v1'
+    CITIES: 'pos_cities_v1',
+    SETTINGS: 'pos_settings_v1'
   };
 
   const DEFAULT_CITIES = [
@@ -56,6 +57,19 @@
     'J&T Express',
     'YGN Express'
   ];
+
+  const DEFAULT_SETTINGS = {
+    shopName: 'စုံစုံမာမီ စားသောက်ကုန်',
+    shopSub: 'STORE LEDGER',
+    shopPhone: '',
+    shopAddress: '',
+    receiptFooter: 'ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။',
+    paperSize: '80mm',
+    ownerPin: '',
+    deliOverdueDays: 7,
+    expiryWarnDays: 30,
+    theme: 'light'
+  };
 
   const DEFAULT_PRODUCTS = [
     {
@@ -187,6 +201,53 @@
   function writeJson(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
   }
+
+  function normalizeSettings(raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    const overdue = Math.max(1, Math.min(90, Math.round(Number(s.deliOverdueDays) || DEFAULT_SETTINGS.deliOverdueDays)));
+    const expiryWarn = Math.max(1, Math.min(365, Math.round(Number(s.expiryWarnDays) || DEFAULT_SETTINGS.expiryWarnDays)));
+    const rawPin = String(s.ownerPin || '').replace(/\D/g, '').slice(0, 6);
+    return {
+      shopName: String(s.shopName || '').trim() || DEFAULT_SETTINGS.shopName,
+      shopSub: String(s.shopSub !== undefined ? s.shopSub : DEFAULT_SETTINGS.shopSub).trim() || DEFAULT_SETTINGS.shopSub,
+      shopPhone: String(s.shopPhone || '').trim(),
+      shopAddress: String(s.shopAddress || '').trim(),
+      receiptFooter: String(s.receiptFooter !== undefined ? s.receiptFooter : DEFAULT_SETTINGS.receiptFooter).trim(),
+      paperSize: s.paperSize === '58mm' ? '58mm' : '80mm',
+      ownerPin: rawPin,
+      deliOverdueDays: overdue,
+      expiryWarnDays: expiryWarn,
+      theme: s.theme === 'dark' ? 'dark' : 'light'
+    };
+  }
+
+  const SettingsStore = {
+    DEFAULTS: { ...DEFAULT_SETTINGS },
+
+    getSync() {
+      const saved = readJson(KEYS.SETTINGS, null);
+      return normalizeSettings(saved);
+    },
+
+    async get() {
+      return this.getSync();
+    },
+
+    async save(patch) {
+      const current = this.getSync();
+      const next = normalizeSettings({ ...current, ...(patch || {}) });
+      writeJson(KEYS.SETTINGS, next);
+      document.dispatchEvent(new CustomEvent('app:settingschange', { detail: { settings: next } }));
+      return next;
+    },
+
+    async reset() {
+      const fresh = normalizeSettings(DEFAULT_SETTINGS);
+      writeJson(KEYS.SETTINGS, fresh);
+      document.dispatchEvent(new CustomEvent('app:settingschange', { detail: { settings: fresh } }));
+      return fresh;
+    }
+  };
 
   function normalizeTiers(tiers) {
     if (!Array.isArray(tiers)) return [];
@@ -635,6 +696,10 @@
   const DeliveryStore = {
     OVERDUE_DAYS,
 
+    getOverdueDays() {
+      return SettingsStore.getSync().deliOverdueDays || OVERDUE_DAYS;
+    },
+
     getDaysSince: calcDaysSince,
 
     getNetSettlement: calcNetSettlement,
@@ -642,7 +707,7 @@
     isOverdue(delivery) {
       if (!delivery) return false;
       if (delivery.status === 'delivered' || delivery.status === 'returned') return false;
-      return calcDaysSince(delivery.handedDate) >= OVERDUE_DAYS;
+      return calcDaysSince(delivery.handedDate) >= this.getOverdueDays();
     },
 
     async getCities() {
@@ -666,6 +731,18 @@
       return list;
     },
 
+    async removeCity(name) {
+      const target = String(name || '').trim().toLowerCase();
+      const list = (await this.getCities()).filter(c => c.toLowerCase() !== target);
+      writeJson(KEYS.CITIES, list);
+      return list;
+    },
+
+    async resetCities() {
+      writeJson(KEYS.CITIES, [...DEFAULT_CITIES]);
+      return [...DEFAULT_CITIES];
+    },
+
     async getCarriers() {
       const raw = localStorage.getItem(KEYS.CARRIERS);
       if (!raw) {
@@ -685,6 +762,18 @@
         writeJson(KEYS.CARRIERS, list);
       }
       return list;
+    },
+
+    async removeCarrier(name) {
+      const target = String(name || '').trim().toLowerCase();
+      const list = (await this.getCarriers()).filter(c => c.toLowerCase() !== target);
+      writeJson(KEYS.CARRIERS, list);
+      return list;
+    },
+
+    async resetCarriers() {
+      writeJson(KEYS.CARRIERS, [...DEFAULT_CARRIERS]);
+      return [...DEFAULT_CARRIERS];
     },
 
     async getAll() {
@@ -773,6 +862,18 @@
       return list;
     },
 
+    async removeCategory(name) {
+      const target = String(name || '').trim().toLowerCase();
+      const list = (await this.getCategories()).filter(c => c.toLowerCase() !== target);
+      writeJson(KEYS.EXPENSE_CATS, list);
+      return list;
+    },
+
+    async resetCategories() {
+      writeJson(KEYS.EXPENSE_CATS, [...DEFAULT_EXPENSE_CATS]);
+      return [...DEFAULT_EXPENSE_CATS];
+    },
+
     async getAll() {
       const list = readJson(KEYS.EXPENSES, []);
       return Array.isArray(list) ? list.map(normalizeExpense) : [];
@@ -818,4 +919,5 @@
 
   global.DeliveryStore = DeliveryStore;
   global.ExpenseStore = ExpenseStore;
+  global.SettingsStore = SettingsStore;
 })(window);

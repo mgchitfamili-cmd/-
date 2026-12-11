@@ -986,8 +986,22 @@
       paymentDetailHtml = `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>`;
     }
 
+    const shopSet = window.SettingsStore ? SettingsStore.getSync() : {};
+    const shopHeaderHtml = `
+      <div class="receipt-shop-head">
+        <div class="receipt-shop-name">${escapeHtml(shopSet.shopName || 'စုံစုံမာမီ စားသောက်ကုန်')}</div>
+        ${shopSet.shopAddress ? `<div class="receipt-shop-meta">${escapeHtml(shopSet.shopAddress)}</div>` : ''}
+        ${shopSet.shopPhone ? `<div class="receipt-shop-meta">Ph: ${escapeHtml(shopSet.shopPhone)}</div>` : ''}
+      </div>
+      <div class="receipt-divider"></div>
+    `;
+    const receiptFooterHtml = shopSet.receiptFooter
+      ? `<div class="receipt-divider"></div><div class="receipt-footer-note">${escapeHtml(shopSet.receiptFooter)}</div>`
+      : '';
+
     els.receiptModalBody.innerHTML = `
       <div class="receipt-box">
+        ${shopHeaderHtml}
         <div class="receipt-row"><span>ဘောင်ချာနံပါတ်</span><strong>${escapeHtml(order.id)}</strong></div>
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(order.saleDate))}</span></div>
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
@@ -1007,6 +1021,7 @@
           <span>${formatMMK(order.grandTotal)}</span>
         </div>
         ${paymentDetailHtml}
+        ${receiptFooterHtml}
       </div>
     `;
     openModal('receiptModal');

@@ -3,9 +3,10 @@
  * SHARED LAYOUT: TOP BAR + SIDEBAR + SESSION (sidebar.js)
  * Manages:
  *  - Sales Channel (ဆိုင် / Online)
- *  - Refresh Action
- *  - Notifications (Low stock / Out of stock / Expiry alerts)
- *  - Role Switcher (Admin / Staff)
+ *  - Refresh Action & PWA Install
+ *  - Notifications (Low stock / Out of stock / Expiry / Overdue Delivery)
+ *  - Role Switcher (Admin / Staff) with Owner PIN Gate
+ *  - Theme (Light / Dark Minimalist) & Shop Branding Sync
  *  - Collapsible Sidebar Drawer
  * =========================================================
  */
@@ -14,10 +15,11 @@
 
   const SESSION_KEYS = {
     CHANNEL: 'pos_channel_v1', // 'shop' | 'online'
-    ROLE: 'pos_role_v1'        // 'admin' | 'staff'
+    ROLE: 'pos_role_v1',       // 'admin' | 'staff'
+    SETTINGS: 'pos_settings_v1'
   };
 
-  const BRAND = {
+  const DEFAULT_BRAND = {
     name: 'စုံစုံမာမီ စားသောက်ကုန်',
     sub: 'STORE LEDGER'
   };
@@ -46,13 +48,11 @@
     wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path></svg>',
     box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>',
     store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8h14v-8"></path></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
   };
 
-  /**
-   * MENU CONFIG:
-   * နောက်ထပ် စာမျက်နှာအသစ်တိုးတိုင်း ဒီထဲမှာ ၁ ကြောင်းထပ်ထည့်ရုံပါပဲ
-   */
   const MENU_SECTIONS = [
     {
       id: 'main',
@@ -84,12 +84,49 @@
       items: [
         { id: 'expenses', label: 'အသုံးစရိတ်များ', href: 'expenses.html', icon: 'wallet' }
       ]
+    },
+    {
+      id: 'system',
+      title: 'စနစ်',
+      items: [
+        { id: 'settings', label: 'Setting', href: 'settings.html', icon: 'settings' }
+      ]
     }
   ];
 
+  function readSettingsSync() {
+    if (global.SettingsStore && typeof global.SettingsStore.getSync === 'function') {
+      return global.SettingsStore.getSync();
+    }
+    try {
+      const raw = JSON.parse(localStorage.getItem(SESSION_KEYS.SETTINGS) || '{}');
+      return {
+        shopName: raw.shopName || DEFAULT_BRAND.name,
+        shopSub: raw.shopSub || DEFAULT_BRAND.sub,
+        paperSize: raw.paperSize === '58mm' ? '58mm' : '80mm',
+        ownerPin: String(raw.ownerPin || '').replace(/\D/g, ''),
+        deliOverdueDays: Math.max(1, Number(raw.deliOverdueDays) || 7),
+        expiryWarnDays: Math.max(1, Number(raw.expiryWarnDays) || 30),
+        theme: raw.theme === 'dark' ? 'dark' : 'light'
+      };
+    } catch {
+      return {
+        shopName: DEFAULT_BRAND.name,
+        shopSub: DEFAULT_BRAND.sub,
+        paperSize: '80mm',
+        ownerPin: '',
+        deliOverdueDays: 7,
+        expiryWarnDays: 30,
+        theme: 'light'
+      };
+    }
+  }
+
   /* =======================================================
-     GLOBAL APP SESSION (Channel + Role)
+     GLOBAL APP SESSION (Channel + Role + Theme + PIN Gate)
      ======================================================= */
+  let pendingPinCallback = null;
+
   const AppSession = {
     getChannel() {
       const v = localStorage.getItem(SESSION_KEYS.CHANNEL);
@@ -115,10 +152,45 @@
       updateSidebarUserMeta();
       updateRolePopoverUI();
       document.dispatchEvent(new CustomEvent('app:rolechange', { detail: { role: next } }));
+    },
+    hasOwnerPin() {
+      return Boolean(readSettingsSync().ownerPin);
+    },
+    applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('theme-dark', isDark);
+      document.body?.classList.toggle('theme-dark', isDark);
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0f1512' : '#0c3d26');
+    },
+    applySettings(settings) {
+      const s = settings || readSettingsSync();
+      this.applyTheme(s.theme);
+      if (document.body) {
+        document.body.dataset.paperSize = s.paperSize === '58mm' ? '58mm' : '80mm';
+      }
+      const sbName = document.getElementById('sbBrandName');
+      const sbSub = document.getElementById('sbBrandSub');
+      const dashTitle = document.getElementById('dashShopTitle');
+      if (sbName) sbName.textContent = s.shopName || DEFAULT_BRAND.name;
+      if (sbSub) sbSub.textContent = s.shopSub || DEFAULT_BRAND.sub;
+      if (dashTitle) dashTitle.textContent = s.shopName || DEFAULT_BRAND.name;
+    },
+    requestAdminUnlock(onSuccess) {
+      const pin = readSettingsSync().ownerPin;
+      if (!pin) {
+        this.setRole('admin');
+        if (typeof onSuccess === 'function') onSuccess();
+        return;
+      }
+      openPinModal(onSuccess);
     }
   };
 
   global.AppSession = AppSession;
+
+  // Apply theme immediately on script load to avoid flash
+  AppSession.applyTheme(readSettingsSync().theme);
 
   function applyRoleClass(role) {
     document.body.classList.toggle('role-staff', role === 'staff');
@@ -142,9 +214,12 @@
 
   function updateRolePopoverUI() {
     const current = AppSession.getRole();
+    const hasPin = AppSession.hasOwnerPin();
     document.querySelectorAll('.role-opt-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.role === current);
     });
+    const lockTag = document.getElementById('rolePinLockTag');
+    if (lockTag) lockTag.classList.toggle('hidden', !(hasPin && current === 'staff'));
   }
 
   function getActivePageId() {
@@ -157,6 +232,7 @@
     if (path.endsWith('customers.html')) return 'customers';
     if (path.endsWith('delivery.html')) return 'delivery';
     if (path.endsWith('expenses.html')) return 'expenses';
+    if (path.endsWith('settings.html')) return 'settings';
     return 'products';
   }
 
@@ -169,12 +245,72 @@
   }
 
   /* =======================================================
-     NOTIFICATIONS (Low Stock / Out of Stock / Expiring Soon)
+     OWNER PIN MODAL
+     ======================================================= */
+  function renderPinModal() {
+    if (document.getElementById('ownerPinModal')) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <div class="modal-backdrop" id="ownerPinModal">
+        <div class="modal-box modal-sm pin-modal-box">
+          <div class="modal-header">
+            <h2 class="modal-title">Owner PIN ထည့်ပါ</h2>
+            <button class="modal-close" type="button" id="btnClosePinModal">&times;</button>
+          </div>
+          <form id="ownerPinForm">
+            <div class="modal-body">
+              <div class="pin-modal-hint">Owner (Admin) အဆင့်သို့ ပြောင်းရန် PIN နံပါတ် ထည့်ပါ။</div>
+              <input
+                type="password"
+                id="inputOwnerPinCheck"
+                class="form-control pin-code-input"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                maxlength="6"
+                autocomplete="off"
+                placeholder="••••"
+                required
+              />
+              <div class="pin-error-msg hidden" id="ownerPinError">PIN နံပါတ် မှားနေပါသည်</div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="pill-btn" id="btnCancelPinModal">မလုပ်တော့ပါ</button>
+              <button type="submit" class="btn-primary btn-save">အတည်ပြုမည်</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap.firstElementChild);
+  }
+
+  function openPinModal(onSuccess) {
+    renderPinModal();
+    pendingPinCallback = onSuccess || null;
+    const modal = document.getElementById('ownerPinModal');
+    const inp = document.getElementById('inputOwnerPinCheck');
+    const err = document.getElementById('ownerPinError');
+    if (inp) inp.value = '';
+    if (err) err.classList.add('hidden');
+    modal?.classList.add('open');
+    setTimeout(() => inp?.focus(), 60);
+  }
+
+  function closePinModal() {
+    document.getElementById('ownerPinModal')?.classList.remove('open');
+    pendingPinCallback = null;
+  }
+
+  /* =======================================================
+     NOTIFICATIONS (Low Stock / Out of Stock / Expiry / Overdue Delivery)
      ======================================================= */
   async function loadNotifications() {
     const badge = document.getElementById('notiBadge');
     const listEl = document.getElementById('notiList');
     if (!badge || !listEl || !global.ProductStore) return;
+
+    const settings = readSettingsSync();
+    const expiryWarnDays = Math.max(1, Number(settings.expiryWarnDays) || 30);
 
     const products = await global.ProductStore.getAll();
     const alerts = [];
@@ -182,7 +318,6 @@
     today.setHours(0, 0, 0, 0);
 
     products.forEach(p => {
-      // Stock alerts
       if (p.productType === 'variant' && Array.isArray(p.variants)) {
         p.variants.forEach(v => {
           if (v.stock <= 0) {
@@ -199,21 +334,19 @@
         }
       }
 
-      // Expiry alerts
       if (p.expiryDate) {
         const exp = new Date(p.expiryDate + 'T00:00:00');
         if (!isNaN(exp.getTime())) {
           const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
           if (diffDays < 0) {
             alerts.push({ level: 'danger', title: p.name, desc: `သက်တမ်းကုန်ပြီး (${p.expiryDate})` });
-          } else if (diffDays <= 30) {
+          } else if (diffDays <= expiryWarnDays) {
             alerts.push({ level: 'warn', title: p.name, desc: `${diffDays} ရက်အတွင်း သက်တမ်းကုန်မည်` });
           }
         }
       }
     });
 
-    // Overdue (> 7 days) Delivery Alerts
     if (global.DeliveryStore) {
       const deliveries = await global.DeliveryStore.getAll();
       deliveries.forEach(d => {
@@ -255,6 +388,7 @@
 
     const currentChannel = AppSession.getChannel();
     const currentRole = AppSession.getRole();
+    const hasPin = AppSession.hasOwnerPin();
 
     header.innerHTML = `
       <div class="top-nav-inner">
@@ -304,7 +438,10 @@
               </div>
               <div class="role-options">
                 <button type="button" class="role-opt-btn ${currentRole === 'admin' ? 'active' : ''}" data-role="admin">
-                  <div class="role-opt-title">Owner (Admin)</div>
+                  <div class="role-opt-title">
+                    Owner (Admin)
+                    <span class="pin-mini-badge ${hasPin && currentRole === 'staff' ? '' : 'hidden'}" id="rolePinLockTag">PIN</span>
+                  </div>
                   <div class="role-opt-desc">ဝယ်ဈေး၊ အမြတ်နှင့် အားလုံးကြည့်နိုင်</div>
                 </button>
                 <button type="button" class="role-opt-btn ${currentRole === 'staff' ? 'active' : ''}" data-role="staff">
@@ -323,6 +460,7 @@
     const activeId = getActivePageId();
     const roleInfo = ROLES[AppSession.getRole()];
     const chLabel = AppSession.getChannelLabel();
+    const settings = readSettingsSync();
 
     const sectionsHtml = MENU_SECTIONS.map(sec => {
       const itemsHtml = sec.items.map(item => {
@@ -360,8 +498,8 @@
           <div class="sb-brand">
             <div class="sb-brand-logo">${ICONS.store}</div>
             <div class="sb-brand-text">
-              <div class="sb-brand-name">${BRAND.name}</div>
-              <div class="sb-brand-sub">${BRAND.sub}</div>
+              <div class="sb-brand-name" id="sbBrandName">${escapeHtml(settings.shopName || DEFAULT_BRAND.name)}</div>
+              <div class="sb-brand-sub" id="sbBrandSub">${escapeHtml(settings.shopSub || DEFAULT_BRAND.sub)}</div>
             </div>
           </div>
           <button type="button" class="sb-close-btn" id="sbCloseBtn" aria-label="မီနူးပိတ်ရန်">&times;</button>
@@ -415,19 +553,16 @@
     document.getElementById('sbCloseBtn')?.addEventListener('click', closeSidebar);
     document.getElementById('sbBackdrop')?.addEventListener('click', closeSidebar);
 
-    // Channel Switcher (Shop / Online)
     document.getElementById('channelSelect')?.addEventListener('change', (e) => {
       AppSession.setChannel(e.target.value);
     });
 
-    // Refresh Button
     const refreshBtn = document.getElementById('btnRefreshApp');
     refreshBtn?.addEventListener('click', () => {
       refreshBtn.classList.add('spinning');
       setTimeout(() => window.location.reload(), 240);
     });
 
-    // Notification Popover
     document.getElementById('btnNotiMenu')?.addEventListener('click', (e) => {
       e.stopPropagation();
       const pop = document.getElementById('notiPopover');
@@ -439,7 +574,6 @@
       }
     });
 
-    // Role Switcher Popover
     document.getElementById('btnRoleMenu')?.addEventListener('click', (e) => {
       e.stopPropagation();
       const pop = document.getElementById('rolePopover');
@@ -454,12 +588,44 @@
     document.getElementById('rolePopover')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.role-opt-btn');
       if (!btn) return;
-      AppSession.setRole(btn.dataset.role);
+      const targetRole = btn.dataset.role;
       closeAllPopovers();
+
+      if (targetRole === 'admin' && AppSession.getRole() === 'staff' && AppSession.hasOwnerPin()) {
+        AppSession.requestAdminUnlock();
+      } else {
+        AppSession.setRole(targetRole);
+      }
     });
 
-    // Close popovers when clicking outside
+    // PIN Modal Events (delegated on document so it works cleanly)
+    document.addEventListener('submit', (e) => {
+      if (e.target && e.target.id === 'ownerPinForm') {
+        e.preventDefault();
+        const inp = document.getElementById('inputOwnerPinCheck');
+        const err = document.getElementById('ownerPinError');
+        const entered = String(inp?.value || '').trim();
+        const expected = readSettingsSync().ownerPin;
+
+        if (entered === expected) {
+          const cb = pendingPinCallback;
+          closePinModal();
+          AppSession.setRole('admin');
+          if (typeof cb === 'function') cb();
+        } else {
+          err?.classList.remove('hidden');
+          if (inp) {
+            inp.value = '';
+            inp.focus();
+          }
+        }
+      }
+    });
+
     document.addEventListener('click', (e) => {
+      if (e.target.id === 'btnClosePinModal' || e.target.id === 'btnCancelPinModal' || e.target.id === 'ownerPinModal') {
+        closePinModal();
+      }
       if (!e.target.closest('.popover-anchor')) {
         closeAllPopovers();
       }
@@ -469,10 +635,16 @@
       if (e.key === 'Escape') {
         closeSidebar();
         closeAllPopovers();
+        closePinModal();
       }
     });
 
-    // Online / Offline dot indicator
+    document.addEventListener('app:settingschange', (e) => {
+      AppSession.applySettings(e.detail?.settings);
+      updateRolePopoverUI();
+      loadNotifications();
+    });
+
     const updateNetDot = () => {
       const dot = document.getElementById('netStatusDot');
       if (dot) dot.classList.toggle('offline', !navigator.onLine);
@@ -480,7 +652,6 @@
     window.addEventListener('online', updateNetDot);
     window.addEventListener('offline', updateNetDot);
 
-    // Collapsible sidebar sections
     document.getElementById('sbDrawer')?.addEventListener('click', (e) => {
       const secBtn = e.target.closest('.sb-section-toggle');
       if (!secBtn) return;
@@ -489,7 +660,6 @@
       secBtn.setAttribute('aria-expanded', String(!collapsed));
     });
   }
-
 
   /* =======================================================
      PWA INSTALL & SERVICE WORKER
@@ -505,7 +675,6 @@
   }
 
   function initPWA() {
-    // Register Service Worker (required for Chrome PWA install)
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -549,6 +718,7 @@
     applyRoleClass(AppSession.getRole());
     renderTopBar();
     renderSidebar();
+    AppSession.applySettings(readSettingsSync());
     bindEvents();
     loadNotifications();
     initPWA();
