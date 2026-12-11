@@ -4663,3 +4663,48 @@ body.role-staff .admin-only-row {
     max-width: 100%;
   }
 }
+
+
+/* Compact Customer & Delivery Card Polish */
+.pos-cust-toggle-btn {
+  padding: 10px 14px;
+}
+
+.pos-cust-body {
+  padding: 10px 12px 12px 12px;
+}
+
+.pos-cust-body .pill-select,
+.pos-cust-body .form-control {
+  height: 38px;
+  font-size: 13.5px;
+  border-radius: 12px;
+}
+
+.pos-cust-body .form-control {
+  padding: 0 12px;
+}
+
+.pos-cust-body .exp-select {
+  padding: 0 28px 0 11px;
+}
+
+.pos-cust-body .select-wrap::after {
+  right: 11px;
+  width: 6px;
+  height: 6px;
+}
+
+.pos-cust-body .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.pos-cust-body .form-row-2 {
+  gap: 8px;
+}
+
+.pos-cust-body .form-group label {
+  font-size: 12px;
+  margin-bottom: 3px;
+}

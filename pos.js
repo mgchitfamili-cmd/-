@@ -60,8 +60,6 @@
     deliveryCityCustom: document.getElementById('posDeliveryCityCustom'),
     deliCarrierSelect: document.getElementById('posDeliCarrierSelect'),
     deliCarrierCustom: document.getElementById('posDeliCarrierCustom'),
-    posDeliBox: document.getElementById('posDeliBox'),
-    posDeliPayBadge: document.getElementById('posDeliPayBadge'),
     posPayModeBadge: document.getElementById('posPayModeBadge'),
 
     onlinePayPanel: document.getElementById('onlinePayPanel'),
@@ -295,7 +293,7 @@
     const cities = await DeliveryStore.getCities();
     const prevCity = els.deliveryCity.value;
     els.deliveryCity.innerHTML =
-      '<option value="">မြို့ ရွေးချယ်ရန်...</option>' +
+      '<option value="">မြို့ ရွေးရန်...</option>' +
       cities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') +
       `<option value="${CUSTOM_VAL}">+ အခြားမြို့ ထည့်ရန်...</option>`;
     if (prevCity && (cities.includes(prevCity) || prevCity === CUSTOM_VAL)) {
@@ -320,7 +318,6 @@
     if (isCustom) els.deliCarrierCustom.focus();
 
     const active = val !== '';
-    els.posDeliBox.classList.toggle('hidden', !active);
     if (!active && getActiveChannel() !== 'online') {
       els.inputDelivery.value = 0;
     }
@@ -540,10 +537,6 @@
         badgeCls = 'badge-partial';
       }
 
-      if (els.posDeliPayBadge) {
-        els.posDeliPayBadge.textContent = badgeText;
-        els.posDeliPayBadge.className = 'deli-pay-badge ' + badgeCls;
-      }
       if (els.posPayModeBadge) {
         els.posPayModeBadge.textContent = badgeText;
         els.posPayModeBadge.className = 'deli-pay-badge ' + badgeCls;
@@ -740,7 +733,6 @@
     els.deliCarrierSelect.value = '';
     els.deliCarrierCustom.value = '';
     els.deliCarrierCustom.classList.add('hidden');
-    els.posDeliBox.classList.add('hidden');
 
     renderExtraCharges();
     renderCart();

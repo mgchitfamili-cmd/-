@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=19" />
-  <script src="sidebar.js?v=19" defer></script>
-  <script src="store.js?v=19" defer></script>
-  <script src="pos.js?v=19" defer></script>
+  <link rel="stylesheet" href="style.css?v=21" />
+  <script src="sidebar.js?v=21" defer></script>
+  <script src="store.js?v=21" defer></script>
+  <script src="pos.js?v=21" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -140,21 +140,20 @@
             </button>
           </div>
 
-          <input type="text" id="custName" class="form-control mt-10" placeholder="ဖောက်သည်အမည်" />
-          <input type="tel" id="custPhone" class="form-control mt-10" placeholder="ဖုန်းနံပါတ်" />
-
-          <div class="form-group mt-10">
-            <label for="custNote">လိပ်စာ နှင့် မှတ်ချက်</label>
-            <textarea id="custNote" class="form-textarea" rows="2" placeholder="လိပ်စာ၊ ပို့ဆောင်မည့်အချိန် သို့မဟုတ် မှတ်ချက်..."></textarea>
+          <div class="form-row-2 mt-8">
+            <input type="text" id="custName" class="form-control" placeholder="ဖောက်သည်အမည်" />
+            <input type="tel" id="custPhone" class="form-control" placeholder="ဖုန်းနံပါတ်" />
           </div>
 
-          <!-- Delivery City & Carrier Dropdowns under Customer -->
-          <div class="form-row-2 mt-10">
+          <input type="text" id="custNote" class="form-control mt-8" placeholder="လိပ်စာ" />
+
+          <!-- Delivery City & Carrier Dropdowns -->
+          <div class="form-row-2 mt-8">
             <div class="form-group">
               <label for="posDeliveryCity">ပို့ရန်မြို့</label>
               <div class="select-wrap full-width">
                 <select id="posDeliveryCity" class="form-control exp-select">
-                  <option value="">မြို့ ရွေးချယ်ရန်...</option>
+                  <option value="">မြို့ ရွေးရန်...</option>
                 </select>
               </div>
               <input type="text" id="posDeliveryCityCustom" class="form-control mt-8 hidden" placeholder="မြို့အမည် ရိုက်ထည့်ပါ..." />
@@ -168,14 +167,6 @@
                 </select>
               </div>
               <input type="text" id="posDeliCarrierCustom" class="form-control mt-8 hidden" placeholder="Delivery အမည် ရိုက်ထည့်ပါ..." />
-            </div>
-          </div>
-
-          <!-- Compact Delivery Auto-Link Banner when Carrier is selected -->
-          <div class="pos-deli-box hidden" id="posDeliBox">
-            <div class="deli-status-bar">
-              <span class="deli-box-hint">Delivery စာရင်းထဲ Auto ထည့်မည် (တကယ်ကျပို့ခကို Delivery စာမျက်နှာတွင် ပြင်နိုင်)</span>
-              <span class="deli-pay-badge badge-cod" id="posDeliPayBadge">Cash on Delivery</span>
             </div>
           </div>
         </div>
