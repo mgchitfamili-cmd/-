@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=17" />
-  <script src="sidebar.js?v=17" defer></script>
-  <script src="store.js?v=17" defer></script>
-  <script src="pos.js?v=17" defer></script>
+  <link rel="stylesheet" href="style.css?v=18" />
+  <script src="sidebar.js?v=18" defer></script>
+  <script src="store.js?v=18" defer></script>
+  <script src="pos.js?v=18" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -103,10 +103,27 @@
         </div>
       </div>
 
-      <!-- Customer & Payment Card -->
-      <div class="card pos-meta-card">
-        <div class="pos-customer-block">
-          <h3 class="pos-section-title">ဖောက်သည်</h3>
+      <!-- Collapsible Customer & Delivery Card (Auto-top & expanded in Online mode; collapsed bar in Shop mode) -->
+      <div class="card pos-customer-card" id="posCustomerCard">
+        <button type="button" class="pos-cust-toggle-btn" id="btnToggleCustomerCard" aria-expanded="false">
+          <div class="pos-cust-toggle-left">
+            <span class="pos-cust-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </span>
+            <div class="pos-cust-toggle-text">
+              <span class="pos-cust-toggle-title">ဖောက်သည် နှင့် Delivery</span>
+              <span class="pos-cust-summary" id="custSummaryText">လိုအပ်မှ နှိပ်ထည့်ရန်</span>
+            </div>
+          </div>
+          <svg class="pos-cust-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <div class="pos-cust-body hidden" id="posCustomerBody">
           <div class="customer-select-row">
             <div class="select-wrap flex-1">
               <select id="savedCustomerSelect" class="pill-select full-width">
@@ -170,42 +187,43 @@
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="pos-section-block">
-          <div class="pos-pay-header-row">
-            <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
-            <span class="deli-pay-badge hidden" id="posPayModeBadge">Cash on Delivery</span>
-          </div>
-          <div class="payment-grid" id="paymentMethodGrid">
-            <button type="button" class="pay-btn active" data-method="Cash">Cash</button>
-            <button type="button" class="pay-btn" data-method="KBZ Pay">KBZ Pay</button>
-            <button type="button" class="pay-btn" data-method="Wave Pay">Wave Pay</button>
-            <button type="button" class="pay-btn" data-method="AYA Pay">AYA Pay</button>
-            <button type="button" class="pay-btn" data-method="CB Pay">CB Pay</button>
-            <button type="button" class="pay-btn" data-method="Bank Transfer">Bank Transfer</button>
-            <button type="button" class="pay-btn" data-method="Card">Card</button>
-            <button type="button" class="pay-btn" data-method="Credit">Credit</button>
-          </div>
+      <!-- Payment & Checkout Card -->
+      <div class="card pos-payment-card">
+        <div class="pos-pay-header-row">
+          <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
+          <span class="deli-pay-badge hidden" id="posPayModeBadge">Cash on Delivery</span>
+        </div>
+        <div class="payment-grid" id="paymentMethodGrid">
+          <button type="button" class="pay-btn active" data-method="Cash">Cash</button>
+          <button type="button" class="pay-btn" data-method="KBZ Pay">KBZ Pay</button>
+          <button type="button" class="pay-btn" data-method="Wave Pay">Wave Pay</button>
+          <button type="button" class="pay-btn" data-method="AYA Pay">AYA Pay</button>
+          <button type="button" class="pay-btn" data-method="CB Pay">CB Pay</button>
+          <button type="button" class="pay-btn" data-method="Bank Transfer">Bank Transfer</button>
+          <button type="button" class="pay-btn" data-method="Card">Card</button>
+          <button type="button" class="pay-btn" data-method="Credit">Credit</button>
+        </div>
 
-          <div class="form-group mt-10 hidden" id="txRefGroup">
-            <label for="inputTxRef">ငွေလွှဲနံပါတ် နောက်ဆုံး ၆ လုံး (ရွေးချယ်ရန်)</label>
-            <input type="text" id="inputTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
-          </div>
+        <div class="form-group mt-10 hidden" id="txRefGroup">
+          <label for="inputTxRef">ငွေလွှဲနံပါတ် နောက်ဆုံး ၆ လုံး (ရွေးချယ်ရန်)</label>
+          <input type="text" id="inputTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
+        </div>
 
-          <div class="form-group mt-12">
-            <label for="inputReceived">လက်ခံရရှိငွေ</label>
-            <input type="number" id="inputReceived" class="form-control" min="0" step="any" value="0" />
-          </div>
+        <div class="form-group mt-12">
+          <label for="inputReceived">လက်ခံရရှိငွေ</label>
+          <input type="number" id="inputReceived" class="form-control" min="0" step="any" value="0" />
+        </div>
 
-          <div class="change-box">
-            <span>ပြန်အမ်းငွေ</span>
-            <strong id="txtChange">MMK 0.00</strong>
-          </div>
+        <div class="change-box">
+          <span>ပြန်အမ်းငွေ</span>
+          <strong id="txtChange">MMK 0.00</strong>
+        </div>
 
-          <div class="checkout-actions">
-            <button type="button" class="btn-checkout" id="btnCheckout">ငွေရှင်းမည်</button>
-            <button type="button" class="btn-hold" id="btnHoldCart">ခေတ္တသိမ်းထားမည်</button>
-          </div>
+        <div class="checkout-actions">
+          <button type="button" class="btn-checkout" id="btnCheckout">ငွေရှင်းမည်</button>
+          <button type="button" class="btn-hold" id="btnHoldCart">ခေတ္တသိမ်းထားမည်</button>
         </div>
       </div>
     </aside>

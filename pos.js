@@ -39,6 +39,11 @@
     btnAddExtraCharge: document.getElementById('btnAddExtraCharge'),
     txtGrandTotal: document.getElementById('txtGrandTotal'),
 
+    customerCard: document.getElementById('posCustomerCard'),
+    btnToggleCustomerCard: document.getElementById('btnToggleCustomerCard'),
+    customerCardBody: document.getElementById('posCustomerBody'),
+    custSummaryText: document.getElementById('custSummaryText'),
+
     savedCustomerSelect: document.getElementById('savedCustomerSelect'),
     btnSaveCustomer: document.getElementById('btnSaveCustomer'),
     custName: document.getElementById('custName'),
@@ -158,6 +163,72 @@
 
   function isDeliverySelected() {
     return Boolean(els.deliCarrierSelect && els.deliCarrierSelect.value !== '');
+  }
+
+
+  /* =======================================================
+     COLLAPSIBLE CUSTOMER CARD & CHANNEL-AWARE LAYOUT
+     - Shop mode: Customer card collapsed under Cart
+     - Online mode: Customer card auto-expanded BEFORE Cart (and top on mobile)
+     ======================================================= */
+  function setCustomerCardOpen(isOpen) {
+    if (!els.customerCard || !els.customerCardBody || !els.btnToggleCustomerCard) return;
+    els.customerCard.classList.toggle('is-open', Boolean(isOpen));
+    els.customerCardBody.classList.toggle('hidden', !isOpen);
+    els.btnToggleCustomerCard.setAttribute('aria-expanded', String(Boolean(isOpen)));
+  }
+
+  function hasCustomerOrDeliveryData() {
+    return Boolean(
+      (els.custName && els.custName.value.trim()) ||
+      (els.custPhone && els.custPhone.value.trim()) ||
+      getSelectedDeliveryCity() ||
+      getSelectedDeliveryCarrier()
+    );
+  }
+
+  function updateCustomerSummary() {
+    if (!els.custSummaryText || !els.customerCard) return;
+    const parts = [];
+    const name = els.custName.value.trim();
+    const phone = els.custPhone.value.trim();
+    const city = getSelectedDeliveryCity();
+    const carrier = getSelectedDeliveryCarrier();
+
+    if (name) parts.push(name);
+    else if (phone) parts.push(phone);
+    if (city) parts.push(city);
+    if (carrier) {
+      const codVal = Math.max(0, Number(els.posDeliCod.value) || 0);
+      parts.push(`${carrier} (${codVal > 0 ? 'COD' : 'Paid'})`);
+    }
+
+    const hasData = parts.length > 0;
+    els.customerCard.classList.toggle('has-data', hasData);
+
+    if (hasData) {
+      els.custSummaryText.textContent = parts.join(' · ');
+    } else {
+      const isOnline = window.AppSession && window.AppSession.getChannel() === 'online';
+      els.custSummaryText.textContent = isOnline
+        ? 'အွန်လိုင်းဝယ်သူ အချက်အလက် ထည့်ရန်'
+        : 'လိုအပ်မှ နှိပ်ထည့်ရန်';
+    }
+  }
+
+  function applyChannelLayout(channel, forceResetOpen = true) {
+    const isOnline = channel === 'online';
+    document.body.classList.toggle('channel-online', isOnline);
+    document.body.classList.toggle('channel-shop', !isOnline);
+
+    if (forceResetOpen) {
+      if (isOnline) {
+        setCustomerCardOpen(true);
+      } else {
+        setCustomerCardOpen(hasCustomerOrDeliveryData());
+      }
+    }
+    updateCustomerSummary();
   }
 
   /* =======================================================
@@ -423,6 +494,7 @@
     els.txtSubtotal.textContent = formatMMK(t.subtotal);
     els.txtGrandTotal.textContent = formatMMK(t.grandTotal);
     els.txtChange.textContent = formatMMK(t.change);
+    updateCustomerSummary();
   }
 
   function renderCart(focusNoteForKey = null) {
@@ -567,6 +639,8 @@
 
     renderExtraCharges();
     renderCart();
+    const curChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
+    applyChannelLayout(curChannel, true);
   }
 
   /* =======================================================
@@ -944,6 +1018,20 @@
       renderTotalsOnly();
     });
 
+    // Collapsible Customer & Delivery Card Toggle + Channel Switch Listener
+    els.btnToggleCustomerCard?.addEventListener('click', () => {
+      const isCurrentlyOpen = els.customerCard.classList.contains('is-open');
+      setCustomerCardOpen(!isCurrentlyOpen);
+    });
+
+    document.addEventListener('app:channelchange', (e) => {
+      applyChannelLayout(e.detail?.channel || 'shop', true);
+    });
+
+    [els.custName, els.custPhone, els.deliveryCityCustom, els.deliCarrierCustom].forEach(inp => {
+      inp?.addEventListener('input', updateCustomerSummary);
+    });
+
     // Customer Save & Select
     els.savedCustomerSelect.addEventListener('change', () => {
       const c = customers.find(x => x.id === els.savedCustomerSelect.value);
@@ -951,6 +1039,7 @@
       els.custName.value = c.name || '';
       els.custPhone.value = c.phone || '';
       els.custNote.value = c.note || '';
+      updateCustomerSummary();
     });
 
     els.btnSaveCustomer.addEventListener('click', async () => {
@@ -974,6 +1063,7 @@
       const isCustom = els.deliveryCity.value === CUSTOM_VAL;
       els.deliveryCityCustom.classList.toggle('hidden', !isCustom);
       if (isCustom) els.deliveryCityCustom.focus();
+      updateCustomerSummary();
     });
 
     // Delivery Carrier Dropdown
@@ -1104,6 +1194,7 @@
         renderCatalog();
         receivedManuallyEdited = false;
         renderCart();
+        updateCustomerSummary();
         closeModal('heldModal');
         showToast('ဘောင်ချာ ပြန်ယူပြီးပါပြီ');
       } else if (btn.dataset.heldAction === 'delete') {
@@ -1141,6 +1232,8 @@
     updateHeldBadge();
     renderCatalog();
     renderCart();
+    const initialChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
+    applyChannelLayout(initialChannel, true);
   }
 
   document.addEventListener('DOMContentLoaded', init);

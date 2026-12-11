@@ -4132,3 +4132,145 @@ body.role-staff .admin-only-row {
   color: var(--cat-text);
   font-variant-numeric: tabular-nums;
 }
+
+
+/* =========================================================
+   17. COLLAPSIBLE CUSTOMER CARD & ONLINE-FIRST POS ORDER
+   ========================================================= */
+.pos-payment-card {
+  padding: 16px;
+}
+
+.pos-customer-card {
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.pos-customer-card.has-data {
+  border-color: var(--green-mid);
+}
+
+.pos-cust-toggle-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.pos-cust-toggle-btn:hover {
+  background: var(--bg-hover);
+}
+
+.pos-cust-toggle-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.pos-cust-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--cat-bg);
+  color: var(--green-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pos-customer-card.has-data .pos-cust-icon {
+  background: var(--green-dark);
+  color: #ffffff;
+}
+
+.pos-cust-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.pos-cust-toggle-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pos-cust-toggle-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.pos-cust-summary {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.pos-customer-card.has-data .pos-cust-summary {
+  color: var(--green-mid);
+  font-weight: 600;
+}
+
+.pos-cust-chevron {
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.pos-customer-card.is-open .pos-cust-chevron {
+  transform: rotate(180deg);
+}
+
+.pos-cust-body {
+  padding: 14px 16px 16px 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+/* Mobile & Portrait Tablet (< 1024px):
+   - Shop mode: Products -> Cart -> Customer (collapsed) -> Payment
+   - Online mode: Customer (expanded at TOP) -> Products -> Cart -> Payment */
+@media (max-width: 1023px) {
+  .pos-checkout-col {
+    display: contents;
+  }
+
+  .pos-catalog-col { order: 1; }
+  .pos-cart-card { order: 2; }
+  .pos-customer-card { order: 3; }
+  .pos-payment-card { order: 4; }
+
+  body.channel-online .pos-customer-card { order: 1; }
+  body.channel-online .pos-catalog-col { order: 2; }
+  body.channel-online .pos-cart-card { order: 3; }
+  body.channel-online .pos-payment-card { order: 4; }
+}
+
+/* Desktop & Landscape iPad (>= 1024px):
+   - Shop mode right col: Cart -> Customer (collapsed) -> Payment
+   - Online mode right col: Customer (expanded FIRST) -> Cart -> Payment */
+@media (min-width: 1024px) {
+  .pos-cart-card { order: 1; }
+  .pos-customer-card { order: 2; }
+  .pos-payment-card { order: 3; }
+
+  body.channel-online .pos-customer-card { order: 1; }
+  body.channel-online .pos-cart-card { order: 2; }
+  body.channel-online .pos-payment-card { order: 3; }
+}
