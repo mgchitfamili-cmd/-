@@ -500,6 +500,32 @@
       });
       writeJson(KEYS.ORDERS, list);
       return list[idx];
+    },
+    async update(id, patch) {
+      const list = await this.getAll();
+      const idx = list.findIndex(o => o.id === id);
+      if (idx === -1) return null;
+      const mergedCustomer = patch.customer
+        ? { ...(list[idx].customer || {}), ...patch.customer }
+        : list[idx].customer;
+      const nextStatus = patch.status || list[idx].status;
+      list[idx] = normalizeOrder({
+        ...list[idx],
+        ...patch,
+        id: list[idx].id,
+        createdAt: list[idx].createdAt,
+        customer: mergedCustomer,
+        status: nextStatus,
+        isPending: nextStatus === 'pending',
+        updatedAt: Date.now()
+      });
+      writeJson(KEYS.ORDERS, list);
+      return list[idx];
+    },
+    async remove(id) {
+      const list = (await this.getAll()).filter(o => o.id !== id);
+      writeJson(KEYS.ORDERS, list);
+      return list;
     }
   };
 

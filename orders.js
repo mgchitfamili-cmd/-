@@ -1,6 +1,9 @@
 /**
  * =========================================================
  * ORDERS PAGE CONTROLLER (orders.js)
+ * - Mobile collapsible Search & Filter bar
+ * - Columns: Date, Shop/Online, Customer, Cashier, Delivery, Payment, Total, Status, Actions
+ * - Actions: View, Edit, Complete (Pending), Refund, Delete
  * =========================================================
  */
 (function () {
@@ -10,12 +13,18 @@
   let orders = [];
   let dateMode = 'day'; // 'day' | 'range'
   let currentPage = 1;
+  let editingOrder = null;
   let toastTimer = null;
 
   const els = {
     kpiTotalSales: document.getElementById('kpiTotalSales'),
     kpiOrderCount: document.getElementById('kpiOrderCount'),
     kpiPendingAmount: document.getElementById('kpiPendingAmount'),
+
+    filterCard: document.getElementById('ordersFilterCard'),
+    btnToggleFilter: document.getElementById('btnToggleOrderFilter'),
+    filterSummary: document.getElementById('orderFilterSummary'),
+    filterBody: document.getElementById('ordersFilterBody'),
 
     searchInput: document.getElementById('orderSearchInput'),
     dateModeToggle: document.getElementById('dateModeToggle'),
@@ -43,6 +52,31 @@
     detailTitle: document.getElementById('orderDetailTitle'),
     detailBody: document.getElementById('orderDetailBody'),
     btnPrintOrder: document.getElementById('btnPrintOrder'),
+
+    editModal: document.getElementById('orderEditModal'),
+    editTitle: document.getElementById('orderEditTitle'),
+    editForm: document.getElementById('orderEditForm'),
+    editOrderId: document.getElementById('editOrderId'),
+    editDate: document.getElementById('editOrderDate'),
+    editChannel: document.getElementById('editOrderChannel'),
+    editStatus: document.getElementById('editOrderStatus'),
+    editCashier: document.getElementById('editOrderCashier'),
+    editCustName: document.getElementById('editOrderCustName'),
+    editCustPhone: document.getElementById('editOrderCustPhone'),
+    editCustNote: document.getElementById('editOrderCustNote'),
+    editCity: document.getElementById('editOrderCity'),
+    editCityList: document.getElementById('orderEditCityList'),
+    editCarrier: document.getElementById('editOrderCarrier'),
+    editCarrierList: document.getElementById('orderEditCarrierList'),
+    editPayMethod: document.getElementById('editOrderPayMethod'),
+    editTxRef: document.getElementById('editOrderTxRef'),
+    editDiscount: document.getElementById('editOrderDiscount'),
+    editDelivery: document.getElementById('editOrderDelivery'),
+    editPaidNow: document.getElementById('editOrderPaidNow'),
+    editCod: document.getElementById('editOrderCod'),
+    editSubtotalTxt: document.getElementById('editOrderSubtotalTxt'),
+    editGrandTotalTxt: document.getElementById('editOrderGrandTotalTxt'),
+
     toast: document.getElementById('toast')
   };
 
@@ -119,6 +153,47 @@
     return '';
   }
 
+  function updateFilterSummary() {
+    if (!els.filterSummary) return;
+    const parts = [];
+    if (dateMode === 'day') {
+      const d = els.singleDayInput.value;
+      parts.push(d === getLocalTodayIso() ? `ယနေ့ (${formatDisplayDate(d)})` : formatDisplayDate(d));
+    } else {
+      const s = els.rangeStartInput.value;
+      const e = els.rangeEndInput.value;
+      parts.push(`${formatDisplayDate(s)} – ${formatDisplayDate(e)}`);
+    }
+
+    const ch = els.channelFilter.value;
+    if (ch === 'shop') parts.push('ဆိုင်');
+    else if (ch === 'online') parts.push('Online');
+
+    const st = els.statusFilter.value;
+    if (st === 'completed') parts.push('ရောင်းပြီး');
+    else if (st === 'pending') parts.push('Pending');
+    else if (st === 'refunded') parts.push('ငွေပြန်အမ်း');
+
+    const q = els.searchInput.value.trim();
+    if (q) parts.push(`"${q}"`);
+
+    els.filterSummary.textContent = parts.join(' · ');
+  }
+
+  async function loadEditSuggestions() {
+    if (!window.DeliveryStore) return;
+    const [cities, carriers] = await Promise.all([
+      DeliveryStore.getCities(),
+      DeliveryStore.getCarriers()
+    ]);
+    if (els.editCityList) {
+      els.editCityList.innerHTML = cities.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+    }
+    if (els.editCarrierList) {
+      els.editCarrierList.innerHTML = carriers.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+    }
+  }
+
   /* =======================================================
      FILTERING & RENDERING
      ======================================================= */
@@ -144,11 +219,17 @@
       if (channel !== 'ALL' && o.channel !== channel) return false;
 
       if (q) {
-        const matchId = (o.id || '').toLowerCase().includes(q);
-        const matchName = (o.customer?.name || '').toLowerCase().includes(q);
-        const matchPhone = (o.customer?.phone || '').toLowerCase().includes(q);
-        const matchTx = (o.txRef || '').toLowerCase().includes(q);
-        if (!matchId && !matchName && !matchPhone && !matchTx) return false;
+        const hay = [
+          o.id,
+          o.customer?.name,
+          o.customer?.phone,
+          o.customer?.note,
+          o.deliveryCarrier,
+          o.deliveryCity,
+          o.paymentMethod,
+          o.txRef
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
       }
 
       return true;
@@ -183,6 +264,7 @@
   }
 
   function renderTable() {
+    updateFilterSummary();
     const filtered = getFilteredOrders();
     renderKpis(filtered);
 
@@ -199,7 +281,7 @@
     els.btnNextPage.disabled = currentPage >= totalPages;
 
     if (!pageItems.length) {
-      els.tableBody.innerHTML = '<tr><td colspan="7" class="empty-state">အော်ဒါ မရှိသေးပါ။</td></tr>';
+      els.tableBody.innerHTML = '<tr><td colspan="9" class="empty-state">အော်ဒါ မရှိသေးပါ။</td></tr>';
       return;
     }
 
@@ -214,6 +296,15 @@
       const dateStr = formatDisplayDate(getOrderDateIso(o));
       const timeStr = formatTime(o.createdAt);
 
+      const deliveryCellHtml = o.deliveryCarrier
+        ? `
+          <div class="product-name-row">
+            <span class="cat-badge badge-sm">${escapeHtml(o.deliveryCarrier)}</span>
+          </div>
+          ${o.deliveryCity ? `<div class="product-sku">${escapeHtml(o.deliveryCity)}</div>` : ''}
+        `
+        : `<span class="product-sku">${o.deliveryCity ? escapeHtml(o.deliveryCity) : 'ဆိုင်ယူ'}</span>`;
+
       const markPaidBtn = o.status === 'pending'
         ? `<button class="icon-btn btn-ok" type="button" title="ငွေရှင်းပြီးဟုမှတ်ရန်" data-order-action="complete">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -223,7 +314,7 @@
         : '';
 
       const refundBtn = o.status !== 'refunded'
-        ? `<button class="icon-btn danger" type="button" title="ငွေပြန်အမ်းရန်" data-order-action="refund">
+        ? `<button class="icon-btn" type="button" title="ငွေပြန်အမ်းရန်" data-order-action="refund">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="1 4 1 10 7 10"></polyline>
               <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
@@ -234,12 +325,10 @@
       return `
         <tr data-order-id="${escapeHtml(o.id)}">
           <td>
-            <div class="product-name-row">
-              <span class="product-name">${escapeHtml(o.id)}</span>
-              ${chBadge}
-            </div>
-            <div class="product-sku">${escapeHtml(dateStr)}${timeStr ? ' • ' + escapeHtml(timeStr) : ''}</div>
+            <div class="order-date-main">${escapeHtml(dateStr)}${timeStr ? ' • ' + escapeHtml(timeStr) : ''}</div>
+            <div class="product-sku">${escapeHtml(o.id)}</div>
           </td>
+          <td>${chBadge}</td>
           <td>
             <div class="order-cust-name">${escapeHtml(custName)}</div>
             ${custPhone ? `<div class="product-sku">${escapeHtml(custPhone)}</div>` : ''}
@@ -247,6 +336,7 @@
           <td>
             <span class="cashier-pill">${escapeHtml(cashierText)}</span>
           </td>
+          <td>${deliveryCellHtml}</td>
           <td>
             <div class="product-name-row">
               <span class="order-pay-method">${escapeHtml(o.paymentMethod || 'Cash')}</span>
@@ -259,7 +349,6 @@
             ${o.paymentBreakdown && o.paymentBreakdown.cash > 0 && o.paymentBreakdown.digital > 0
               ? `<div class="product-sku">Cash: ${Number(o.paymentBreakdown.cash).toLocaleString('en-US')} • ${escapeHtml(o.paymentBreakdown.digitalMethod || 'Pay')}: ${Number(o.paymentBreakdown.digital).toLocaleString('en-US')}</div>`
               : (o.codAmount > 0 && o.paidNow > 0 ? `<div class="product-sku">ကြို: ${Number(o.paidNow).toLocaleString('en-US')} • COD: ${Number(o.codAmount).toLocaleString('en-US')}</div>` : '')}
-            ${o.deliveryCarrier ? `<div class="product-sku">${escapeHtml(o.deliveryCarrier)}${o.deliveryCity ? ' • ' + escapeHtml(o.deliveryCity) : ''}</div>` : ''}
             ${o.txRef ? `<div class="product-sku">#${escapeHtml(o.txRef)}</div>` : ''}
           </td>
           <td class="text-right">
@@ -280,8 +369,23 @@
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
               </button>
+              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-order-action="edit">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+              </button>
               ${markPaidBtn}
               ${refundBtn}
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-order-action="delete">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path>
+                  <path d="M14 11v6"></path>
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+              </button>
             </div>
           </td>
         </tr>
@@ -290,7 +394,7 @@
   }
 
   /* =======================================================
-     ACTIONS (View, Mark Completed, Refund + Stock Restore)
+     ACTIONS: VIEW, EDIT, COMPLETE, REFUND, DELETE
      ======================================================= */
   function viewOrderDetail(id) {
     const order = orders.find(o => o.id === id);
@@ -349,6 +453,124 @@
     els.detailModal.classList.add('open');
   }
 
+  function updateEditTotalsPreview() {
+    if (!editingOrder) return;
+    const subtotal = Math.max(0, Number(editingOrder.subtotal) || 0);
+    const extraTotal = (editingOrder.extraCharges || []).reduce((s, c) => s + (Math.max(0, Number(c.amount) || 0)), 0);
+    const discount = Math.max(0, Number(els.editDiscount.value) || 0);
+    const delivery = Math.max(0, Number(els.editDelivery.value) || 0);
+    const grandTotal = Math.max(0, subtotal - discount + delivery + extraTotal);
+
+    els.editSubtotalTxt.textContent = formatMMK(subtotal);
+    els.editGrandTotalTxt.textContent = formatMMK(grandTotal);
+    return grandTotal;
+  }
+
+  function openEditModal(id) {
+    const order = orders.find(o => o.id === id);
+    if (!order) return;
+    editingOrder = order;
+
+    els.editTitle.textContent = `ပြင်ဆင်ရန် (${order.id})`;
+    els.editOrderId.value = order.id;
+    els.editDate.value = getOrderDateIso(order) || getLocalTodayIso();
+    els.editChannel.value = order.channel === 'online' ? 'online' : 'shop';
+    els.editStatus.value = order.status || 'completed';
+    els.editCashier.value = order.soldByRole === 'staff' ? 'staff' : 'admin';
+    els.editCustName.value = order.customer?.name || '';
+    els.editCustPhone.value = order.customer?.phone || '';
+    els.editCustNote.value = order.customer?.note || '';
+    els.editCity.value = order.deliveryCity || '';
+    els.editCarrier.value = order.deliveryCarrier || '';
+    els.editPayMethod.value = order.paymentMethod || 'Cash';
+    els.editTxRef.value = order.txRef || '';
+    els.editDiscount.value = order.discountAmount || 0;
+    els.editDelivery.value = order.delivery || 0;
+    els.editPaidNow.value = order.paidNow || 0;
+    els.editCod.value = order.codAmount || 0;
+
+    updateEditTotalsPreview();
+    els.editModal.classList.add('open');
+  }
+
+  async function saveOrderEdit(e) {
+    e.preventDefault();
+    if (!editingOrder) return;
+
+    const id = els.editOrderId.value;
+    const prevOrder = editingOrder;
+    const grandTotal = updateEditTotalsPreview();
+    const nextStatus = els.editStatus.value;
+    const nextPayMethod = els.editPayMethod.value.trim() || 'Cash';
+    const discountAmount = Math.max(0, Number(els.editDiscount.value) || 0);
+    const delivery = Math.max(0, Number(els.editDelivery.value) || 0);
+    const paidNow = Math.max(0, Number(els.editPaidNow.value) || 0);
+    const codAmount = Math.max(0, Number(els.editCod.value) || 0);
+    const deliveryCity = els.editCity.value.trim();
+    const deliveryCarrier = els.editCarrier.value.trim();
+
+    let paymentStatus = 'paid';
+    if (codAmount > 0 && paidNow > 0) paymentStatus = 'partial_cod';
+    else if (codAmount > 0) paymentStatus = 'cod';
+    else if (nextStatus === 'pending' || nextPayMethod === 'Credit') paymentStatus = 'unpaid';
+
+    // If status changed to refunded from non-refunded, offer stock restore
+    if (nextStatus === 'refunded' && prevOrder.status !== 'refunded' && (prevOrder.items || []).length) {
+      if (confirm('ငွေပြန်အမ်း (Refunded) ပြောင်းလိုက်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?')) {
+        await ProductStore.restoreStock(prevOrder.items);
+      }
+    }
+
+    const patch = {
+      saleDate: els.editDate.value || getLocalTodayIso(),
+      channel: els.editChannel.value === 'online' ? 'online' : 'shop',
+      status: nextStatus,
+      soldByRole: els.editCashier.value === 'staff' ? 'staff' : 'admin',
+      customer: {
+        name: els.editCustName.value.trim(),
+        phone: els.editCustPhone.value.trim(),
+        note: els.editCustNote.value.trim()
+      },
+      deliveryCity,
+      deliveryCarrier,
+      paymentMethod: nextPayMethod,
+      paymentStatus,
+      txRef: els.editTxRef.value.trim(),
+      discountAmount,
+      delivery,
+      grandTotal,
+      paidNow,
+      codAmount
+    };
+
+    const updated = await OrderStore.update(id, patch);
+
+    // Sync linked Delivery record if one exists
+    if (updated && window.DeliveryStore) {
+      const deliveries = await DeliveryStore.getAll();
+      const linked = deliveries.find(d => d.orderId === id);
+      if (linked) {
+        await DeliveryStore.update(linked.id, {
+          handedDate: updated.saleDate,
+          carrier: updated.deliveryCarrier || linked.carrier,
+          deliveryCity: updated.deliveryCity,
+          customerName: updated.customer?.name || 'လက်လီဝယ်သူ',
+          customerPhone: updated.customer?.phone || '',
+          customerAddress: updated.customer?.note || '',
+          codAmount: updated.codAmount,
+          paidNow: updated.paidNow,
+          customerDeliFee: updated.delivery
+        });
+      }
+    }
+
+    orders = await OrderStore.getAll();
+    els.editModal.classList.remove('open');
+    editingOrder = null;
+    renderTable();
+    showToast('အော်ဒါ ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ');
+  }
+
   async function markOrderCompleted(id) {
     const order = orders.find(o => o.id === id);
     if (!order || order.status !== 'pending') return;
@@ -370,6 +592,33 @@
     showToast('ငွေပြန်အမ်းပြီး လက်ကျန်ပြန်ပေါင်းထည့်ပြီးပါပြီ');
   }
 
+  async function deleteOrder(id) {
+    const order = orders.find(o => o.id === id);
+    if (!order) return;
+    const label = `${order.id}${order.customer?.name ? ' (' + order.customer.name + ')' : ''}`;
+    if (!confirm(`"${label}" ဘောင်ချာကို အပြီးဖျက်မှာ သေချာပါသလား?`)) return;
+
+    if (order.status !== 'refunded' && Array.isArray(order.items) && order.items.length) {
+      if (confirm('ဖျက်လိုက်တဲ့ ဘောင်ချာထဲက ပစ္စည်းလက်ကျန်တွေကို ပြန်ပေါင်းထည့်မလား?')) {
+        await ProductStore.restoreStock(order.items);
+      }
+    }
+
+    if (window.DeliveryStore) {
+      const deliveries = await DeliveryStore.getAll();
+      const linked = deliveries.find(d => d.orderId === id);
+      if (linked) {
+        if (confirm(`ချိတ်ဆက်ထားတဲ့ Delivery မှတ်တမ်း (${linked.carrier}) ကိုပါ ဖျက်မလား?`)) {
+          await DeliveryStore.remove(linked.id);
+        }
+      }
+    }
+
+    orders = await OrderStore.remove(id);
+    renderTable();
+    showToast('အော်ဒါ ဖျက်လိုက်ပါပြီ');
+  }
+
   /* =======================================================
      CSV EXPORT
      ======================================================= */
@@ -380,7 +629,11 @@
       return;
     }
 
-    const headers = ['Invoice', 'Date', 'Channel', 'Cashier', 'Customer', 'Phone', 'Payment', 'TxRef', 'Status', 'Subtotal', 'Discount', 'Delivery', 'GrandTotal', 'PaidNow', 'COD'];
+    const headers = [
+      'Invoice', 'Date', 'Channel', 'Cashier', 'Customer', 'Phone',
+      'DeliveryCarrier', 'DeliveryCity', 'Payment', 'TxRef', 'Status',
+      'Subtotal', 'Discount', 'DeliveryFee', 'GrandTotal', 'PaidNow', 'COD'
+    ];
     const rows = filtered.map(o => [
       o.id,
       getOrderDateIso(o),
@@ -388,6 +641,8 @@
       o.soldByRole === 'staff' ? 'Staff' : 'Owner',
       o.customer?.name || '',
       o.customer?.phone || '',
+      o.deliveryCarrier || '',
+      o.deliveryCity || '',
       o.paymentMethod || '',
       o.txRef || '',
       o.status || 'completed',
@@ -424,6 +679,12 @@
   }
 
   function bindEvents() {
+    // Mobile Filter Toggle
+    els.btnToggleFilter?.addEventListener('click', () => {
+      const isOpen = els.filterCard.classList.toggle('is-open');
+      els.btnToggleFilter.setAttribute('aria-expanded', String(isOpen));
+    });
+
     els.searchInput.addEventListener('input', () => { currentPage = 1; renderTable(); });
     els.statusFilter.addEventListener('change', () => { currentPage = 1; renderTable(); });
     els.channelFilter.addEventListener('change', () => { currentPage = 1; renderTable(); });
@@ -477,20 +738,30 @@
       const action = btn.dataset.orderAction;
 
       if (action === 'view') viewOrderDetail(id);
+      else if (action === 'edit') openEditModal(id);
       else if (action === 'complete') markOrderCompleted(id);
       else if (action === 'refund') refundOrder(id);
+      else if (action === 'delete') deleteOrder(id);
     });
+
+    // Edit Modal Live Total + Submit
+    [els.editDiscount, els.editDelivery].forEach(inp => {
+      inp?.addEventListener('input', updateEditTotalsPreview);
+    });
+    els.editForm?.addEventListener('submit', saveOrderEdit);
 
     // CSV Export & Print
     els.btnExportCsv.addEventListener('click', exportOrdersCsv);
     els.btnPrintOrder.addEventListener('click', () => window.print());
 
-    // Close Modal
+    // Close Modals
     document.querySelectorAll('[data-close]').forEach(btn => {
       btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.remove('open'));
     });
-    els.detailModal.addEventListener('click', (e) => {
-      if (e.target === els.detailModal) els.detailModal.classList.remove('open');
+    [els.detailModal, els.editModal].forEach(modal => {
+      modal?.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('open');
+      });
     });
   }
 
@@ -505,6 +776,7 @@
     els.rangeEndInput.value = today;
 
     bindEvents();
+    await loadEditSuggestions();
     orders = await OrderStore.getAll();
     renderTable();
   }

@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=22" />
-  <script src="sidebar.js?v=22" defer></script>
-  <script src="store.js?v=22" defer></script>
-  <script src="orders.js?v=22" defer></script>
+  <link rel="stylesheet" href="style.css?v=24" />
+  <script src="sidebar.js?v=24" defer></script>
+  <script src="store.js?v=24" defer></script>
+  <script src="orders.js?v=24" defer></script>
 </head>
 <body data-page="orders">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -50,16 +50,35 @@
       </div>
     </section>
 
-    <!-- Filter Toolbar (Matches Screenshot) -->
-    <section class="card toolbar-card orders-filter-card">
-      <div class="orders-filter-stack">
+    <!-- Filter Toolbar (Collapsible on Mobile, Always Open on Tablet/Desktop) -->
+    <section class="card toolbar-card orders-filter-card" id="ordersFilterCard">
+      <!-- Mobile-only Collapsible Header Toggle -->
+      <button type="button" class="orders-filter-toggle" id="btnToggleOrderFilter" aria-expanded="false">
+        <div class="orders-filter-toggle-left">
+          <span class="orders-filter-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <div class="orders-filter-toggle-text">
+            <span class="orders-filter-toggle-title">ရှာဖွေ / စစ်ထုတ်ရန်</span>
+            <span class="orders-filter-summary" id="orderFilterSummary">ယနေ့</span>
+          </div>
+        </div>
+        <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+
+      <div class="orders-filter-stack" id="ordersFilterBody">
         <!-- Search -->
         <div class="search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" id="orderSearchInput" class="pill-input" placeholder="ဖောက်သည်အမည်၊ ဖုန်း သို့မဟုတ် ဘောင်ချာနံပါတ် ရိုက်ပါ..." />
+          <input type="text" id="orderSearchInput" class="pill-input" placeholder="ဖောက်သည်၊ ဖုန်း၊ Delivery သို့မဟုတ် ဘောင်ချာနံပါတ် ရှာရန်..." />
         </div>
 
         <!-- Date Mode Toggle & Date Navigator -->
@@ -69,7 +88,7 @@
             <button type="button" class="date-mode-btn" data-mode="range">ရက်အကွာအဝေး</button>
           </div>
 
-          <!-- Single Day Navigator: < [cal Dec 10, 2026] > -->
+          <!-- Single Day Navigator -->
           <div class="day-nav-box" id="singleDayNav">
             <button type="button" class="day-step-btn" id="btnPrevDay" aria-label="ယခင်နေ့">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -144,12 +163,14 @@
     <!-- Orders Table -->
     <section class="card table-card">
       <div class="table-scroll">
-        <table>
+        <table class="orders-table">
           <thead>
             <tr>
-              <th>ဘောင်ချာ</th>
+              <th>ရက်စွဲ</th>
+              <th>ဆိုင်/Online</th>
               <th>ဖောက်သည်</th>
               <th>ငွေကိုင်</th>
+              <th>Delivery</th>
               <th>ငွေပေးချေမှု</th>
               <th class="text-right">စုစုပေါင်း</th>
               <th class="text-right">အခြေအနေ</th>
@@ -183,6 +204,143 @@
         <button type="button" class="pill-btn" data-close="orderDetailModal">ပိတ်မည်</button>
         <button type="button" class="btn-primary btn-save" id="btnPrintOrder">Print ထုတ်မည်</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Edit Order Modal -->
+  <div class="modal-backdrop" id="orderEditModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title" id="orderEditTitle">အော်ဒါ ပြင်ဆင်ရန်</h2>
+        <button class="modal-close" type="button" data-close="orderEditModal">&times;</button>
+      </div>
+      <form id="orderEditForm">
+        <div class="modal-body">
+          <input type="hidden" id="editOrderId" />
+          <div class="form-grid">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="editOrderDate">ရက်စွဲ *</label>
+                <input type="date" id="editOrderDate" class="form-control" required />
+              </div>
+              <div class="form-group">
+                <label for="editOrderChannel">ဆိုင် / Online</label>
+                <select id="editOrderChannel" class="form-control">
+                  <option value="shop">ဆိုင်အရောင်း</option>
+                  <option value="online">Online အရောင်း</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="editOrderStatus">အခြေအနေ</label>
+                <select id="editOrderStatus" class="form-control">
+                  <option value="completed">ရောင်းပြီး (Completed)</option>
+                  <option value="pending">Pending</option>
+                  <option value="refunded">ငွေပြန်အမ်း (Refunded)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="editOrderCashier">ငွေကိုင်</label>
+                <select id="editOrderCashier" class="form-control">
+                  <option value="admin">Owner</option>
+                  <option value="staff">Staff</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="editOrderCustName">ဖောက်သည်အမည်</label>
+                <input type="text" id="editOrderCustName" class="form-control" placeholder="လက်လီဝယ်သူ" />
+              </div>
+              <div class="form-group">
+                <label for="editOrderCustPhone">ဖုန်းနံပါတ်</label>
+                <input type="tel" id="editOrderCustPhone" class="form-control" placeholder="09..." />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="editOrderCustNote">လိပ်စာ / မှတ်ချက်</label>
+              <input type="text" id="editOrderCustNote" class="form-control" placeholder="လိပ်စာ သို့မဟုတ် မှတ်ချက်..." />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="editOrderCity">ပို့ရန်မြို့</label>
+                <input type="text" id="editOrderCity" class="form-control" list="orderEditCityList" placeholder="မြို့အမည်..." />
+                <datalist id="orderEditCityList"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="editOrderCarrier">Delivery</label>
+                <input type="text" id="editOrderCarrier" class="form-control" list="orderEditCarrierList" placeholder="မရှိပါက ဗလာထားပါ" />
+                <datalist id="orderEditCarrierList"></datalist>
+              </div>
+            </div>
+
+            <div class="form-section-box">
+              <div class="section-box-title">ငွေပေးချေမှု နှင့် စုစုပေါင်း</div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="editOrderPayMethod">ငွေပေးချေမှု</label>
+                  <input type="text" id="editOrderPayMethod" class="form-control" list="orderPayMethodList" placeholder="Cash / KBZ Pay / COD..." />
+                  <datalist id="orderPayMethodList">
+                    <option value="Cash"></option>
+                    <option value="KBZ Pay"></option>
+                    <option value="Wave Pay"></option>
+                    <option value="AYA Pay"></option>
+                    <option value="CB Pay"></option>
+                    <option value="Bank Transfer"></option>
+                    <option value="Card"></option>
+                    <option value="Credit"></option>
+                    <option value="Cash on Delivery"></option>
+                    <option value="KBZ Pay (Paid)"></option>
+                    <option value="KBZ Pay + COD"></option>
+                    <option value="Cash + KBZ Pay"></option>
+                  </datalist>
+                </div>
+                <div class="form-group">
+                  <label for="editOrderTxRef">ငွေလွှဲနံပါတ်</label>
+                  <input type="text" id="editOrderTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
+                </div>
+              </div>
+
+              <div class="form-row-2 mt-10">
+                <div class="form-group">
+                  <label for="editOrderDiscount">လျှော့ဈေး (MMK)</label>
+                  <input type="number" id="editOrderDiscount" class="form-control" min="0" step="any" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="editOrderDelivery">ပို့ဆောင်ခ (MMK)</label>
+                  <input type="number" id="editOrderDelivery" class="form-control" min="0" step="any" value="0" />
+                </div>
+              </div>
+
+              <div class="form-row-2 mt-10">
+                <div class="form-group">
+                  <label for="editOrderPaidNow">ကြိုရှင်း / လက်ခံပြီး (MMK)</label>
+                  <input type="number" id="editOrderPaidNow" class="form-control" min="0" step="any" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="editOrderCod">COD ငွေကောက် (MMK)</label>
+                  <input type="number" id="editOrderCod" class="form-control" min="0" step="any" value="0" />
+                </div>
+              </div>
+
+              <div class="order-edit-totals mt-10">
+                <div><span>ပစ္စည်းဖိုး:</span> <strong id="editOrderSubtotalTxt">MMK 0.00</strong></div>
+                <div><span>စုစုပေါင်း:</span> <strong id="editOrderGrandTotalTxt">MMK 0.00</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" data-close="orderEditModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save">သိမ်းဆည်းမည်</button>
+        </div>
+      </form>
     </div>
   </div>
 
