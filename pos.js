@@ -24,6 +24,8 @@
   let splitLastEdited = 'cash'; // 'cash' | 'digital'
   let onlinePayPreset = 'cod_full'; // 'cod_full' | 'items_paid' | 'full_paid' | 'custom'
   let activeVariantProduct = null;
+  let lastReceiptOrder = null;
+  let lastReceiptDelivery = null;
   let receivedManuallyEdited = false;
   let toastTimer = null;
 
@@ -960,9 +962,22 @@
     resetPosForm();
     renderCatalog();
     showToast(savedDelivery ? 'ငွေရှင်းပြီး Delivery စာရင်းထဲ ထည့်ပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
+
+    const prnSettings = window.SettingsStore ? SettingsStore.getSync() : {};
+    if (prnSettings.autoPrint) {
+      setTimeout(() => {
+        if (window.PosPrinter) {
+          PosPrinter.printReceipt(savedOrder, savedDelivery, { allowPrompt: false, isAuto: true }).catch(() => {});
+        } else {
+          window.print();
+        }
+      }, 240);
+    }
   }
 
   function showReceiptModal(order, deliveryRec = null) {
+    lastReceiptOrder = order;
+    lastReceiptDelivery = deliveryRec;
     const itemsHtml = order.items.map(i => `
       <div class="receipt-row">
         <span>${escapeHtml(i.name)} × ${i.qty}</span>
@@ -987,8 +1002,12 @@
     }
 
     const shopSet = window.SettingsStore ? SettingsStore.getSync() : {};
+    const shopLogoHtml = (shopSet.shopLogo && shopSet.showLogoOnReceipt !== false)
+      ? `<img src="${shopSet.shopLogo}" class="receipt-shop-logo" alt="Logo" />`
+      : '';
     const shopHeaderHtml = `
       <div class="receipt-shop-head">
+        ${shopLogoHtml}
         <div class="receipt-shop-name">${escapeHtml(shopSet.shopName || 'စုံစုံမာမီ စားသောက်ကုန်')}</div>
         ${shopSet.shopAddress ? `<div class="receipt-shop-meta">${escapeHtml(shopSet.shopAddress)}</div>` : ''}
         ${shopSet.shopPhone ? `<div class="receipt-shop-meta">Ph: ${escapeHtml(shopSet.shopPhone)}</div>` : ''}
@@ -1461,7 +1480,20 @@
       }
     });
 
-    els.btnPrintReceipt.addEventListener('click', () => window.print());
+    els.btnPrintReceipt.addEventListener('click', async () => {
+      if (window.PosPrinter && lastReceiptOrder) {
+        try {
+          const res = await PosPrinter.printReceipt(lastReceiptOrder, lastReceiptDelivery, { allowPrompt: true });
+          if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
+            showToast('Print ထုတ်ပြီးပါပြီ');
+          }
+        } catch (err) {
+          showToast(err?.message || 'Print ထုတ်မရပါ');
+        }
+      } else {
+        window.print();
+      }
+    });
 
     // Close Modals
     document.querySelectorAll('[data-close]').forEach(btn => {

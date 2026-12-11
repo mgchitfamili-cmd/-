@@ -61,10 +61,17 @@
   const DEFAULT_SETTINGS = {
     shopName: 'စုံစုံမာမီ စားသောက်ကုန်',
     shopSub: 'STORE LEDGER',
+    shopLogo: '',
+    showLogoOnReceipt: true,
     shopPhone: '',
     shopAddress: '',
     receiptFooter: 'ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။',
     paperSize: '80mm',
+    printerType: 'browser',
+    printerName: '',
+    savedPrinters: [],
+    autoPrint: false,
+    printCopies: 1,
     ownerPin: '',
     deliOverdueDays: 7,
     expiryWarnDays: 30,
@@ -202,18 +209,49 @@
     localStorage.setItem(key, JSON.stringify(value));
   }
 
+  function normalizeSavedPrinters(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    list.forEach((p, idx) => {
+      if (!p || typeof p !== 'object') return;
+      const name = String(p.name || '').trim();
+      if (!name) return;
+      const type = ['bluetooth', 'usb', 'browser'].includes(p.type) ? p.type : 'browser';
+      const key = `${type}__${name.toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        id: String(p.id || ('prn_' + idx + '_' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8))),
+        name,
+        type,
+        paperSize: p.paperSize === '58mm' ? '58mm' : '80mm'
+      });
+    });
+    return out;
+  }
+
   function normalizeSettings(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
     const overdue = Math.max(1, Math.min(90, Math.round(Number(s.deliOverdueDays) || DEFAULT_SETTINGS.deliOverdueDays)));
     const expiryWarn = Math.max(1, Math.min(365, Math.round(Number(s.expiryWarnDays) || DEFAULT_SETTINGS.expiryWarnDays)));
     const rawPin = String(s.ownerPin || '').replace(/\D/g, '').slice(0, 6);
+    const printerType = ['bluetooth', 'usb', 'browser'].includes(s.printerType) ? s.printerType : 'browser';
+    const printCopies = Number(s.printCopies) === 2 ? 2 : 1;
     return {
       shopName: String(s.shopName || '').trim() || DEFAULT_SETTINGS.shopName,
       shopSub: String(s.shopSub !== undefined ? s.shopSub : DEFAULT_SETTINGS.shopSub).trim() || DEFAULT_SETTINGS.shopSub,
+      shopLogo: typeof s.shopLogo === 'string' ? s.shopLogo : '',
+      showLogoOnReceipt: s.showLogoOnReceipt !== undefined ? Boolean(s.showLogoOnReceipt) : true,
       shopPhone: String(s.shopPhone || '').trim(),
       shopAddress: String(s.shopAddress || '').trim(),
       receiptFooter: String(s.receiptFooter !== undefined ? s.receiptFooter : DEFAULT_SETTINGS.receiptFooter).trim(),
       paperSize: s.paperSize === '58mm' ? '58mm' : '80mm',
+      printerType,
+      printerName: String(s.printerName || '').trim(),
+      savedPrinters: normalizeSavedPrinters(s.savedPrinters),
+      autoPrint: Boolean(s.autoPrint),
+      printCopies,
       ownerPin: rawPin,
       deliOverdueDays: overdue,
       expiryWarnDays: expiryWarn,

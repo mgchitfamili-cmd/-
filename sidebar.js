@@ -103,6 +103,7 @@
       return {
         shopName: raw.shopName || DEFAULT_BRAND.name,
         shopSub: raw.shopSub || DEFAULT_BRAND.sub,
+        shopLogo: typeof raw.shopLogo === 'string' ? raw.shopLogo : '',
         paperSize: raw.paperSize === '58mm' ? '58mm' : '80mm',
         ownerPin: String(raw.ownerPin || '').replace(/\D/g, ''),
         deliOverdueDays: Math.max(1, Number(raw.deliOverdueDays) || 7),
@@ -113,6 +114,7 @@
       return {
         shopName: DEFAULT_BRAND.name,
         shopSub: DEFAULT_BRAND.sub,
+        shopLogo: '',
         paperSize: '80mm',
         ownerPin: '',
         deliOverdueDays: 7,
@@ -171,9 +173,19 @@
       }
       const sbName = document.getElementById('sbBrandName');
       const sbSub = document.getElementById('sbBrandSub');
+      const sbLogo = document.getElementById('sbBrandLogo');
       const dashTitle = document.getElementById('dashShopTitle');
       if (sbName) sbName.textContent = s.shopName || DEFAULT_BRAND.name;
       if (sbSub) sbSub.textContent = s.shopSub || DEFAULT_BRAND.sub;
+      if (sbLogo) {
+        if (s.shopLogo) {
+          sbLogo.innerHTML = `<img src="${s.shopLogo}" class="sb-brand-logo-img" alt="Logo" />`;
+          sbLogo.classList.add('has-logo');
+        } else {
+          sbLogo.innerHTML = ICONS.store;
+          sbLogo.classList.remove('has-logo');
+        }
+      }
       if (dashTitle) dashTitle.textContent = s.shopName || DEFAULT_BRAND.name;
     },
     requestAdminUnlock(onSuccess) {
@@ -496,7 +508,7 @@
       <aside class="sb-drawer" id="sbDrawer" aria-label="ပင်မမီနူး">
         <div class="sb-header">
           <div class="sb-brand">
-            <div class="sb-brand-logo">${ICONS.store}</div>
+            <div class="sb-brand-logo ${settings.shopLogo ? 'has-logo' : ''}" id="sbBrandLogo">${settings.shopLogo ? `<img src="${settings.shopLogo}" class="sb-brand-logo-img" alt="Logo" />` : ICONS.store}</div>
             <div class="sb-brand-text">
               <div class="sb-brand-name" id="sbBrandName">${escapeHtml(settings.shopName || DEFAULT_BRAND.name)}</div>
               <div class="sb-brand-sub" id="sbBrandSub">${escapeHtml(settings.shopSub || DEFAULT_BRAND.sub)}</div>

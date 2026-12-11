@@ -2,7 +2,8 @@
  * =========================================================
  * SETTINGS PAGE CONTROLLER (settings.js)
  * Manages:
- *  - Shop Info & Receipt Header/Footer + Paper Size (58mm/80mm)
+ *  - Shop Info, Shop Logo Upload & Receipt Preview
+ *  - Printer Setting (System / Bluetooth / USB, Select Printer, Auto Print, Paper Size, Copies, Test Print)
  *  - Owner PIN Security (Set / Change / Remove)
  *  - Alerts & Display (Overdue Days, Expiry Warn Days, Light/Dark Theme)
  *  - Lists Manager (Carriers, Cities, Expense Categories)
@@ -12,7 +13,9 @@
   'use strict';
 
   let currentSettings = null;
+  let draftLogoDataUrl = '';
   let activePaperSize = '80mm';
+  let activePrintCopies = 1;
   let activeTheme = 'light';
   let activeListTab = 'carriers'; // 'carriers' | 'cities' | 'expCats'
   let toastTimer = null;
@@ -32,20 +35,48 @@
     }
   };
 
+  const PRINTER_TYPE_LABEL = {
+    browser: 'System',
+    bluetooth: 'BT',
+    usb: 'USB'
+  };
+
   const els = {
     lockedCard: document.getElementById('settingsLockedCard'),
     btnUnlockSettings: document.getElementById('btnUnlockSettings'),
     settingsContent: document.getElementById('settingsContent'),
 
+    // Shop & Logo
     shopForm: document.getElementById('shopSettingsForm'),
+    shopLogoPreview: document.getElementById('shopLogoPreview'),
+    inputShopLogoFile: document.getElementById('inputShopLogoFile'),
+    btnRemoveShopLogo: document.getElementById('btnRemoveShopLogo'),
+    chkShowLogoOnReceipt: document.getElementById('chkShowLogoOnReceipt'),
     setShopName: document.getElementById('setShopName'),
     setShopSub: document.getElementById('setShopSub'),
     setShopPhone: document.getElementById('setShopPhone'),
     setShopAddress: document.getElementById('setShopAddress'),
     setReceiptFooter: document.getElementById('setReceiptFooter'),
-    paperSizeSegment: document.getElementById('paperSizeSegment'),
     receiptLivePreview: document.getElementById('receiptLivePreview'),
 
+    // Printer Setting
+    printerStatusPill: document.getElementById('printerStatusPill'),
+    printerStatusText: document.getElementById('printerStatusText'),
+    printerTypeSegment: document.getElementById('printerTypeSegment'),
+    printerTypeHint: document.getElementById('printerTypeHint'),
+    txtActivePrinterName: document.getElementById('txtActivePrinterName'),
+    btnConnectPrinter: document.getElementById('btnConnectPrinter'),
+    btnDisconnectPrinter: document.getElementById('btnDisconnectPrinter'),
+    btnTestPrint: document.getElementById('btnTestPrint'),
+    selectSavedPrinter: document.getElementById('selectSavedPrinter'),
+    savedPrintersWrap: document.getElementById('savedPrintersWrap'),
+    addPrinterManualForm: document.getElementById('addPrinterManualForm'),
+    inputManualPrinterName: document.getElementById('inputManualPrinterName'),
+    paperSizeSegment: document.getElementById('paperSizeSegment'),
+    printCopiesSegment: document.getElementById('printCopiesSegment'),
+    toggleAutoPrint: document.getElementById('toggleAutoPrint'),
+
+    // PIN
     pinForm: document.getElementById('pinSettingsForm'),
     pinStatusPill: document.getElementById('pinStatusPill'),
     pinStatusText: document.getElementById('pinStatusText'),
@@ -56,11 +87,13 @@
     btnRemovePin: document.getElementById('btnRemovePin'),
     btnSavePin: document.getElementById('btnSavePin'),
 
+    // Alerts & Display
     alertsDisplayForm: document.getElementById('alertsDisplayForm'),
     themeSegment: document.getElementById('themeSegment'),
     setDeliOverdueDays: document.getElementById('setDeliOverdueDays'),
     setExpiryWarnDays: document.getElementById('setExpiryWarnDays'),
 
+    // Lists Manager
     listTabs: document.getElementById('listManagerTabs'),
     listAddForm: document.getElementById('listAddForm'),
     inputListItemName: document.getElementById('inputListItemName'),
@@ -86,7 +119,35 @@
     els.toast.textContent = msg;
     els.toast.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2300);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2500);
+  }
+
+  function compressLogoFile(file, maxDim = 240) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const ratio = Math.min(maxDim / img.width, maxDim / img.height, 1);
+          const w = Math.max(1, Math.round(img.width * ratio));
+          const h = Math.max(1, Math.round(img.height * ratio));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          // Preserve PNG transparency if PNG/WebP, otherwise compact JPEG
+          const isPng = /png|webp|svg/i.test(file.type || '');
+          const dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.85);
+          resolve(dataUrl);
+        };
+        img.onerror = () => reject(new Error('ပုံဖတ်မရပါ'));
+        img.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error('ဖိုင်ဖတ်မရပါ'));
+      reader.readAsDataURL(file);
+    });
   }
 
   /* =======================================================
@@ -102,12 +163,18 @@
   }
 
   /* =======================================================
-     1. SHOP & RECEIPT UI + LIVE PREVIEW
+     1. SHOP INFO, LOGO & RECEIPT PREVIEW
      ======================================================= */
-  function syncPaperSegmentUI() {
-    els.paperSizeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.paper === activePaperSize);
-    });
+  function renderLogoPreview() {
+    if (draftLogoDataUrl) {
+      els.shopLogoPreview.innerHTML = `<img src="${draftLogoDataUrl}" alt="Shop Logo" />`;
+      els.shopLogoPreview.classList.add('has-img');
+      els.btnRemoveShopLogo.classList.remove('hidden');
+    } else {
+      els.shopLogoPreview.innerHTML = '<span>Logo မရှိ</span>';
+      els.shopLogoPreview.classList.remove('has-img');
+      els.btnRemoveShopLogo.classList.add('hidden');
+    }
   }
 
   function renderReceiptPreview() {
@@ -115,10 +182,12 @@
     const phone = els.setShopPhone.value.trim();
     const addr = els.setShopAddress.value.trim();
     const footer = els.setReceiptFooter.value.trim();
+    const showLogo = Boolean(draftLogoDataUrl && els.chkShowLogoOnReceipt.checked);
 
     els.receiptLivePreview.innerHTML = `
       <div class="rp-badge">ဘောင်ချာ နမူနာ (${activePaperSize})</div>
       <div class="rp-paper paper-${activePaperSize}">
+        ${showLogo ? `<img src="${draftLogoDataUrl}" class="rp-logo" alt="Logo" />` : ''}
         <div class="rp-shop-name">${escapeHtml(name)}</div>
         ${addr ? `<div class="rp-shop-meta">${escapeHtml(addr)}</div>` : ''}
         ${phone ? `<div class="rp-shop-meta">Ph: ${escapeHtml(phone)}</div>` : ''}
@@ -132,18 +201,114 @@
   }
 
   function populateShopForm() {
+    draftLogoDataUrl = currentSettings.shopLogo || '';
+    els.chkShowLogoOnReceipt.checked = currentSettings.showLogoOnReceipt !== false;
     els.setShopName.value = currentSettings.shopName || '';
     els.setShopSub.value = currentSettings.shopSub || '';
     els.setShopPhone.value = currentSettings.shopPhone || '';
     els.setShopAddress.value = currentSettings.shopAddress || '';
     els.setReceiptFooter.value = currentSettings.receiptFooter || '';
-    activePaperSize = currentSettings.paperSize || '80mm';
-    syncPaperSegmentUI();
+    renderLogoPreview();
     renderReceiptPreview();
   }
 
   /* =======================================================
-     2. OWNER PIN UI
+     2. PRINTER SETTING UI
+     ======================================================= */
+  function syncPrinterUI() {
+    const type = currentSettings.printerType || 'browser';
+    const caps = window.PosPrinter ? PosPrinter.getCapabilities() : { bluetooth: false, usb: false };
+    const status = window.PosPrinter ? PosPrinter.getStatus() : { type, connected: type === 'browser', deviceName: currentSettings.printerName };
+
+    // Mode segment buttons
+    els.printerTypeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.ptype === type);
+    });
+
+    // Status pill & hint
+    els.printerStatusPill.classList.remove('status-ok', 'status-low', 'status-out');
+    if (type === 'browser') {
+      els.printerStatusPill.classList.add('status-ok');
+      els.printerStatusText.textContent = 'System Print အသင့်';
+      els.printerTypeHint.textContent = 'ဖုန်း / iPad AirPrint / Windows-Mac စနစ်ထဲက Printer ဖြင့် Print ထုတ်မည်';
+      els.btnConnectPrinter.classList.add('hidden');
+      els.btnDisconnectPrinter.classList.add('hidden');
+    } else if (type === 'bluetooth') {
+      els.btnConnectPrinter.classList.remove('hidden');
+      els.btnConnectPrinter.textContent = status.connected ? 'Bluetooth ပြန်ချိတ်မည်' : 'Bluetooth Printer ချိတ်မည်';
+      els.btnDisconnectPrinter.classList.toggle('hidden', !status.connected);
+      if (status.connected) {
+        els.printerStatusPill.classList.add('status-ok');
+        els.printerStatusText.textContent = 'ချိတ်ဆက်ပြီး ✓';
+      } else {
+        els.printerStatusPill.classList.add('status-low');
+        els.printerStatusText.textContent = 'မချိတ်ရသေး';
+      }
+      els.printerTypeHint.textContent = caps.bluetooth
+        ? 'BLE Thermal Printer ကို တိုက်ရိုက်ချိတ်ပြီး မြန်မာစာ + Logo ပါ Print ထုတ်နိုင်သည်'
+        : '⚠️ ဒီ Browser မှာ Bluetooth တိုက်ရိုက်ချိတ်မရပါ (Android/PC Chrome သုံးပါ သို့မဟုတ် System Print ရွေးပါ)';
+    } else {
+      els.btnConnectPrinter.classList.remove('hidden');
+      els.btnConnectPrinter.textContent = status.connected ? 'USB ပြန်ချိတ်မည်' : 'USB Printer ချိတ်မည်';
+      els.btnDisconnectPrinter.classList.toggle('hidden', !status.connected);
+      if (status.connected) {
+        els.printerStatusPill.classList.add('status-ok');
+        els.printerStatusText.textContent = 'ချိတ်ဆက်ပြီး ✓';
+      } else {
+        els.printerStatusPill.classList.add('status-low');
+        els.printerStatusText.textContent = 'မချိတ်ရသေး';
+      }
+      els.printerTypeHint.textContent = caps.usb
+        ? 'USB Thermal Printer ကို ကြိုးချိတ်ပြီး တိုက်ရိုက် Print ထုတ်နိုင်သည်'
+        : '⚠️ ဒီ Browser မှာ USB တိုက်ရိုက်ချိတ်မရပါ (PC/Android Chrome သုံးပါ သို့မဟုတ် System Print ရွေးပါ)';
+    }
+
+    els.txtActivePrinterName.textContent = status.deviceName || currentSettings.printerName || 'System / Browser Print';
+
+    // Saved printers dropdown & removable chips
+    const saved = Array.isArray(currentSettings.savedPrinters) ? currentSettings.savedPrinters : [];
+    els.selectSavedPrinter.innerHTML =
+      '<option value="">System / Default Printer</option>' +
+      saved.map(p => {
+        const tag = PRINTER_TYPE_LABEL[p.type] || 'System';
+        return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${tag} · ${p.paperSize})</option>`;
+      }).join('');
+
+    const matched = saved.find(p => p.type === type && p.name.toLowerCase() === (currentSettings.printerName || '').toLowerCase());
+    els.selectSavedPrinter.value = matched ? matched.id : '';
+
+    if (saved.length) {
+      els.savedPrintersWrap.innerHTML = saved.map(p => {
+        const isActive = matched && matched.id === p.id;
+        const tag = PRINTER_TYPE_LABEL[p.type] || 'System';
+        return `
+          <span class="managed-tag-chip ${isActive ? 'is-active-printer' : ''}" data-pick-printer="${escapeHtml(p.id)}">
+            <span>${escapeHtml(p.name)} <small>(${tag})</small></span>
+            <button type="button" class="managed-tag-rm" data-rm-printer="${escapeHtml(p.id)}" title="ဖယ်ရန်">&times;</button>
+          </span>
+        `;
+      }).join('');
+    } else {
+      els.savedPrintersWrap.innerHTML = '';
+    }
+
+    // Paper size, Copies, Auto Print
+    activePaperSize = currentSettings.paperSize || '80mm';
+    activePrintCopies = Number(currentSettings.printCopies) === 2 ? 2 : 1;
+
+    els.paperSizeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.paper === activePaperSize);
+    });
+    els.printCopiesSegment?.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.copies) === activePrintCopies);
+    });
+    if (els.toggleAutoPrint) {
+      els.toggleAutoPrint.checked = Boolean(currentSettings.autoPrint);
+    }
+  }
+
+  /* =======================================================
+     3. OWNER PIN UI
      ======================================================= */
   function syncPinUI() {
     const hasPin = Boolean(currentSettings.ownerPin);
@@ -161,7 +326,7 @@
   }
 
   /* =======================================================
-     3. ALERTS & DISPLAY UI
+     4. ALERTS & DISPLAY UI
      ======================================================= */
   function syncThemeSegmentUI() {
     els.themeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
@@ -177,7 +342,7 @@
   }
 
   /* =======================================================
-     4. LISTS MANAGER (Carriers / Cities / Expense Categories)
+     5. LISTS MANAGER (Carriers / Cities / Expense Categories)
      ======================================================= */
   async function getActiveListItems() {
     if (activeListTab === 'carriers') return DeliveryStore.getCarriers();
@@ -220,18 +385,47 @@
     });
 
     document.addEventListener('app:rolechange', syncAccessLock);
-
-    // 1. Shop & Receipt live preview + submit
-    [els.setShopName, els.setShopPhone, els.setShopAddress, els.setReceiptFooter].forEach(inp => {
-      inp?.addEventListener('input', renderReceiptPreview);
+    document.addEventListener('app:printerstatus', async () => {
+      currentSettings = await SettingsStore.get();
+      syncPrinterUI();
     });
 
-    els.paperSizeSegment?.addEventListener('click', (e) => {
-      const btn = e.target.closest('.segment-btn');
-      if (!btn) return;
-      activePaperSize = btn.dataset.paper;
-      syncPaperSegmentUI();
+    // 1. Shop Logo upload / remove / receipt toggle
+    els.inputShopLogoFile?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        draftLogoDataUrl = await compressLogoFile(file, 240);
+        renderLogoPreview();
+        renderReceiptPreview();
+        currentSettings = await SettingsStore.save({
+          shopLogo: draftLogoDataUrl,
+          showLogoOnReceipt: els.chkShowLogoOnReceipt.checked
+        });
+        showToast('ဆိုင် Logo တင်ပြီးပါပြီ');
+      } catch (err) {
+        showToast(err?.message || 'Logo တင်မရပါ');
+      }
+      els.inputShopLogoFile.value = '';
+    });
+
+    els.btnRemoveShopLogo?.addEventListener('click', async () => {
+      draftLogoDataUrl = '';
+      renderLogoPreview();
       renderReceiptPreview();
+      currentSettings = await SettingsStore.save({ shopLogo: '' });
+      showToast('ဆိုင် Logo ဖျက်လိုက်ပါပြီ');
+    });
+
+    els.chkShowLogoOnReceipt?.addEventListener('change', async () => {
+      renderReceiptPreview();
+      currentSettings = await SettingsStore.save({
+        showLogoOnReceipt: els.chkShowLogoOnReceipt.checked
+      });
+    });
+
+    [els.setShopName, els.setShopPhone, els.setShopAddress, els.setReceiptFooter].forEach(inp => {
+      inp?.addEventListener('input', renderReceiptPreview);
     });
 
     els.shopForm?.addEventListener('submit', async (e) => {
@@ -239,16 +433,167 @@
       currentSettings = await SettingsStore.save({
         shopName: els.setShopName.value.trim(),
         shopSub: els.setShopSub.value.trim(),
+        shopLogo: draftLogoDataUrl,
+        showLogoOnReceipt: els.chkShowLogoOnReceipt.checked,
         shopPhone: els.setShopPhone.value.trim(),
         shopAddress: els.setShopAddress.value.trim(),
-        receiptFooter: els.setReceiptFooter.value.trim(),
-        paperSize: activePaperSize
+        receiptFooter: els.setReceiptFooter.value.trim()
       });
       populateShopForm();
-      showToast('ဆိုင်အချက်အလက်နှင့် ဘောင်ချာ သိမ်းဆည်းပြီးပါပြီ');
+      showToast('ဆိုင်အချက်အလက်နှင့် Logo သိမ်းဆည်းပြီးပါပြီ');
     });
 
-    // 2. Owner PIN submit + remove
+    // 2. Printer Setting Events
+    els.printerTypeSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      const nextType = btn.dataset.ptype;
+      currentSettings = await SettingsStore.save({ printerType: nextType });
+      syncPrinterUI();
+    });
+
+    els.btnConnectPrinter?.addEventListener('click', async () => {
+      if (!window.PosPrinter) return;
+      const type = currentSettings.printerType;
+      try {
+        const name = type === 'bluetooth'
+          ? await PosPrinter.connectBluetooth()
+          : await PosPrinter.connectUsb();
+        currentSettings = await SettingsStore.get();
+        syncPrinterUI();
+        showToast(`"${name}" ချိတ်ဆက်ပြီးပါပြီ`);
+      } catch (err) {
+        if (err && err.name === 'NotFoundError') return; // user closed picker
+        showToast(err?.message || 'Printer ချိတ်ဆက်မရပါ');
+      }
+    });
+
+    els.btnDisconnectPrinter?.addEventListener('click', async () => {
+      if (!window.PosPrinter) return;
+      await PosPrinter.disconnect();
+      syncPrinterUI();
+      showToast('Printer ချိတ်ဆက်မှု ဖြုတ်လိုက်ပါပြီ');
+    });
+
+    els.btnTestPrint?.addEventListener('click', async () => {
+      if (!window.PosPrinter) {
+        window.print();
+        return;
+      }
+      try {
+        const res = await PosPrinter.testPrint();
+        if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
+          showToast('စမ်းသပ် Print ထုတ်ပြီးပါပြီ');
+        }
+      } catch (err) {
+        showToast(err?.message || 'စမ်းသပ် Print မအောင်မြင်ပါ');
+      }
+    });
+
+    els.selectSavedPrinter?.addEventListener('change', async () => {
+      const pickedId = els.selectSavedPrinter.value;
+      const saved = currentSettings.savedPrinters || [];
+      if (!pickedId) {
+        currentSettings = await SettingsStore.save({
+          printerType: 'browser',
+          printerName: ''
+        });
+      } else {
+        const found = saved.find(p => p.id === pickedId);
+        if (found) {
+          currentSettings = await SettingsStore.save({
+            printerType: found.type,
+            printerName: found.name,
+            paperSize: found.paperSize
+          });
+        }
+      }
+      syncPrinterUI();
+      renderReceiptPreview();
+      showToast('Printer ရွေးချယ်ပြီးပါပြီ');
+    });
+
+    els.savedPrintersWrap?.addEventListener('click', async (e) => {
+      const rmBtn = e.target.closest('[data-rm-printer]');
+      if (rmBtn) {
+        const id = rmBtn.dataset.rmPrinter;
+        const nextList = (currentSettings.savedPrinters || []).filter(p => p.id !== id);
+        const removed = (currentSettings.savedPrinters || []).find(p => p.id === id);
+        const patch = { savedPrinters: nextList };
+        if (removed && removed.name === currentSettings.printerName) {
+          patch.printerName = '';
+        }
+        currentSettings = await SettingsStore.save(patch);
+        syncPrinterUI();
+        showToast('Printer စာရင်းမှ ဖယ်ရှားပြီးပါပြီ');
+        return;
+      }
+
+      const chip = e.target.closest('[data-pick-printer]');
+      if (chip) {
+        const found = (currentSettings.savedPrinters || []).find(p => p.id === chip.dataset.pickPrinter);
+        if (found) {
+          currentSettings = await SettingsStore.save({
+            printerType: found.type,
+            printerName: found.name,
+            paperSize: found.paperSize
+          });
+          syncPrinterUI();
+          renderReceiptPreview();
+          showToast(`"${found.name}" ရွေးပြီးပါပြီ`);
+        }
+      }
+    });
+
+    els.addPrinterManualForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = els.inputManualPrinterName.value.trim();
+      if (!name) {
+        els.inputManualPrinterName.focus();
+        return;
+      }
+      const list = Array.isArray(currentSettings.savedPrinters) ? [...currentSettings.savedPrinters] : [];
+      list.unshift({
+        id: 'prn_' + Date.now().toString(36),
+        name,
+        type: currentSettings.printerType || 'browser',
+        paperSize: activePaperSize
+      });
+      currentSettings = await SettingsStore.save({
+        printerName: name,
+        savedPrinters: list
+      });
+      els.inputManualPrinterName.value = '';
+      syncPrinterUI();
+      showToast(`"${name}" Printer စာရင်းထဲ သိမ်းပြီးပါပြီ`);
+    });
+
+    els.paperSizeSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      activePaperSize = btn.dataset.paper;
+      currentSettings = await SettingsStore.save({ paperSize: activePaperSize });
+      syncPrinterUI();
+      renderReceiptPreview();
+      showToast(`စက္ကူဆိုဒ် ${activePaperSize} ပြောင်းပြီးပါပြီ`);
+    });
+
+    els.printCopiesSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      activePrintCopies = Number(btn.dataset.copies) === 2 ? 2 : 1;
+      currentSettings = await SettingsStore.save({ printCopies: activePrintCopies });
+      syncPrinterUI();
+      showToast(`Print စောင်ရေ ${activePrintCopies} စောင် သတ်မှတ်ပြီးပါပြီ`);
+    });
+
+    els.toggleAutoPrint?.addEventListener('change', async () => {
+      const next = Boolean(els.toggleAutoPrint.checked);
+      currentSettings = await SettingsStore.save({ autoPrint: next });
+      showToast(next ? 'Auto Print ဖွင့်ထားပြီးပါပြီ' : 'Auto Print ပိတ်ထားပြီးပါပြီ');
+    });
+
+    // 3. Owner PIN submit + remove
     els.pinForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const hasPin = Boolean(currentSettings.ownerPin);
@@ -292,7 +637,7 @@
       showToast('Owner PIN ဖြုတ်လိုက်ပါပြီ');
     });
 
-    // 3. Alerts & Display (Instant live theme switch + save thresholds)
+    // 4. Alerts & Display
     els.themeSegment?.addEventListener('click', async (e) => {
       const btn = e.target.closest('.segment-btn');
       if (!btn) return;
@@ -315,7 +660,7 @@
       showToast('သတိပေးချက်နှင့် ပုံစံ သိမ်းဆည်းပြီးပါပြီ');
     });
 
-    // 4. Lists Manager
+    // 5. Lists Manager
     els.listTabs?.addEventListener('click', (e) => {
       const btn = e.target.closest('.dash-ch-tab');
       if (!btn) return;
@@ -374,6 +719,7 @@
     currentSettings = await SettingsStore.get();
     syncAccessLock();
     populateShopForm();
+    syncPrinterUI();
     syncPinUI();
     populateAlertsForm();
     await renderManagedList();

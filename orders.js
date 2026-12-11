@@ -14,6 +14,7 @@
   let dateMode = 'day'; // 'day' | 'range'
   let currentPage = 1;
   let editingOrder = null;
+  let activeDetailOrder = null;
   let toastTimer = null;
 
   const els = {
@@ -388,6 +389,7 @@
   function viewOrderDetail(id) {
     const order = orders.find(o => o.id === id);
     if (!order) return;
+    activeDetailOrder = order;
 
     const st = getStatusMeta(order.status);
     els.detailTitle.textContent = `ဘောင်ချာ ${order.id}`;
@@ -408,8 +410,12 @@
     `).join('');
 
     const shopSet = window.SettingsStore ? SettingsStore.getSync() : {};
+    const shopLogoHtml = (shopSet.shopLogo && shopSet.showLogoOnReceipt !== false)
+      ? `<img src="${shopSet.shopLogo}" class="receipt-shop-logo" alt="Logo" />`
+      : '';
     const shopHeaderHtml = `
       <div class="receipt-shop-head">
+        ${shopLogoHtml}
         <div class="receipt-shop-name">${escapeHtml(shopSet.shopName || 'စုံစုံမာမီ စားသောက်ကုန်')}</div>
         ${shopSet.shopAddress ? `<div class="receipt-shop-meta">${escapeHtml(shopSet.shopAddress)}</div>` : ''}
         ${shopSet.shopPhone ? `<div class="receipt-shop-meta">Ph: ${escapeHtml(shopSet.shopPhone)}</div>` : ''}
@@ -756,7 +762,20 @@
 
     // CSV Export & Print
     els.btnExportCsv.addEventListener('click', exportOrdersCsv);
-    els.btnPrintOrder.addEventListener('click', () => window.print());
+    els.btnPrintOrder.addEventListener('click', async () => {
+      if (window.PosPrinter && activeDetailOrder) {
+        try {
+          const res = await PosPrinter.printReceipt(activeDetailOrder, null, { allowPrompt: true });
+          if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
+            showToast('Print ထုတ်ပြီးပါပြီ');
+          }
+        } catch (err) {
+          showToast(err?.message || 'Print ထုတ်မရပါ');
+        }
+      } else {
+        window.print();
+      }
+    });
 
     // Close Modals
     document.querySelectorAll('[data-close]').forEach(btn => {

@@ -12,10 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=27" />
-  <script src="sidebar.js?v=27" defer></script>
-  <script src="store.js?v=27" defer></script>
-  <script src="settings.js?v=27" defer></script>
+  <link rel="stylesheet" href="style.css?v=28" />
+  <script src="sidebar.js?v=28" defer></script>
+  <script src="store.js?v=28" defer></script>
+  <script src="printer.js?v=28" defer></script>
+  <script src="settings.js?v=28" defer></script>
 </head>
 <body data-page="settings">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -27,7 +28,7 @@
       <div>
         <div class="dash-eyebrow">စနစ် · စီမံခန့်ခွဲမှု</div>
         <h1 class="page-title">Setting</h1>
-        <p class="page-subtitle">ဆိုင်အချက်အလက်၊ ဘောင်ချာ၊ Owner PIN၊ စာရင်းခွဲများ နှင့် မျက်နှာပြင်ပုံစံ။</p>
+        <p class="page-subtitle">ဆိုင် Logo၊ Printer ချိတ်ဆက်မှု၊ Auto Print၊ Owner PIN နှင့် စာရင်းခွဲများ။</p>
       </div>
     </header>
 
@@ -46,16 +47,37 @@
 
     <!-- Main Settings Grid -->
     <div class="settings-grid" id="settingsContent">
-      <!-- 1. Shop Info & Receipt Settings -->
+      <!-- 1. Shop Info, Logo & Receipt Settings -->
       <section class="card settings-card">
         <div class="settings-card-head">
           <div>
-            <h2 class="settings-card-title">ဆိုင်အချက်အလက် နှင့် ဘောင်ချာ</h2>
-            <p class="settings-card-sub">Sidebar နှင့် ဘောင်ချာ Print ထုတ်ရာတွင် ပေါ်မည့် အချက်အလက်များ</p>
+            <h2 class="settings-card-title">ဆိုင်အချက်အလက်၊ Logo နှင့် ဘောင်ချာ</h2>
+            <p class="settings-card-sub">Sidebar နှင့် ဘောင်ချာ Print ထုတ်ရာတွင် ပေါ်မည့် Logo နှင့် အချက်အလက်များ</p>
           </div>
         </div>
 
         <form id="shopSettingsForm" class="settings-form">
+          <!-- Shop Logo Uploader -->
+          <div class="form-group">
+            <label>ဆိုင် Logo</label>
+            <div class="logo-upload-box">
+              <div class="logo-preview-circle" id="shopLogoPreview">
+                <span>Logo မရှိ</span>
+              </div>
+              <div class="logo-upload-controls">
+                <div class="logo-btn-row">
+                  <label for="inputShopLogoFile" class="pill-btn pill-btn-xs logo-pick-lbl">Logo ရွေးရန်</label>
+                  <input type="file" id="inputShopLogoFile" accept="image/*" hidden />
+                  <button type="button" class="pill-btn pill-btn-xs btn-danger-outline hidden" id="btnRemoveShopLogo">ဖျက်မည်</button>
+                </div>
+                <label class="inline-check mt-4">
+                  <input type="checkbox" id="chkShowLogoOnReceipt" checked />
+                  <span>ဘောင်ချာတွင် Logo ထည့်ပြမည်</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
           <div class="form-row-2">
             <div class="form-group">
               <label for="setShopName">ဆိုင်အမည် *</label>
@@ -73,17 +95,9 @@
               <input type="tel" id="setShopPhone" class="form-control" placeholder="09-..." />
             </div>
             <div class="form-group">
-              <label>Thermal Printer စက္ကူဆိုဒ်</label>
-              <div class="segment-control" id="paperSizeSegment">
-                <button type="button" class="segment-btn" data-paper="58mm">58mm</button>
-                <button type="button" class="segment-btn active" data-paper="80mm">80mm</button>
-              </div>
+              <label for="setShopAddress">ဆိုင်လိပ်စာ</label>
+              <input type="text" id="setShopAddress" class="form-control" placeholder="ဥပမာ- သန်လျင်၊ ရန်ကုန်" />
             </div>
-          </div>
-
-          <div class="form-group">
-            <label for="setShopAddress">ဆိုင်လိပ်စာ</label>
-            <input type="text" id="setShopAddress" class="form-control" placeholder="ဥပမာ- သန်လျင်၊ ရန်ကုန်" />
           </div>
 
           <div class="form-group">
@@ -91,7 +105,7 @@
             <input type="text" id="setReceiptFooter" class="form-control" placeholder="ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။" />
           </div>
 
-          <!-- Live Receipt Header/Footer Preview -->
+          <!-- Live Receipt Header/Logo/Footer Preview -->
           <div class="receipt-preview-strip" id="receiptLivePreview"></div>
 
           <div class="settings-card-actions">
@@ -100,7 +114,94 @@
         </form>
       </section>
 
-      <!-- 2. Owner PIN Security -->
+      <!-- 2. Printer Settings (Connect, Select Printer, Auto Print, Paper Size) -->
+      <section class="card settings-card">
+        <div class="settings-card-head">
+          <div>
+            <h2 class="settings-card-title">Printer Setting</h2>
+            <p class="settings-card-sub">Printer ချိတ်ဆက်ရန်၊ ရွေးချယ်ရန် နှင့် Auto Print အဖွင့်/အပိတ်</p>
+          </div>
+          <span class="status-pill status-ok" id="printerStatusPill">
+            <span class="dot"></span>
+            <span id="printerStatusText">System Print</span>
+          </span>
+        </div>
+
+        <div class="settings-form">
+          <!-- Printer Connection Type -->
+          <div class="form-group">
+            <label>ချိတ်ဆက်မှု အမျိုးအစား</label>
+            <div class="segment-control segment-3" id="printerTypeSegment">
+              <button type="button" class="segment-btn active" data-ptype="browser">System / AirPrint</button>
+              <button type="button" class="segment-btn" data-ptype="bluetooth">Bluetooth</button>
+              <button type="button" class="segment-btn" data-ptype="usb">USB</button>
+            </div>
+            <div class="field-hint" id="printerTypeHint">ဖုန်း / iPad / ကွန်ပျူတာ စနစ်ထဲက Printer ဖြင့် တိုက်ရိုက် Print ထုတ်မည်</div>
+          </div>
+
+          <!-- Active Printer Box + Connect / Disconnect / Test Print -->
+          <div class="printer-conn-box">
+            <div class="printer-active-info">
+              <span class="printer-active-label">လက်ရှိ ရွေးထားသော Printer</span>
+              <strong class="printer-active-name" id="txtActivePrinterName">System / Browser Print</strong>
+            </div>
+
+            <div class="printer-action-row">
+              <button type="button" class="btn-primary btn-save printer-connect-btn hidden" id="btnConnectPrinter">Printer ရှာပြီး ချိတ်မည်</button>
+              <button type="button" class="pill-btn btn-danger-outline hidden" id="btnDisconnectPrinter">ဖြုတ်မည်</button>
+              <button type="button" class="pill-btn" id="btnTestPrint">စမ်းသပ် Print</button>
+            </div>
+          </div>
+
+          <!-- Saved Printers Selector + Add Custom Printer Name -->
+          <div class="form-group">
+            <label for="selectSavedPrinter">သိမ်းထားသော Printer ရွေးချယ်ရန်</label>
+            <div class="select-wrap full-width">
+              <select id="selectSavedPrinter" class="form-control exp-select">
+                <option value="">System / Default Printer</option>
+              </select>
+            </div>
+            <div class="managed-tags-wrap mt-8" id="savedPrintersWrap"></div>
+            <form id="addPrinterManualForm" class="list-add-row mt-8">
+              <input type="text" id="inputManualPrinterName" class="form-control" placeholder="Printer အမည် မှတ်ထားရန် (ဥပမာ- Counter XP-80)" />
+              <button type="submit" class="pill-btn">+ သိမ်း</button>
+            </form>
+          </div>
+
+          <!-- Paper Size & Print Copies -->
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>စက္ကူဆိုဒ်</label>
+              <div class="segment-control" id="paperSizeSegment">
+                <button type="button" class="segment-btn" data-paper="58mm">58mm</button>
+                <button type="button" class="segment-btn active" data-paper="80mm">80mm</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Print စောင်ရေ</label>
+              <div class="segment-control" id="printCopiesSegment">
+                <button type="button" class="segment-btn active" data-copies="1">1 စောင်</button>
+                <button type="button" class="segment-btn" data-copies="2">2 စောင်</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auto Print Toggle -->
+          <div class="setting-toggle-row">
+            <div>
+              <div class="setting-toggle-title">Auto Print (အလိုအလျောက် Print ထုတ်မည်)</div>
+              <div class="setting-toggle-sub">ငွေရှင်းပြီးတာနဲ့ ဘောင်ချာကို အလိုအလျောက် Print ထုတ်ပေးမည်</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleAutoPrint" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Owner PIN Security -->
       <section class="card settings-card">
         <div class="settings-card-head">
           <div>
@@ -137,7 +238,7 @@
         </form>
       </section>
 
-      <!-- 3. Alerts & Display (Theme Mode + Thresholds) -->
+      <!-- 4. Alerts & Display (Theme Mode + Thresholds) -->
       <section class="card settings-card">
         <div class="settings-card-head">
           <div>
@@ -174,7 +275,7 @@
         </form>
       </section>
 
-      <!-- 4. Lists Manager (Carriers, Cities, Expense Categories) -->
+      <!-- 5. Lists Manager (Carriers, Cities, Expense Categories) -->
       <section class="card settings-card settings-card-wide">
         <div class="settings-card-head">
           <div>
