@@ -1,6 +1,7 @@
 /**
  * =========================================================
  * DASHBOARD CONTROLLER (dashboard.js)
+ * Supports Shop vs Online Shop Sales Split & Channel Filtering
  * =========================================================
  */
 (function () {
@@ -12,6 +13,7 @@
   let products = [];
   let orders = [];
   let selectedDate = '';
+  let activeChannel = 'ALL'; // 'ALL' | 'shop' | 'online'
   let soldPage = 1;
   let maskedFields = loadMasks();
 
@@ -21,6 +23,25 @@
     dateText: document.getElementById('dashDateText'),
     dateInput: document.getElementById('dashDateInput'),
 
+    channelTabs: document.getElementById('dashChannelTabs'),
+    channelGrid: document.getElementById('dashChannelGrid'),
+    splitRatio: document.getElementById('dashSplitRatio'),
+    barShopPct: document.getElementById('barShopPct'),
+    barOnlinePct: document.getElementById('barOnlinePct'),
+    lblShopPct: document.getElementById('lblShopPct'),
+    lblOnlinePct: document.getElementById('lblOnlinePct'),
+
+    valShopSales: document.getElementById('valShopSales'),
+    pillShopOrders: document.getElementById('pillShopOrders'),
+    subShopReceived: document.getElementById('subShopReceived'),
+    subShopProfit: document.getElementById('subShopProfit'),
+
+    valOnlineSales: document.getElementById('valOnlineSales'),
+    pillOnlineOrders: document.getElementById('pillOnlineOrders'),
+    subOnlineSplit: document.getElementById('subOnlineSplit'),
+    subOnlineProfit: document.getElementById('subOnlineProfit'),
+
+    lblTodaySales: document.getElementById('lblTodaySales'),
     valTodaySales: document.getElementById('valTodaySales'),
     subTodaySales: document.getElementById('subTodaySales'),
     valTodayOrders: document.getElementById('valTodayOrders'),
@@ -46,6 +67,7 @@
     valDeliveryTotal: document.getElementById('valDeliveryTotal'),
     deliveryListBody: document.getElementById('deliveryListBody'),
 
+    salesChartLegend: document.getElementById('salesChartLegend'),
     salesChartWrap: document.getElementById('salesChartWrap'),
     salesChartSvg: document.getElementById('salesChartSvg'),
     chartTooltip: document.getElementById('chartTooltip'),
@@ -103,6 +125,10 @@
     return 'MMK ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  function formatShortMMK(val) {
+    return (Number(val) || 0).toLocaleString('en-US');
+  }
+
   function formatMaskedMMK(key, val) {
     if (maskedFields[key]) return 'MMK ••••••';
     return formatMMK(val);
@@ -132,58 +158,134 @@
     return Number(prod.buyPrice) || 0;
   }
 
+  function calcOrderGrossProfit(order) {
+    let orderCost = 0;
+    (order.items || []).forEach(it => {
+      orderCost += getItemBuyPrice(it) * (Number(it.qty) || 0);
+    });
+    const netProductRevenue = Math.max(0, (Number(order.subtotal) || 0) - (Number(order.discountAmount) || 0));
+    return netProductRevenue - orderCost;
+  }
+
+  function summarizeChannelOrders(list) {
+    let sales = 0;
+    let paidNow = 0;
+    let cod = 0;
+    let profit = 0;
+    let qty = 0;
+
+    list.forEach(o => {
+      sales += Number(o.grandTotal) || 0;
+      paidNow += Number(o.paidNow) || 0;
+      cod += Number(o.codAmount) || 0;
+      profit += calcOrderGrossProfit(o);
+      (o.items || []).forEach(it => { qty += Number(it.qty) || 0; });
+    });
+
+    return { count: list.length, sales, paidNow, cod, profit, qty };
+  }
+
+  function syncChannelUI() {
+    els.channelTabs?.querySelectorAll('.dash-ch-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.channel === activeChannel);
+    });
+    els.channelGrid?.querySelectorAll('.ch-split-card').forEach(card => {
+      card.classList.toggle('is-selected', card.dataset.pickCh === activeChannel);
+    });
+  }
+
   /* =======================================================
      CALCULATIONS & RENDERING
      ======================================================= */
   function renderDashboard() {
-    // Active channel filter? Dashboard shows overall store overview (or all channels)
-    const dayOrders = orders.filter(o => getOrderDateIso(o) === selectedDate);
+    syncChannelUI();
+
+    const allDayOrders = orders.filter(o => getOrderDateIso(o) === selectedDate);
+    const allCompletedDay = allDayOrders.filter(o => o.status === 'completed');
+
+    // Always compute Shop vs Online split for the selected day
+    const shopCompleted = allCompletedDay.filter(o => o.channel !== 'online');
+    const onlineCompleted = allCompletedDay.filter(o => o.channel === 'online');
+
+    const shopStats = summarizeChannelOrders(shopCompleted);
+    const onlineStats = summarizeChannelOrders(onlineCompleted);
+    const combinedSales = shopStats.sales + onlineStats.sales;
+
+    const shopPct = combinedSales > 0 ? Math.round((shopStats.sales / combinedSales) * 100) : 0;
+    const onlinePct = combinedSales > 0 ? (100 - shopPct) : 0;
+
+    els.barShopPct.style.width = combinedSales > 0 ? `${shopPct}%` : '50%';
+    els.barOnlinePct.style.width = combinedSales > 0 ? `${onlinePct}%` : '50%';
+    els.lblShopPct.textContent = `ဆိုင် ${shopPct}%`;
+    els.lblOnlinePct.textContent = `Online ${onlinePct}%`;
+
+    // Render Shop Card
+    els.valShopSales.textContent = formatMaskedMMK('sales', shopStats.sales);
+    els.pillShopOrders.textContent = `${shopStats.count} ကြိမ်`;
+    els.subShopReceived.textContent = maskedFields.sales
+      ? 'လက်ခံပြီး ••••••'
+      : `လက်ခံပြီး ${formatShortMMK(shopStats.paidNow)} MMK`;
+    els.subShopProfit.textContent = maskedFields.profit
+      ? 'အမြတ် ••••••'
+      : `အမြတ် ${formatShortMMK(shopStats.profit)} MMK`;
+
+    // Render Online Card
+    els.valOnlineSales.textContent = formatMaskedMMK('sales', onlineStats.sales);
+    els.pillOnlineOrders.textContent = `${onlineStats.count} ကြိမ်`;
+    els.subOnlineSplit.textContent = maskedFields.sales
+      ? 'ကြိုရှင်း ••• · COD •••'
+      : `ကြိုရှင်း ${formatShortMMK(onlineStats.paidNow)} · COD ${formatShortMMK(onlineStats.cod)}`;
+    els.subOnlineProfit.textContent = maskedFields.profit
+      ? 'အမြတ် ••••••'
+      : `အမြတ် ${formatShortMMK(onlineStats.profit)} MMK`;
+
+    // Filter orders for main KPIs, Sold Items, Delivery list, and Chart
+    const dayOrders = activeChannel === 'ALL'
+      ? allDayOrders
+      : allDayOrders.filter(o => (activeChannel === 'online' ? o.channel === 'online' : o.channel !== 'online'));
     const completedDayOrders = dayOrders.filter(o => o.status === 'completed');
 
-    // 1. Today's Sales & Count + Immediate Cash/Digital Received vs COD
-    const todaySales = completedDayOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0);
-    const todayPaidNow = completedDayOrders.reduce((s, o) => s + (Number(o.paidNow) || 0), 0);
-    const todayCod = completedDayOrders.reduce((s, o) => s + (Number(o.codAmount) || 0), 0);
-    els.valTodaySales.textContent = formatMaskedMMK('sales', todaySales);
-    if (todayCod > 0 && !maskedFields.sales) {
-      els.subTodaySales.textContent = `အရောင်း ${completedDayOrders.length} ကြိမ် · လက်ခံပြီး ${todayPaidNow.toLocaleString('en-US')} · COD ${todayCod.toLocaleString('en-US')}`;
+    if (els.lblTodaySales) {
+      els.lblTodaySales.textContent = activeChannel === 'shop'
+        ? 'ယနေ့ ဆိုင်ရောင်းရငွေ'
+        : activeChannel === 'online'
+          ? 'ယနေ့ Online ရောင်းရငွေ'
+          : 'ယနေ့ ရောင်းရငွေ (စုစုပေါင်း)';
+    }
+
+    // 1. Today's Sales & Count + Immediate Received vs COD
+    const activeStats = summarizeChannelOrders(completedDayOrders);
+    els.valTodaySales.textContent = formatMaskedMMK('sales', activeStats.sales);
+    if (activeStats.cod > 0 && !maskedFields.sales) {
+      els.subTodaySales.textContent = `အရောင်း ${activeStats.count} ကြိမ် · လက်ခံပြီး ${formatShortMMK(activeStats.paidNow)} · COD ${formatShortMMK(activeStats.cod)}`;
     } else {
-      els.subTodaySales.textContent = `အရောင်း ${completedDayOrders.length} ကြိမ်`;
+      els.subTodaySales.textContent = `အရောင်း ${activeStats.count} ကြိမ်`;
     }
 
     // 2. Today's Completed Orders
-    els.valTodayOrders.textContent = String(completedDayOrders.length);
+    els.valTodayOrders.textContent = String(activeStats.count);
 
-    // 3. Today's Gross Profit & Sold Qty
-    let todayProfit = 0;
-    let todaySoldQty = 0;
+    // 3. Today's Gross Profit & Sold Qty + Per-Channel Item Aggregation
     const soldMap = new Map();
-
     completedDayOrders.forEach(o => {
-      let orderCost = 0;
+      const isOnline = o.channel === 'online';
       (o.items || []).forEach(it => {
         const qty = Number(it.qty) || 0;
         const total = Number(it.total) || 0;
-        const unitBuy = getItemBuyPrice(it);
-        orderCost += unitBuy * qty;
-        todaySoldQty += qty;
-
         const key = it.name || 'ပစ္စည်း';
         if (!soldMap.has(key)) {
-          soldMap.set(key, { name: key, qty: 0, amount: 0 });
+          soldMap.set(key, { name: key, qty: 0, shopQty: 0, onlineQty: 0, amount: 0 });
         }
         const entry = soldMap.get(key);
         entry.qty += qty;
+        if (isOnline) entry.onlineQty += qty;
+        else entry.shopQty += qty;
         entry.amount += total;
       });
-
-      // Gross profit = subtotal - discount - COGS
-      const netProductRevenue = Math.max(0, (Number(o.subtotal) || 0) - (Number(o.discountAmount) || 0));
-      todayProfit += (netProductRevenue - orderCost);
     });
 
-    els.valTodayProfit.textContent = formatMaskedMMK('profit', todayProfit);
-    els.valTodayQty.textContent = String(todaySoldQty);
+    els.valTodayProfit.textContent = formatMaskedMMK('profit', activeStats.profit);
+    els.valTodayQty.textContent = String(activeStats.qty);
 
     // 5. New Products Added on Selected Date
     const newTodayCount = products.filter(p => {
@@ -192,7 +294,7 @@
     }).length;
     els.valNewProducts.textContent = String(newTodayCount);
 
-    // 6, 7, 8. Inventory Metrics (Low Stock, Total Stock, Stock Value)
+    // 6, 7, 8. Inventory Metrics (Store-wide)
     let lowStockItems = 0;
     let totalStockUnits = 0;
     let inStockKinds = 0;
@@ -231,10 +333,11 @@
       ? 'ဝယ်ဈေးဖြင့် · ရောင်းဈေးဖြင့် MMK ••••••'
       : `ဝယ်ဈေးဖြင့် · ရောင်းဈေးဖြင့် ${formatMMK(totalSellValue)}`;
 
-    // 9. Outstanding Credit / Pending Orders (All-time active pending or credit)
-    const unpaidOrders = orders.filter(o =>
-      o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit')
-    );
+    // 9. Outstanding Credit / Pending Orders (Filtered by activeChannel if selected)
+    const unpaidOrders = orders.filter(o => {
+      const matchCh = activeChannel === 'ALL' || (activeChannel === 'online' ? o.channel === 'online' : o.channel !== 'online');
+      return matchCh && (o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit'));
+    });
     const creditTotal = unpaidOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0);
     const uniqueCreditCustomers = new Set(
       unpaidOrders.map(o => (o.customer?.phone || o.customer?.name || o.id)).filter(Boolean)
@@ -251,7 +354,6 @@
       els.lowStockBanner.classList.add('hidden');
     }
 
-    // Render Sold Items Table, Delivery Records, and 7-Day Chart
     renderSoldItemsTable([...soldMap.values()].sort((a, b) => b.amount - a.amount));
     renderDeliveryRecords(dayOrders);
     render7DayChart();
@@ -281,13 +383,21 @@
       return;
     }
 
-    els.soldItemsBody.innerHTML = pageItems.map(it => `
-      <tr>
-        <td class="dash-item-name">${escapeHtml(it.name)}</td>
-        <td class="text-right">${it.qty}</td>
-        <td class="text-right price-sell">${formatMMK(it.amount)}</td>
-      </tr>
-    `).join('');
+    els.soldItemsBody.innerHTML = pageItems.map(it => {
+      const splitSub = activeChannel === 'ALL'
+        ? `<div class="dash-item-split">ဆိုင် ${it.shopQty} · Online ${it.onlineQty}</div>`
+        : '';
+      return `
+        <tr>
+          <td>
+            <div class="dash-item-name">${escapeHtml(it.name)}</div>
+            ${splitSub}
+          </td>
+          <td class="text-right">${it.qty}</td>
+          <td class="text-right price-sell">${formatMMK(it.amount)}</td>
+        </tr>
+      `;
+    }).join('');
   }
 
   function renderDeliveryRecords(dayOrders) {
@@ -305,7 +415,7 @@
       <div class="dash-delivery-row">
         <div>
           <div class="dash-delivery-id">${escapeHtml(o.id)} • ${escapeHtml(o.customer?.name || 'လက်လီဝယ်သူ')}</div>
-          ${o.customer?.note ? `<div class="product-sku">${escapeHtml(o.customer.note)}</div>` : ''}
+          ${o.deliveryCarrier || o.customer?.note ? `<div class="product-sku">${escapeHtml([o.deliveryCarrier, o.deliveryCity, o.customer?.note].filter(Boolean).join(' · '))}</div>` : ''}
         </div>
         <strong class="price-sell">${formatMMK(o.delivery)}</strong>
       </div>
@@ -313,16 +423,36 @@
   }
 
   /* =======================================================
-     7-DAY SALES LINE CHART (Pure Interactive SVG)
+     7-DAY SALES LINE CHART (Shop vs Online Dual-Line / Single-Line)
      ======================================================= */
   function render7DayChart() {
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const iso = shiftIsoDate(selectedDate, -i);
-      const sum = orders
-        .filter(o => o.status === 'completed' && getOrderDateIso(o) === iso)
-        .reduce((acc, o) => acc + (Number(o.grandTotal) || 0), 0);
-      days.push({ iso, label: formatDayShort(iso), fullDate: formatDisplayDate(iso), value: sum });
+      const dayComp = orders.filter(o => o.status === 'completed' && getOrderDateIso(o) === iso);
+      const shopSum = dayComp.filter(o => o.channel !== 'online').reduce((acc, o) => acc + (Number(o.grandTotal) || 0), 0);
+      const onlineSum = dayComp.filter(o => o.channel === 'online').reduce((acc, o) => acc + (Number(o.grandTotal) || 0), 0);
+      days.push({
+        iso,
+        label: formatDayShort(iso),
+        fullDate: formatDisplayDate(iso),
+        shop: shopSum,
+        online: onlineSum,
+        total: shopSum + onlineSum
+      });
+    }
+
+    if (els.salesChartLegend) {
+      if (activeChannel === 'ALL') {
+        els.salesChartLegend.innerHTML = `
+          <span class="legend-item"><span class="ch-dot dot-shop"></span>ဆိုင်</span>
+          <span class="legend-item"><span class="ch-dot dot-online"></span>Online</span>
+        `;
+      } else if (activeChannel === 'shop') {
+        els.salesChartLegend.innerHTML = '<span class="legend-item"><span class="ch-dot dot-shop"></span>ဆိုင်အရောင်း (MMK)</span>';
+      } else {
+        els.salesChartLegend.innerHTML = '<span class="legend-item"><span class="ch-dot dot-online"></span>Online အရောင်း (MMK)</span>';
+      }
     }
 
     const W = 640;
@@ -334,14 +464,23 @@
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const rawMax = Math.max(...days.map(d => d.value), 0);
+    const maxCandidates = activeChannel === 'ALL'
+      ? days.flatMap(d => [d.shop, d.online])
+      : days.map(d => (activeChannel === 'online' ? d.online : d.shop));
+    const rawMax = Math.max(...maxCandidates, 0);
     const maxVal = rawMax > 0 ? Math.ceil(rawMax / 1000) * 1000 : 4000;
     const steps = 4;
 
+    const toY = (val) => padT + plotH - (val / maxVal) * plotH;
+
     const points = days.map((d, idx) => {
       const x = padL + (plotW / (days.length - 1)) * idx;
-      const y = padT + plotH - (d.value / maxVal) * plotH;
-      return { ...d, x, y };
+      return {
+        ...d,
+        x,
+        yShop: toY(d.shop),
+        yOnline: toY(d.online)
+      };
     });
 
     // Horizontal grid lines & Y labels
@@ -356,35 +495,52 @@
       `;
     }
 
-    // X-axis labels
     const xLabelsHtml = points.map(p =>
       `<text x="${p.x}" y="${H - 10}" text-anchor="middle" class="chart-axis-text">${p.label}</text>`
     ).join('');
 
-    // Area + Line path
-    const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-    const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+    const buildSeries = (yKey, lineCls, dotCls, areaGradId) => {
+      const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p[yKey].toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+      const dots = points.map((p, idx) => `<circle cx="${p.x}" cy="${p[yKey]}" r="4.5" class="${dotCls}" data-pt-idx="${idx}" />`).join('');
+      return `
+        <path d="${areaPath}" fill="url(#${areaGradId})" />
+        <path d="${linePath}" fill="none" class="${lineCls}" />
+        ${dots}
+      `;
+    };
 
-    const dotsHtml = points.map((p, idx) => `
-      <circle cx="${p.x}" cy="${p.y}" r="5" class="chart-dot" data-pt-idx="${idx}" />
-      <circle cx="${p.x}" cy="${p.y}" r="18" class="chart-hit" data-pt-idx="${idx}" />
-    `).join('');
+    let seriesHtml = '';
+    if (activeChannel === 'ALL' || activeChannel === 'shop') {
+      seriesHtml += buildSeries('yShop', 'chart-line', 'chart-dot', 'salesAreaGrad');
+    }
+    if (activeChannel === 'ALL' || activeChannel === 'online') {
+      seriesHtml += buildSeries('yOnline', 'chart-line chart-line-online', 'chart-dot chart-dot-online', 'onlineAreaGrad');
+    }
+
+    // Invisible vertical hit zones for effortless hover/tap on mobile
+    const colW = plotW / (points.length - 1);
+    const hitsHtml = points.map((p, idx) =>
+      `<rect x="${(p.x - colW / 2).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${plotH}" class="chart-hit" data-pt-idx="${idx}" />`
+    ).join('');
 
     els.salesChartSvg.innerHTML = `
       <defs>
         <linearGradient id="salesAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#2d6a3e" stop-opacity="0.24"></stop>
-          <stop offset="100%" stop-color="#2d6a3e" stop-opacity="0.01"></stop>
+          <stop offset="0%" stop-color="#1f4f2b" stop-opacity="0.20"></stop>
+          <stop offset="100%" stop-color="#1f4f2b" stop-opacity="0.01"></stop>
+        </linearGradient>
+        <linearGradient id="onlineAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1e659e" stop-opacity="0.20"></stop>
+          <stop offset="100%" stop-color="#1e659e" stop-opacity="0.01"></stop>
         </linearGradient>
       </defs>
       ${gridHtml}
-      <path d="${areaPath}" fill="url(#salesAreaGrad)" />
-      <path d="${linePath}" fill="none" class="chart-line" />
+      ${seriesHtml}
       ${xLabelsHtml}
-      ${dotsHtml}
+      ${hitsHtml}
     `;
 
-    // Store points for tooltip lookup
     els.salesChartSvg._points = points;
     els.chartTooltip.classList.add('hidden');
   }
@@ -396,17 +552,32 @@
 
     const svgRect = els.salesChartSvg.getBoundingClientRect();
     const pxX = (pt.x / 640) * svgRect.width;
-    const pxY = (pt.y / 240) * svgRect.height;
+    const refY = activeChannel === 'online' ? pt.yOnline : (activeChannel === 'shop' ? pt.yShop : Math.min(pt.yShop, pt.yOnline));
+    const pxY = (refY / 240) * svgRect.height;
+
+    let bodyHtml = '';
+    if (activeChannel === 'ALL') {
+      bodyHtml = `
+        <div class="tooltip-val">ဆိုင်: <strong>${formatMMK(pt.shop)}</strong></div>
+        <div class="tooltip-val">Online: <strong>${formatMMK(pt.online)}</strong></div>
+        <div class="tooltip-val tooltip-total">စုစုပေါင်း: <strong>${formatMMK(pt.total)}</strong></div>
+      `;
+    } else if (activeChannel === 'shop') {
+      bodyHtml = `<div class="tooltip-val">ဆိုင်အရောင်း: <strong>${formatMMK(pt.shop)}</strong></div>`;
+    } else {
+      bodyHtml = `<div class="tooltip-val">Online အရောင်း: <strong>${formatMMK(pt.online)}</strong></div>`;
+    }
 
     els.chartTooltip.innerHTML = `
       <div class="tooltip-day">${escapeHtml(pt.label)} (${escapeHtml(pt.fullDate)})</div>
-      <div class="tooltip-val">အရောင်း: <strong>${formatMMK(pt.value)}</strong></div>
+      ${bodyHtml}
     `;
     els.chartTooltip.classList.remove('hidden');
 
-    const tipW = els.chartTooltip.offsetWidth || 140;
+    const tipW = els.chartTooltip.offsetWidth || 165;
+    const tipH = els.chartTooltip.offsetHeight || 72;
     const clampedLeft = Math.max(8, Math.min(svgRect.width - tipW - 8, pxX - tipW / 2));
-    const topPos = Math.max(8, pxY - 64);
+    const topPos = Math.max(6, pxY - tipH - 10);
 
     els.chartTooltip.style.left = `${clampedLeft}px`;
     els.chartTooltip.style.top = `${topPos}px`;
@@ -430,6 +601,12 @@
     renderDashboard();
   }
 
+  function setChannel(nextCh) {
+    activeChannel = nextCh;
+    soldPage = 1;
+    renderDashboard();
+  }
+
   function bindEvents() {
     els.btnPrevDay.addEventListener('click', () => setDate(shiftIsoDate(selectedDate, -1)));
     els.btnNextDay.addEventListener('click', () => setDate(shiftIsoDate(selectedDate, 1)));
@@ -440,6 +617,21 @@
       if (typeof els.dateInput.showPicker === 'function') {
         try { els.dateInput.showPicker(); } catch {}
       }
+    });
+
+    // Channel Filter Tabs
+    els.channelTabs?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.dash-ch-tab');
+      if (!btn) return;
+      setChannel(btn.dataset.channel);
+    });
+
+    // Clicking Shop or Online Breakdown Card toggles that channel filter
+    els.channelGrid?.addEventListener('click', (e) => {
+      const card = e.target.closest('.ch-split-card');
+      if (!card) return;
+      const picked = card.dataset.pickCh;
+      setChannel(activeChannel === picked ? 'ALL' : picked);
     });
 
     // Eye toggle buttons

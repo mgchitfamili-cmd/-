@@ -4421,3 +4421,245 @@ body.role-staff .admin-only-row {
   background: #f0eee6;
   color: var(--text-primary);
 }
+
+
+/* =========================================================
+   19. DASHBOARD SHOP vs ONLINE CHANNEL SPLIT
+   ========================================================= */
+.dash-channel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.dash-channel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-channel-tabs {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  gap: 4px;
+}
+
+.dash-ch-tab {
+  height: 36px;
+  padding: 0 15px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.dash-ch-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.dash-ch-tab.active {
+  background: var(--green-dark);
+  color: #ffffff;
+}
+
+.dash-split-ratio {
+  flex: 1 1 200px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.split-ratio-bar {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: #e9e4d7;
+  overflow: hidden;
+  display: flex;
+}
+
+.split-bar-shop {
+  background: #1f4f2b;
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.split-bar-online {
+  background: #1e659e;
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.split-ratio-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ratio-lbl-shop { color: #1f4f2b; }
+.ratio-lbl-online { color: #1e659e; }
+
+.dash-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ch-split-card {
+  padding: 15px 16px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+  border-width: 1.5px;
+}
+
+.ch-split-card:hover {
+  box-shadow: 0 6px 18px rgba(26, 59, 36, 0.08);
+}
+
+.ch-split-card:active {
+  transform: scale(0.99);
+}
+
+.ch-shop-card.is-selected {
+  border-color: #1f4f2b;
+  background: #f1f8ef;
+}
+
+.ch-online-card.is-selected {
+  border-color: #1e659e;
+  background: #eff6fc;
+}
+
+.ch-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ch-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ch-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dot-shop { background: #1f4f2b; }
+.dot-online { background: #1e659e; }
+
+.ch-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ch-count-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--cat-bg);
+  color: var(--cat-text);
+  white-space: nowrap;
+}
+
+.ch-count-pill.pill-online {
+  background: var(--weight-bg);
+  color: var(--weight-text);
+}
+
+.ch-amount {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.ch-online-card .ch-amount {
+  color: #184e7a;
+}
+
+.ch-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ch-profit {
+  font-weight: 600;
+  color: var(--status-ok-text);
+}
+
+.dash-item-split {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+.dash-chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chart-line-online {
+  stroke: #1e659e;
+}
+
+.chart-dot-online {
+  fill: #1e659e;
+}
+
+.tooltip-total {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border-color);
+  color: var(--text-primary);
+}
+
+@media (max-width: 560px) {
+  .dash-channel-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-split-ratio {
+    max-width: 100%;
+  }
+}

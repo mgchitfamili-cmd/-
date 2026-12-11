@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=19" />
-  <script src="sidebar.js?v=19" defer></script>
-  <script src="store.js?v=19" defer></script>
-  <script src="dashboard.js?v=19" defer></script>
+  <link rel="stylesheet" href="style.css?v=20" />
+  <script src="sidebar.js?v=20" defer></script>
+  <script src="store.js?v=20" defer></script>
+  <script src="dashboard.js?v=20" defer></script>
 </head>
 <body data-page="dashboard">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -75,12 +75,67 @@
       </div>
     </header>
 
+    <!-- Channel Filter Tabs + Shop vs Online Split Breakdown -->
+    <section class="dash-channel-section">
+      <div class="dash-channel-bar">
+        <div class="dash-channel-tabs" id="dashChannelTabs" role="tablist" aria-label="အရောင်းလမ်းကြောင်း ရွေးချယ်ရန်">
+          <button type="button" class="dash-ch-tab active" data-channel="ALL">အားလုံး</button>
+          <button type="button" class="dash-ch-tab" data-channel="shop">ဆိုင်အရောင်း</button>
+          <button type="button" class="dash-ch-tab" data-channel="online">Online အရောင်း</button>
+        </div>
+        <div class="dash-split-ratio" id="dashSplitRatio">
+          <div class="split-ratio-bar">
+            <span class="split-bar-shop" id="barShopPct" style="width: 50%"></span>
+            <span class="split-bar-online" id="barOnlinePct" style="width: 50%"></span>
+          </div>
+          <div class="split-ratio-labels">
+            <span class="ratio-lbl-shop" id="lblShopPct">ဆိုင် 0%</span>
+            <span class="ratio-lbl-online" id="lblOnlinePct">Online 0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-channel-grid" id="dashChannelGrid">
+        <!-- Shop Sales Card -->
+        <article class="card ch-split-card ch-shop-card" data-pick-ch="shop">
+          <div class="ch-card-top">
+            <div class="ch-title-wrap">
+              <span class="ch-dot dot-shop"></span>
+              <span class="ch-title">ဆိုင်အရောင်း</span>
+            </div>
+            <span class="ch-count-pill" id="pillShopOrders">0 ကြိမ်</span>
+          </div>
+          <div class="ch-amount" id="valShopSales">MMK 0.00</div>
+          <div class="ch-meta-row">
+            <span id="subShopReceived">လက်ခံပြီး MMK 0.00</span>
+            <span class="ch-profit admin-only-row" id="subShopProfit">အမြတ် MMK 0.00</span>
+          </div>
+        </article>
+
+        <!-- Online Shop Sales Card -->
+        <article class="card ch-split-card ch-online-card" data-pick-ch="online">
+          <div class="ch-card-top">
+            <div class="ch-title-wrap">
+              <span class="ch-dot dot-online"></span>
+              <span class="ch-title">Online အရောင်း</span>
+            </div>
+            <span class="ch-count-pill pill-online" id="pillOnlineOrders">0 ကြိမ်</span>
+          </div>
+          <div class="ch-amount" id="valOnlineSales">MMK 0.00</div>
+          <div class="ch-meta-row">
+            <span id="subOnlineSplit">ကြိုရှင်း 0 · COD 0</span>
+            <span class="ch-profit admin-only-row" id="subOnlineProfit">အမြတ် MMK 0.00</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <!-- 9 KPI Metric Cards Grid -->
     <section class="dash-kpi-grid">
       <!-- 1. Today's Sales (Dark Green) -->
       <article class="metric-card metric-dark">
         <div class="metric-top">
-          <span class="metric-label">ယနေ့ ရောင်းရငွေ</span>
+          <span class="metric-label" id="lblTodaySales">ယနေ့ ရောင်းရငွေ</span>
           <div class="metric-icons">
             <button type="button" class="eye-toggle-btn eye-dark" data-mask-key="sales" title="ဖျောက်/ပြ" aria-label="ဖျောက်/ပြ">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -312,7 +367,10 @@
           <div class="dash-panel-sub">ရွေးထားသည့်ရက်အထိ ၇ ရက်</div>
           <h2 class="dash-panel-title">အရောင်း အခြေအနေ</h2>
         </div>
-        <span class="dash-chart-unit">MMK</span>
+        <div class="dash-chart-legend" id="salesChartLegend">
+          <span class="legend-item"><span class="ch-dot dot-shop"></span>ဆိုင်</span>
+          <span class="legend-item"><span class="ch-dot dot-online"></span>Online</span>
+        </div>
       </div>
 
       <div class="dash-chart-wrap" id="salesChartWrap">
