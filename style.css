@@ -3017,6 +3017,7 @@ body.role-staff .admin-only-row {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .icon-btn.btn-ok {

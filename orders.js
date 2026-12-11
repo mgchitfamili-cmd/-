@@ -338,18 +338,7 @@
           </td>
           <td>${deliveryCellHtml}</td>
           <td>
-            <div class="product-name-row">
-              <span class="order-pay-method">${escapeHtml(o.paymentMethod || 'Cash')}</span>
-              ${o.paymentStatus === 'partial_cod'
-                ? '<span class="expiry-tag partial-tag">တစ်ဝက် COD</span>'
-                : (o.paymentStatus === 'cod' || o.paymentMethod === 'Cash on Delivery'
-                  ? '<span class="expiry-tag soon">COD</span>'
-                  : (o.deliveryCarrier ? '<span class="expiry-tag paid-tag">Paid</span>' : ''))}
-            </div>
-            ${o.paymentBreakdown && o.paymentBreakdown.cash > 0 && o.paymentBreakdown.digital > 0
-              ? `<div class="product-sku">Cash: ${Number(o.paymentBreakdown.cash).toLocaleString('en-US')} • ${escapeHtml(o.paymentBreakdown.digitalMethod || 'Pay')}: ${Number(o.paymentBreakdown.digital).toLocaleString('en-US')}</div>`
-              : (o.codAmount > 0 && o.paidNow > 0 ? `<div class="product-sku">ကြို: ${Number(o.paidNow).toLocaleString('en-US')} • COD: ${Number(o.codAmount).toLocaleString('en-US')}</div>` : '')}
-            ${o.txRef ? `<div class="product-sku">#${escapeHtml(o.txRef)}</div>` : ''}
+            <span class="order-pay-method">${escapeHtml(o.paymentMethod || 'Cash')}</span>
           </td>
           <td class="text-right">
             <div class="price-sell">${formatMMK(o.grandTotal)}</div>
