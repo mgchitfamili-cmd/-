@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=15" />
-  <script src="sidebar.js?v=15" defer></script>
-  <script src="store.js?v=15" defer></script>
-  <script src="pos.js?v=15" defer></script>
+  <link rel="stylesheet" href="style.css?v=16" />
+  <script src="sidebar.js?v=16" defer></script>
+  <script src="store.js?v=16" defer></script>
+  <script src="pos.js?v=16" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -31,7 +31,7 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="posSearchInput" class="pill-input" placeholder="ကုန်ပစ္စည်း ရှာဖွေရန်..." />
+            <input type="text" id="posSearchInput" class="pill-input" placeholder="ကုန်ပစ္စည်း သို့မဟုတ် ဘားကုဒ် ရှာဖွေရန်..." />
           </div>
           <div class="select-wrap pos-cat-wrap">
             <select id="posCategoryFilter" class="pill-select">
@@ -40,19 +40,6 @@
           </div>
         </div>
 
-        <div class="pos-barcode-row">
-          <div class="barcode-scan-input-wrap">
-            <svg class="scan-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
-              <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
-              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
-              <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
-              <line x1="7" y1="12" x2="17" y2="12"></line>
-            </svg>
-            <input type="text" id="posBarcodeInput" class="pos-barcode-input" placeholder="ဘားကုဒ်ကို စကန်ဖတ်..." />
-          </div>
-          <button type="button" id="btnScanBarcode" class="btn-scan">စကန်</button>
-        </div>
       </div>
 
       <div class="pos-product-grid" id="posProductGrid"></div>

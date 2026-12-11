@@ -26,8 +26,6 @@
   const els = {
     searchInput: document.getElementById('posSearchInput'),
     categoryFilter: document.getElementById('posCategoryFilter'),
-    barcodeInput: document.getElementById('posBarcodeInput'),
-    btnScanBarcode: document.getElementById('btnScanBarcode'),
     productGrid: document.getElementById('posProductGrid'),
 
     btnClearCart: document.getElementById('btnClearCart'),
@@ -735,23 +733,77 @@
   }
 
   /* =======================================================
-     BARCODE SCANNER
+     GLOBAL BLUETOOTH BARCODE SCANNER (No input focus needed)
      ======================================================= */
-  function scanBarcode() {
-    const code = els.barcodeInput.value.trim();
-    if (!code) return;
+  let scanBuffer = '';
+  let scanLastTime = 0;
+  let scanClearTimer = null;
+  const SCAN_MAX_GAP_MS = 180;
+
+  function scanBarcode(rawCode) {
+    const code = String(rawCode || '').trim();
+    if (!code) return false;
     const match = ProductStore.findByBarcodeOrSku(products, code);
     if (!match) {
-      showToast('ဒီဘားကုဒ်နဲ့ ပစ္စည်းမတွေ့ပါ');
-      return;
+      showToast(`ဘားကုဒ် "${code}" နဲ့ ပစ္စည်းမတွေ့ပါ`);
+      return false;
     }
-    els.barcodeInput.value = '';
     if (match.variant) {
       addToCart(match.product.id, match.variant.id, 1);
       showToast(`"${match.product.name} (${match.variant.label})" ထည့်ပြီးပါပြီ`);
     } else {
       addToCart(match.product.id, null, 1);
       showToast(`"${match.product.name}" ထည့်ပြီးပါပြီ`);
+    }
+    return true;
+  }
+
+  function isAnyModalOpen() {
+    return (
+      els.variantModal.classList.contains('open') ||
+      els.heldModal.classList.contains('open') ||
+      els.receiptModal.classList.contains('open')
+    );
+  }
+
+  function handleGlobalScannerKeydown(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isAnyModalOpen()) return;
+
+    const target = e.target;
+    const tag = target ? target.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+      return;
+    }
+
+    const now = Date.now();
+
+    if (e.key === 'Enter' || (e.key === 'Tab' && scanBuffer.length >= 4)) {
+      if (scanBuffer.length >= 3) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        const scannedCode = scanBuffer;
+        scanBuffer = '';
+        clearTimeout(scanClearTimer);
+        scanBarcode(scannedCode);
+      }
+      return;
+    }
+
+    if (e.key.length === 1) {
+      if (e.key === ' ' && scanBuffer.length === 0) return;
+      if (now - scanLastTime > SCAN_MAX_GAP_MS) {
+        scanBuffer = '';
+      }
+      scanBuffer += e.key;
+      scanLastTime = now;
+      clearTimeout(scanClearTimer);
+      scanClearTimer = setTimeout(() => {
+        scanBuffer = '';
+      }, 300);
     }
   }
 
@@ -760,14 +812,21 @@
      ======================================================= */
   function bindEvents() {
     els.searchInput.addEventListener('input', renderCatalog);
-    els.categoryFilter.addEventListener('change', renderCatalog);
-    els.btnScanBarcode.addEventListener('click', scanBarcode);
-    els.barcodeInput.addEventListener('keydown', (e) => {
+    els.searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        e.preventDefault();
-        scanBarcode();
+        const val = els.searchInput.value.trim();
+        if (!val) return;
+        const match = ProductStore.findByBarcodeOrSku(products, val);
+        if (match) {
+          e.preventDefault();
+          scanBarcode(val);
+          els.searchInput.value = '';
+          renderCatalog();
+        }
       }
     });
+    els.categoryFilter.addEventListener('change', renderCatalog);
+    document.addEventListener('keydown', handleGlobalScannerKeydown, true);
 
     // Product Grid Click
     els.productGrid.addEventListener('click', (e) => {
