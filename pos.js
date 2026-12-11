@@ -436,15 +436,19 @@
     els.variantPickerList.innerHTML = product.variants.map(v => {
       const rate = (isWholesale && v.wholesalePrice > 0) ? v.wholesalePrice : v.sellPrice;
       const isOut = v.stock <= 0;
+      const whTag = isWholesale && v.wholesalePrice > 0
+        ? '<span class="variant-pick-wh">လက်ကား</span>'
+        : '';
+      const stockLabel = isOut ? 'ကုန်' : `ကျန် ${v.stock}`;
       return `
         <button type="button" class="variant-pick-btn ${isOut ? 'is-out' : ''}" data-variant-id="${escapeHtml(v.id)}">
-          <div class="variant-pick-left">
+          <div class="variant-pick-top">
             <span class="variant-pick-name">${escapeHtml(v.label)}</span>
-            <span class="variant-pick-stock">လက်ကျန်: ${v.stock} ထုပ်${v.barcode ? ' • ' + escapeHtml(v.barcode) : ''}</span>
+            ${whTag}
           </div>
-          <div class="variant-pick-price">
-            <strong>${formatMMK(rate)}</strong>
-            ${isWholesale && v.wholesalePrice > 0 ? '<span class="variant-pick-wh">ဖောက်သည်ဈေး</span>' : ''}
+          <div class="variant-pick-bottom">
+            <strong class="variant-pick-price">${formatShortMMK(rate)}</strong>
+            <span class="variant-pick-stock ${isOut ? 'is-zero' : ''}">${stockLabel}</span>
           </div>
         </button>
       `;

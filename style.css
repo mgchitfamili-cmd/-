@@ -2091,26 +2091,35 @@ tbody td {
   color: var(--text-body);
 }
 
-/* POS Variant Picker Modal */
+/* POS Variant Picker Modal (Compact 2-Col Grid for 9-10+ Variants) */
+#variantModal .modal-header {
+  padding: 13px 16px;
+}
+
+#variantModal .modal-body {
+  padding: 12px 14px 16px 14px;
+}
+
 .variant-picker-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .variant-pick-btn {
   width: 100%;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 12px;
   border: 1px solid var(--border-strong);
   background: #ffffff;
   cursor: pointer;
   text-align: left;
   font-family: inherit;
+  min-height: 58px;
   transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
 }
 
@@ -2120,43 +2129,62 @@ tbody td {
 }
 
 .variant-pick-btn:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .variant-pick-btn.is-out {
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
-.variant-pick-left {
+.variant-pick-top {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .variant-pick-name {
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--text-primary);
+  line-height: 1.25;
+  word-break: break-word;
 }
 
-.variant-pick-stock {
-  font-size: 12.5px;
-  color: var(--text-muted);
+.variant-pick-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .variant-pick-price {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   color: var(--green-dark);
-  font-size: 14.5px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.variant-pick-wh {
+.variant-pick-stock {
   font-size: 11px;
-  color: var(--status-ok-text);
   font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.variant-pick-stock.is-zero {
+  color: var(--status-out-text);
+}
+
+.variant-pick-wh {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
 .qty-val-pill {
