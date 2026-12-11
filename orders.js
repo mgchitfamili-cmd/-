@@ -250,10 +250,13 @@
           <td>
             <div class="product-name-row">
               <span class="order-pay-method">${escapeHtml(o.paymentMethod || 'Cash')}</span>
-              ${o.paymentStatus === 'cod' || o.paymentMethod === 'Cash on Delivery'
-                ? '<span class="expiry-tag soon">COD</span>'
-                : (o.deliveryCarrier ? '<span class="expiry-tag paid-tag">Paid</span>' : '')}
+              ${o.paymentStatus === 'partial_cod'
+                ? '<span class="expiry-tag partial-tag">တစ်ဝက် COD</span>'
+                : (o.paymentStatus === 'cod' || o.paymentMethod === 'Cash on Delivery'
+                  ? '<span class="expiry-tag soon">COD</span>'
+                  : (o.deliveryCarrier ? '<span class="expiry-tag paid-tag">Paid</span>' : ''))}
             </div>
+            ${o.codAmount > 0 && o.paidNow > 0 ? `<div class="product-sku">ကြို: ${Number(o.paidNow).toLocaleString('en-US')} • COD: ${Number(o.codAmount).toLocaleString('en-US')}</div>` : ''}
             ${o.deliveryCarrier ? `<div class="product-sku">${escapeHtml(o.deliveryCarrier)}${o.deliveryCity ? ' • ' + escapeHtml(o.deliveryCity) : ''}</div>` : ''}
             ${o.txRef ? `<div class="product-sku">#${escapeHtml(o.txRef)}</div>` : ''}
           </td>
@@ -331,7 +334,10 @@
           <span>စုစုပေါင်း</span>
           <span>${formatMMK(order.grandTotal)}</span>
         </div>
-        ${order.received > 0 ? `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>` : ''}
+        ${order.codAmount > 0 ? `
+          ${order.paidNow > 0 ? `<div class="receipt-row"><span>ကြိုရှင်းပြီး (${escapeHtml(order.paidMethod || '')})</span><span>${formatMMK(order.paidNow)}</span></div>` : ''}
+          <div class="receipt-row"><span>Deli ကောက်ရမည့် COD</span><strong>${formatMMK(order.codAmount)}</strong></div>
+        ` : (order.received > 0 ? `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>` : '')}
       </div>
     `;
 
@@ -369,7 +375,7 @@
       return;
     }
 
-    const headers = ['Invoice', 'Date', 'Channel', 'Cashier', 'Customer', 'Phone', 'Payment', 'TxRef', 'Status', 'Subtotal', 'Discount', 'Delivery', 'GrandTotal'];
+    const headers = ['Invoice', 'Date', 'Channel', 'Cashier', 'Customer', 'Phone', 'Payment', 'TxRef', 'Status', 'Subtotal', 'Discount', 'Delivery', 'GrandTotal', 'PaidNow', 'COD'];
     const rows = filtered.map(o => [
       o.id,
       getOrderDateIso(o),
@@ -383,7 +389,9 @@
       o.subtotal || 0,
       o.discountAmount || 0,
       o.delivery || 0,
-      o.grandTotal || 0
+      o.grandTotal || 0,
+      o.paidNow || 0,
+      o.codAmount || 0
     ]);
 
     const csvContent = '\uFEFF' + [headers, ...rows]

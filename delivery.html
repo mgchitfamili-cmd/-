@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=17" />
-  <script src="sidebar.js?v=17" defer></script>
-  <script src="store.js?v=17" defer></script>
-  <script src="delivery.js?v=17" defer></script>
+  <link rel="stylesheet" href="style.css?v=19" />
+  <script src="sidebar.js?v=19" defer></script>
+  <script src="store.js?v=19" defer></script>
+  <script src="delivery.js?v=19" defer></script>
 </head>
 <body data-page="delivery">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -27,7 +27,7 @@
       <div>
         <div class="dash-eyebrow">အရောင်း · ပို့ဆောင်ရေး</div>
         <h1 class="page-title">Delivery များ</h1>
-        <p class="page-subtitle">Deli အပ်ထားသော ပါဆယ်များ၊ COD ရရန်ကျန်၊ Deli ခ နှင့် ရက်ကြာ Complaint စာရင်း။</p>
+        <p class="page-subtitle">Deli အပ်ထားသော ပါဆယ်များ၊ အသားတင် COD − Deli ခ ငွေရှင်းစာရင်း နှင့် ရက်ကြာ Complaint။</p>
       </div>
       <button class="btn-primary" id="btnAddDelivery" type="button">
         <span>+</span>
@@ -35,12 +35,12 @@
       </button>
     </header>
 
-    <!-- 4 KPI Cards -->
+    <!-- 4 KPI Cards (Net Settlement Based) -->
     <section class="cust-kpi-grid">
-      <!-- 1. Pending COD Receivable (Dark Green) -->
+      <!-- 1. Net Receivable from Carriers (Dark Green) -->
       <article class="metric-card metric-dark">
         <div class="metric-top">
-          <span class="metric-label">COD ပြန်ရရန်ကျန်</span>
+          <span class="metric-label">Deli ဆီက ပြန်ရရန် (Net)</span>
           <span class="metric-badge-icon badge-dark">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="20" height="14" rx="2"></rect>
@@ -48,14 +48,14 @@
             </svg>
           </span>
         </div>
-        <div class="metric-value" id="kpiCodPending">MMK 0.00</div>
-        <div class="metric-sub" id="subCodPending">မရသေး 0 ပါဆယ်</div>
+        <div class="metric-value" id="kpiNetReceivable">MMK 0.00</div>
+        <div class="metric-sub" id="subNetReceivable">မရသေး 0 ပါဆယ်</div>
       </article>
 
-      <!-- 2. Unpaid Deli Fee Payable (Peach) -->
+      <!-- 2. Net Payable to Carriers (Peach) -->
       <article class="metric-card metric-peach">
         <div class="metric-top">
-          <span class="metric-label">Deli ခ ပေးရန်ကျန်</span>
+          <span class="metric-label">Deli ကို ပေးရန် (Net)</span>
           <span class="metric-badge-icon badge-peach">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <rect x="1" y="3" width="15" height="13"></rect>
@@ -65,14 +65,14 @@
             </svg>
           </span>
         </div>
-        <div class="metric-value" id="kpiFeeUnpaid">MMK 0.00</div>
-        <div class="metric-sub" id="subFeeUnpaid">မရှင်းသေး 0 ပါဆယ်</div>
+        <div class="metric-value" id="kpiNetPayable">MMK 0.00</div>
+        <div class="metric-sub" id="subNetPayable">မရှင်းသေး 0 ပါဆယ်</div>
       </article>
 
-      <!-- 3. Active & Overdue (> 7 days) -->
+      <!-- 3. Active & Overdue (>= 7 days) -->
       <article class="metric-card metric-white">
         <div class="metric-top">
-          <span class="metric-label">ပို့ဆဲ / ရက်ကြာ (&gt; ၇ ရက်)</span>
+          <span class="metric-label">ပို့ဆဲ / ရက်ကြာ (≥ ၇ ရက်)</span>
           <span class="metric-badge-icon badge-soft">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
@@ -100,7 +100,7 @@
       </article>
     </section>
 
-    <!-- Per-Carrier Settlement Summary Strip -->
+    <!-- Per-Carrier Net Settlement Summary Strip -->
     <section class="carrier-summary-strip hidden" id="carrierSummaryStrip"></section>
 
     <!-- Filter Toolbar -->
@@ -118,8 +118,9 @@
         <!-- Quick Settlement & Alert Filter Chips -->
         <div class="deli-chip-row" id="deliQuickFilters">
           <button type="button" class="deli-chip active" data-qfilter="all">အားလုံး</button>
-          <button type="button" class="deli-chip" data-qfilter="cod_unpaid">COD မရသေး</button>
-          <button type="button" class="deli-chip" data-qfilter="fee_unpaid">Deli ခ မရှင်းသေး</button>
+          <button type="button" class="deli-chip" data-qfilter="unsettled">ငွေမရှင်းသေး</button>
+          <button type="button" class="deli-chip" data-qfilter="receivable">Deli ဆီက ရရန်</button>
+          <button type="button" class="deli-chip" data-qfilter="payable">Deli ကို ပေးရန်</button>
           <button type="button" class="deli-chip chip-danger" data-qfilter="overdue">ရက်ကြာ (≥ ၇ ရက်)</button>
           <button type="button" class="deli-chip" data-qfilter="complaint">Complaint ရှိ</button>
         </div>
@@ -171,8 +172,8 @@
             <tr>
               <th>ပါဆယ် / အပ်သည့်ရက်</th>
               <th>Deli &amp; ဖောက်သည်</th>
-              <th class="text-right">COD ငွေကောက်</th>
-              <th class="text-right">Deli ခ</th>
+              <th class="text-right">COD / Deli တကယ်ကျခ</th>
+              <th class="text-right">အသားတင် (Net)</th>
               <th>အခြေအနေ &amp; Complaint</th>
               <th class="text-right">လုပ်ဆောင်ချက်များ</th>
             </tr>
@@ -192,7 +193,7 @@
     </section>
   </main>
 
-  <!-- Add / Edit Delivery & Complaint Modal -->
+  <!-- Add / Edit Delivery & Net Settlement Modal -->
   <div class="modal-backdrop" id="deliveryModal">
     <div class="modal-box">
       <div class="modal-header">
@@ -265,27 +266,34 @@
               </select>
             </div>
 
-            <!-- COD & Deli Fee Settlement Box -->
+            <!-- Net Settlement Box: COD vs Actual Carrier Fee -->
             <div class="form-section-box">
-              <div class="section-box-title">COD ငွေကောက် နှင့် Deli ခ စာရင်း</div>
+              <div class="section-box-title">COD နှင့် Deli တကယ်ကျပို့ခ (အသားတင်ရှင်းငွေ)</div>
               <div class="form-row-2">
                 <div class="form-group">
                   <label for="fDeliCod">COD ငွေကောက် (MMK)</label>
                   <input type="number" id="fDeliCod" class="form-control" min="0" step="any" value="0" />
-                  <label class="inline-check mt-8">
-                    <input type="checkbox" id="fDeliCodReceived" />
-                    <span>Deli ဆီက COD ရပြီးပြီ</span>
-                  </label>
                 </div>
                 <div class="form-group">
-                  <label for="fDeliFee">Deli ခ ပေးရမည့်ငွေ (MMK)</label>
-                  <input type="number" id="fDeliFee" class="form-control" min="0" step="any" value="0" />
-                  <label class="inline-check mt-8">
-                    <input type="checkbox" id="fDeliFeePaid" />
-                    <span>Deli ခ ရှင်းပြီးပြီ</span>
-                  </label>
+                  <label for="fDeliCustFee">ဝယ်သူပေးပို့ခ (မှန်းတောင်း)</label>
+                  <input type="number" id="fDeliCustFee" class="form-control" min="0" step="any" value="0" />
                 </div>
               </div>
+
+              <div class="form-group mt-10">
+                <label for="fDeliFee">Deli တကယ်ကျပို့ခ (kg / အကွာအဝေးအလိုက် ပြင်ရန်)</label>
+                <input type="number" id="fDeliFee" class="form-control" min="0" step="any" value="0" />
+              </div>
+
+              <div class="net-preview-box mt-10" id="fNetPreviewBox">
+                <span id="fNetPreviewLabel">အသားတင်ရှင်းငွေ</span>
+                <strong id="fNetPreviewVal">MMK 0.00</strong>
+              </div>
+
+              <label class="inline-check mt-10">
+                <input type="checkbox" id="fDeliSettled" />
+                <span>Deli နှင့် ငွေစာရင်း ရှင်းပြီးပြီ</span>
+              </label>
             </div>
 
             <!-- Complaint Box -->

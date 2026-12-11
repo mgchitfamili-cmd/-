@@ -4274,3 +4274,150 @@ body.role-staff .admin-only-row {
   body.channel-online .pos-cart-card { order: 2; }
   body.channel-online .pos-payment-card { order: 3; }
 }
+
+
+/* =========================================================
+   18. ONLINE PAID-NOW / COD PANEL & DELIVERY NET SETTLEMENT
+   ========================================================= */
+.pos-online-pay-panel {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f6f2e8;
+  border: 1px solid var(--border-color);
+}
+
+.pay-preset-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pay-preset-btn {
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-body);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.14s ease;
+}
+
+.pay-preset-btn:hover {
+  background: var(--bg-hover);
+}
+
+.pay-preset-btn.active {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: #ffffff;
+}
+
+.cod-readout-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.cod-readout-box.is-cod {
+  background: var(--status-low-bg);
+  color: var(--status-low-text);
+  border: 1px solid #ebd699;
+}
+
+.cod-readout-box.is-paid {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  border: 1px solid #bce4cd;
+}
+
+.cod-only-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.pay-method-sublabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.deli-pay-badge.badge-partial,
+.expiry-tag.partial-tag {
+  background: var(--weight-bg);
+  color: var(--weight-text);
+  border: 1px solid #bfd6ec;
+}
+
+/* Delivery Net Settlement Styling */
+.cs-net-pos strong,
+.net-pos {
+  color: var(--status-ok-text) !important;
+}
+
+.cs-net-neg strong,
+.net-neg {
+  color: var(--status-out-text) !important;
+}
+
+.deli-fee-edit-wrap {
+  margin-top: 4px;
+}
+
+.deli-diff-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.deli-prepaid-line {
+  color: var(--green-mid);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.net-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+}
+
+.net-preview-box.is-pos {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  border-color: #bce4cd;
+}
+
+.net-preview-box.is-neg {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+  border-color: #f3c1b9;
+}
+
+.net-preview-box.is-zero {
+  background: #f0eee6;
+  color: var(--text-primary);
+}

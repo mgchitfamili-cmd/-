@@ -140,10 +140,16 @@
     const dayOrders = orders.filter(o => getOrderDateIso(o) === selectedDate);
     const completedDayOrders = dayOrders.filter(o => o.status === 'completed');
 
-    // 1. Today's Sales & Count
+    // 1. Today's Sales & Count + Immediate Cash/Digital Received vs COD
     const todaySales = completedDayOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0);
+    const todayPaidNow = completedDayOrders.reduce((s, o) => s + (Number(o.paidNow) || 0), 0);
+    const todayCod = completedDayOrders.reduce((s, o) => s + (Number(o.codAmount) || 0), 0);
     els.valTodaySales.textContent = formatMaskedMMK('sales', todaySales);
-    els.subTodaySales.textContent = `အရောင်း ${completedDayOrders.length} ကြိမ်`;
+    if (todayCod > 0 && !maskedFields.sales) {
+      els.subTodaySales.textContent = `အရောင်း ${completedDayOrders.length} ကြိမ် · လက်ခံပြီး ${todayPaidNow.toLocaleString('en-US')} · COD ${todayCod.toLocaleString('en-US')}`;
+    } else {
+      els.subTodaySales.textContent = `အရောင်း ${completedDayOrders.length} ကြိမ်`;
+    }
 
     // 2. Today's Completed Orders
     els.valTodayOrders.textContent = String(completedDayOrders.length);

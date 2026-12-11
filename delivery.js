@@ -1,6 +1,10 @@
 /**
  * =========================================================
- * DELIVERY TRACKING & COD SETTLEMENT CONTROLLER (delivery.js)
+ * DELIVERY TRACKING & NET SETTLEMENT CONTROLLER (delivery.js)
+ * Net Settlement = (status === 'returned') ? -deliFee : (codAmount - deliFee)
+ *   > 0 : Carrier owes shop (Deli ဆီက ပြန်ရရန်)
+ *   < 0 : Shop owes carrier (Deli ကို ပေးရန်)
+ *   = 0 : Balanced (အကျေ)
  * Overdue threshold: 7 days (1 week)
  * =========================================================
  */
@@ -11,7 +15,7 @@
   let deliveries = [];
   let carriers = [];
   let cities = [];
-  let quickFilter = 'all'; // 'all' | 'cod_unpaid' | 'fee_unpaid' | 'overdue' | 'complaint'
+  let quickFilter = 'all'; // 'all' | 'unsettled' | 'receivable' | 'payable' | 'overdue' | 'complaint'
   let currentPage = 1;
   let toastTimer = null;
 
@@ -23,10 +27,10 @@
   };
 
   const els = {
-    kpiCodPending: document.getElementById('kpiCodPending'),
-    subCodPending: document.getElementById('subCodPending'),
-    kpiFeeUnpaid: document.getElementById('kpiFeeUnpaid'),
-    subFeeUnpaid: document.getElementById('subFeeUnpaid'),
+    kpiNetReceivable: document.getElementById('kpiNetReceivable'),
+    subNetReceivable: document.getElementById('subNetReceivable'),
+    kpiNetPayable: document.getElementById('kpiNetPayable'),
+    subNetPayable: document.getElementById('subNetPayable'),
     kpiInTransit: document.getElementById('kpiInTransit'),
     subOverdueCount: document.getElementById('subOverdueCount'),
     kpiReturned: document.getElementById('kpiReturned'),
@@ -65,9 +69,12 @@
     fItemsSummary: document.getElementById('fDeliItemsSummary'),
     fStatus: document.getElementById('fDeliStatus'),
     fCod: document.getElementById('fDeliCod'),
-    fCodReceived: document.getElementById('fDeliCodReceived'),
+    fCustFee: document.getElementById('fDeliCustFee'),
     fFee: document.getElementById('fDeliFee'),
-    fFeePaid: document.getElementById('fDeliFeePaid'),
+    fNetPreviewBox: document.getElementById('fNetPreviewBox'),
+    fNetPreviewLabel: document.getElementById('fNetPreviewLabel'),
+    fNetPreviewVal: document.getElementById('fNetPreviewVal'),
+    fSettled: document.getElementById('fDeliSettled'),
     fComplaint: document.getElementById('fDeliComplaint'),
 
     toast: document.getElementById('toast')
@@ -86,11 +93,11 @@
 
   function formatMMK(val) {
     const num = Number(val) || 0;
-    return 'MMK ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return 'MMK ' + Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function formatShortMMK(val) {
-    return (Number(val) || 0).toLocaleString('en-US');
+    return Math.abs(Number(val) || 0).toLocaleString('en-US');
   }
 
   function formatDisplayDate(isoDate) {
@@ -115,8 +122,12 @@
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2400);
   }
 
+  function getNet(d) {
+    return DeliveryStore.getNetSettlement(d);
+  }
+
   /* =======================================================
-     CARRIER OPTIONS & PER-CARRIER SUMMARY
+     CARRIER OPTIONS & PER-CARRIER NET SUMMARY
      ======================================================= */
   function syncCarrierUI() {
     const allCarriers = [...new Set([
@@ -149,14 +160,15 @@
     deliveries.forEach(d => {
       const name = d.carrier || 'ကိုယ်ပိုင်ကား';
       if (!map.has(name)) {
-        map.set(name, { name, codUnpaid: 0, feeUnpaid: 0, overdue: 0, active: 0 });
+        map.set(name, { name, unsettledNet: 0, unsettledCod: 0, unsettledFee: 0, unsettledCount: 0, overdue: 0, active: 0 });
       }
       const entry = map.get(name);
-      if (d.status !== 'returned' && d.codAmount > 0 && !d.codReceived) {
-        entry.codUnpaid += d.codAmount;
-      }
-      if (d.deliFee > 0 && !d.feePaid) {
-        entry.feeUnpaid += d.deliFee;
+      const net = getNet(d);
+      if (!d.settled && net !== 0) {
+        entry.unsettledNet += net;
+        entry.unsettledCod += (d.status === 'returned' ? 0 : (d.codAmount || 0));
+        entry.unsettledFee += (d.deliFee || 0);
+        entry.unsettledCount++;
       }
       if (d.status === 'handed' || d.status === 'delivering') {
         entry.active++;
@@ -164,7 +176,7 @@
       }
     });
 
-    const summaryRows = [...map.values()].filter(r => r.codUnpaid > 0 || r.feeUnpaid > 0 || r.active > 0);
+    const summaryRows = [...map.values()].filter(r => r.unsettledCount > 0 || r.active > 0);
     if (!summaryRows.length) {
       els.carrierSummaryStrip.classList.add('hidden');
       els.carrierSummaryStrip.innerHTML = '';
@@ -173,18 +185,27 @@
 
     const activeCarrier = els.carrierFilter.value;
     els.carrierSummaryStrip.classList.remove('hidden');
-    els.carrierSummaryStrip.innerHTML = summaryRows.map(r => `
-      <button type="button" class="carrier-summary-pill ${activeCarrier === r.name ? 'active' : ''}" data-pick-carrier="${escapeHtml(r.name)}">
-        <div class="cs-top">
-          <strong>${escapeHtml(r.name)}</strong>
-          ${r.overdue > 0 ? `<span class="expiry-tag expired">ရက်ကြာ ${r.overdue}</span>` : ''}
-        </div>
-        <div class="cs-nums">
-          <span>COD ရရန်: <strong>${formatShortMMK(r.codUnpaid)}</strong></span>
-          <span>Deli ခ ပေးရန်: <strong>${formatShortMMK(r.feeUnpaid)}</strong></span>
-        </div>
-      </button>
-    `).join('');
+    els.carrierSummaryStrip.innerHTML = summaryRows.map(r => {
+      let netLine = '<span>အသားတင်: <strong>0 (အကျေ)</strong></span>';
+      if (r.unsettledNet > 0) {
+        netLine = `<span class="cs-net-pos">အသားတင် ရရန်: <strong>+${formatShortMMK(r.unsettledNet)}</strong></span>`;
+      } else if (r.unsettledNet < 0) {
+        netLine = `<span class="cs-net-neg">အသားတင် ပေးရန်: <strong>-${formatShortMMK(r.unsettledNet)}</strong></span>`;
+      }
+
+      return `
+        <button type="button" class="carrier-summary-pill ${activeCarrier === r.name ? 'active' : ''}" data-pick-carrier="${escapeHtml(r.name)}">
+          <div class="cs-top">
+            <strong>${escapeHtml(r.name)}</strong>
+            ${r.overdue > 0 ? `<span class="expiry-tag expired">ရက်ကြာ ${r.overdue}</span>` : ''}
+          </div>
+          <div class="cs-nums">
+            ${netLine}
+            <span>COD ${formatShortMMK(r.unsettledCod)} − Deli ခ ${formatShortMMK(r.unsettledFee)}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
   }
 
   /* =======================================================
@@ -205,10 +226,13 @@
       if (datePreset === '7DAYS' && DeliveryStore.getDaysSince(d.handedDate) > 7) return false;
       if (datePreset === '30DAYS' && DeliveryStore.getDaysSince(d.handedDate) > 30) return false;
 
-      if (quickFilter === 'cod_unpaid') {
-        if (!(d.codAmount > 0 && !d.codReceived && d.status !== 'returned')) return false;
-      } else if (quickFilter === 'fee_unpaid') {
-        if (!(d.deliFee > 0 && !d.feePaid)) return false;
+      const net = getNet(d);
+      if (quickFilter === 'unsettled') {
+        if (d.settled || net === 0) return false;
+      } else if (quickFilter === 'receivable') {
+        if (d.settled || net <= 0) return false;
+      } else if (quickFilter === 'payable') {
+        if (d.settled || net >= 0) return false;
       } else if (quickFilter === 'overdue') {
         if (!DeliveryStore.isOverdue(d)) return false;
       } else if (quickFilter === 'complaint') {
@@ -229,23 +253,23 @@
   }
 
   function renderKpis() {
-    let codPendingAmt = 0;
-    let codPendingCount = 0;
-    let feeUnpaidAmt = 0;
-    let feeUnpaidCount = 0;
+    let recvAmt = 0;
+    let recvCount = 0;
+    let payAmt = 0;
+    let payCount = 0;
     let inTransitCount = 0;
     let overdueCount = 0;
     let returnedCount = 0;
     let complaintCount = 0;
 
     deliveries.forEach(d => {
-      if (d.status !== 'returned' && d.codAmount > 0 && !d.codReceived) {
-        codPendingAmt += d.codAmount;
-        codPendingCount++;
-      }
-      if (d.deliFee > 0 && !d.feePaid) {
-        feeUnpaidAmt += d.deliFee;
-        feeUnpaidCount++;
+      const net = getNet(d);
+      if (!d.settled && net > 0) {
+        recvAmt += net;
+        recvCount++;
+      } else if (!d.settled && net < 0) {
+        payAmt += Math.abs(net);
+        payCount++;
       }
       if (d.status === 'handed' || d.status === 'delivering') {
         inTransitCount++;
@@ -255,11 +279,11 @@
       if (d.complaint) complaintCount++;
     });
 
-    els.kpiCodPending.textContent = formatMMK(codPendingAmt);
-    els.subCodPending.textContent = `မရသေး ${codPendingCount} ပါဆယ်`;
+    els.kpiNetReceivable.textContent = formatMMK(recvAmt);
+    els.subNetReceivable.textContent = `မရသေး ${recvCount} ပါဆယ်`;
 
-    els.kpiFeeUnpaid.textContent = formatMMK(feeUnpaidAmt);
-    els.subFeeUnpaid.textContent = `မရှင်းသေး ${feeUnpaidCount} ပါဆယ်`;
+    els.kpiNetPayable.textContent = formatMMK(payAmt);
+    els.subNetPayable.textContent = `မရှင်းသေး ${payCount} ပါဆယ်`;
 
     els.kpiInTransit.textContent = String(inTransitCount);
     els.subOverdueCount.textContent = overdueCount > 0
@@ -296,6 +320,7 @@
       const days = DeliveryStore.getDaysSince(d.handedDate);
       const isOverdue = DeliveryStore.isOverdue(d);
       const stMeta = STATUS_META[d.status] || STATUS_META.handed;
+      const net = getNet(d);
 
       const ageBadge = (d.status === 'delivered' || d.status === 'returned')
         ? ''
@@ -303,32 +328,57 @@
           ? `<span class="expiry-tag expired">⚠️ ရက်ကြာ (${days} ရက်)</span>`
           : `<span class="expiry-tag">${days === 0 ? 'ယနေ့' : days + ' ရက်'}</span>`;
 
-      // COD column
-      let codHtml = '<span class="settle-pill paid static-pill">Paid (ပေးပြီး)</span>';
+      // Prepaid indicator under customer
+      const prepaidTag = d.paidNow > 0
+        ? `<div class="product-sku deli-prepaid-line">ကြိုရှင်းပြီး: ${formatShortMMK(d.paidNow)}${d.paidMethod ? ' (' + escapeHtml(d.paidMethod) + ')' : ''}</div>`
+        : '';
+
+      // Column 3: COD & Actual Deli Fee (1-tap editable)
+      let codLineHtml = '<div class="product-sku">COD: 0 (Paid)</div>';
       if (d.codAmount > 0) {
-        if (d.status === 'returned') {
-          codHtml = `<div class="price-buy" style="text-decoration: line-through;">${formatMMK(d.codAmount)}</div><span class="expiry-tag">Return</span>`;
-        } else {
-          const codBtnCls = d.codReceived ? 'settle-pill paid' : 'settle-pill unpaid';
-          const codBtnText = d.codReceived ? 'ရပြီး ✓' : 'မရသေး';
-          codHtml = `
-            <div class="price-sell">${formatMMK(d.codAmount)}</div>
-            <button type="button" class="${codBtnCls}" data-deli-action="toggle-cod" title="COD အခြေအနေပြောင်းရန်">${codBtnText}</button>
-          `;
-        }
+        codLineHtml = d.status === 'returned'
+          ? `<div class="product-sku" style="text-decoration: line-through;">COD: ${formatShortMMK(d.codAmount)}</div>`
+          : `<div class="price-sell">COD: ${formatShortMMK(d.codAmount)}</div>`;
       }
 
-      // Deli fee column (supports 1-tap edit for Free Deli / custom carrier fees)
-      const isOwnCar = (d.carrier || '').includes('ကိုယ်ပိုင်');
-      let feeHtml = isOwnCar
-        ? '<span class="product-sku">ကိုယ်ပိုင် (0)</span>'
-        : '<button type="button" class="deli-track-btn" data-deli-action="edit-fee">+ Deli ခ ထည့်</button>';
-      if (d.deliFee > 0) {
-        const feeBtnCls = d.feePaid ? 'settle-pill paid' : 'settle-pill warn';
-        const feeBtnText = d.feePaid ? 'ရှင်းပြီး ✓' : 'မရှင်းသေး';
-        feeHtml = `
-          <div class="price-sell">${formatMMK(d.deliFee)}</div>
-          <button type="button" class="${feeBtnCls}" data-deli-action="toggle-fee" title="Deli ခ အခြေအနေပြောင်းရန်">${feeBtnText}</button>
+      const feeDiffNote = (d.customerDeliFee !== d.deliFee)
+        ? `<div class="deli-diff-note">ဝယ်သူပေး: ${formatShortMMK(d.customerDeliFee)}</div>`
+        : '';
+
+      const feeBtnLabel = d.deliFee > 0
+        ? `Deli ခ: ${formatShortMMK(d.deliFee)} ✎`
+        : ((d.carrier || '').includes('ကိုယ်ပိုင်') ? 'ကိုယ်ပိုင် (0) ✎' : '+ Deli ခ ထည့်');
+
+      const codAndFeeHtml = `
+        ${codLineHtml}
+        <div class="deli-fee-edit-wrap">
+          <button type="button" class="deli-track-btn ${d.deliFee > 0 ? 'has-track' : ''}" data-deli-action="edit-fee" title="Deli တကယ်ကျပို့ခ ပြင်ရန်">${feeBtnLabel}</button>
+        </div>
+        ${feeDiffNote}
+      `;
+
+      // Column 4: Net Settlement (COD - Actual Deli Fee) + 1-tap settle button
+      let netHtml = '';
+      if (net === 0) {
+        netHtml = `
+          <div class="price-buy">MMK 0.00</div>
+          <span class="settle-pill paid static-pill">အကျေ (0)</span>
+        `;
+      } else if (net > 0) {
+        const pillCls = d.settled ? 'settle-pill paid' : 'settle-pill unpaid';
+        const pillTxt = d.settled ? 'ရပြီး ✓' : 'မရသေး';
+        netHtml = `
+          <div class="price-sell net-pos">+${formatMMK(net)}</div>
+          <div class="product-sku">Deli ဆီက ရရန်</div>
+          <button type="button" class="${pillCls}" data-deli-action="toggle-settled" title="ငွေရှင်းပြီး/မရှင်းသေး ပြောင်းရန်">${pillTxt}</button>
+        `;
+      } else {
+        const pillCls = d.settled ? 'settle-pill paid' : 'settle-pill warn';
+        const pillTxt = d.settled ? 'ပေးပြီး ✓' : 'မပေးသေး';
+        netHtml = `
+          <div class="price-sell net-neg">-${formatMMK(net)}</div>
+          <div class="product-sku">Deli ကို ပေးရန်</div>
+          <button type="button" class="${pillCls}" data-deli-action="toggle-settled" title="ငွေရှင်းပြီး/မရှင်းသေး ပြောင်းရန်">${pillTxt}</button>
         `;
       }
 
@@ -358,9 +408,10 @@
               <span class="order-cust-name">${escapeHtml(d.customerName || 'လက်လီဝယ်သူ')}</span>
             </div>
             <div class="product-sku">${escapeHtml(d.customerPhone || '')}${d.customerAddress ? (d.customerPhone ? ' • ' : '') + escapeHtml(d.customerAddress) : ''}</div>
+            ${prepaidTag}
           </td>
-          <td class="text-right">${codHtml}</td>
-          <td class="text-right">${feeHtml}</td>
+          <td class="text-right">${codAndFeeHtml}</td>
+          <td class="text-right">${netHtml}</td>
           <td>
             <div class="deli-status-cell">
               <select class="deli-inline-select ${stMeta.cls}" data-deli-status="true" aria-label="ပါဆယ်အခြေအနေ">
@@ -397,8 +448,30 @@
   }
 
   /* =======================================================
-     MODAL & ACTIONS
+     MODAL & LIVE NET PREVIEW
      ======================================================= */
+  function updateModalNetPreview() {
+    const cod = Math.max(0, Number(els.fCod.value) || 0);
+    const fee = Math.max(0, Number(els.fFee.value) || 0);
+    const st = els.fStatus.value;
+    const net = st === 'returned' ? -fee : (cod - fee);
+
+    els.fNetPreviewBox.classList.remove('is-pos', 'is-neg', 'is-zero');
+    if (net > 0) {
+      els.fNetPreviewBox.classList.add('is-pos');
+      els.fNetPreviewLabel.textContent = 'အသားတင် (Deli ဆီက ပြန်ရရန်)';
+      els.fNetPreviewVal.textContent = '+' + formatMMK(net);
+    } else if (net < 0) {
+      els.fNetPreviewBox.classList.add('is-neg');
+      els.fNetPreviewLabel.textContent = 'အသားတင် (Deli ကို ပေးရန်)';
+      els.fNetPreviewVal.textContent = '-' + formatMMK(net);
+    } else {
+      els.fNetPreviewBox.classList.add('is-zero');
+      els.fNetPreviewLabel.textContent = 'အသားတင်ရှင်းငွေ';
+      els.fNetPreviewVal.textContent = 'MMK 0.00 (အကျေ)';
+    }
+  }
+
   function openAddModal() {
     els.modalTitle.textContent = 'ပါဆယ်အသစ် ထည့်ရန်';
     els.form.reset();
@@ -406,10 +479,11 @@
     els.fDate.value = getLocalTodayIso();
     els.fStatus.value = 'handed';
     els.fCod.value = 0;
+    els.fCustFee.value = 0;
     els.fFee.value = 0;
-    els.fCodReceived.checked = false;
-    els.fFeePaid.checked = false;
+    els.fSettled.checked = false;
     if (carriers.length) els.fCarrier.value = carriers[0];
+    updateModalNetPreview();
     els.modal.classList.add('open');
   }
 
@@ -429,21 +503,17 @@
     els.fItemsSummary.value = d.itemsSummary || '';
     els.fStatus.value = d.status || 'handed';
     els.fCod.value = d.codAmount || 0;
-    els.fCodReceived.checked = Boolean(d.codReceived);
+    els.fCustFee.value = d.customerDeliFee || 0;
     els.fFee.value = d.deliFee || 0;
-    els.fFeePaid.checked = Boolean(d.feePaid);
+    els.fSettled.checked = Boolean(d.settled);
     els.fComplaint.value = d.complaint || '';
+    updateModalNetPreview();
     els.modal.classList.add('open');
+
     if (focusField === 'tracking' && els.fTracking) {
-      setTimeout(() => {
-        els.fTracking.focus();
-        els.fTracking.select();
-      }, 60);
+      setTimeout(() => { els.fTracking.focus(); els.fTracking.select(); }, 60);
     } else if (focusField === 'fee' && els.fFee) {
-      setTimeout(() => {
-        els.fFee.focus();
-        els.fFee.select();
-      }, 60);
+      setTimeout(() => { els.fFee.focus(); els.fFee.select(); }, 60);
     }
   }
 
@@ -476,30 +546,29 @@
     showToast(`အခြေအနေ "${STATUS_META[nextStatus]?.text || nextStatus}" ပြောင်းပြီးပါပြီ`);
   }
 
-  async function toggleCod(id) {
+  async function toggleSettled(id) {
     const d = deliveries.find(x => x.id === id);
-    if (!d || d.codAmount <= 0) return;
-    const nextVal = !d.codReceived;
-    await DeliveryStore.update(id, {
-      codReceived: nextVal,
-      codReceivedAt: nextVal ? getLocalTodayIso() : ''
-    });
-    deliveries = await DeliveryStore.getAll();
-    renderTable();
-    showToast(nextVal ? 'COD ငွေရပြီးအဖြစ် မှတ်သားပြီးပါပြီ' : 'COD မရသေးအဖြစ် ပြန်ပြောင်းပြီးပါပြီ');
-  }
+    if (!d) return;
+    const net = getNet(d);
+    if (net === 0) return;
 
-  async function toggleFee(id) {
-    const d = deliveries.find(x => x.id === id);
-    if (!d || d.deliFee <= 0) return;
-    const nextVal = !d.feePaid;
+    const nextVal = !d.settled;
+    const today = getLocalTodayIso();
     await DeliveryStore.update(id, {
-      feePaid: nextVal,
-      feePaidAt: nextVal ? getLocalTodayIso() : ''
+      settled: nextVal,
+      settledAt: nextVal ? today : '',
+      codReceived: net > 0 ? nextVal : d.codReceived,
+      codReceivedAt: net > 0 && nextVal ? today : d.codReceivedAt,
+      feePaid: net < 0 ? nextVal : d.feePaid,
+      feePaidAt: net < 0 && nextVal ? today : d.feePaidAt
     });
     deliveries = await DeliveryStore.getAll();
     renderTable();
-    showToast(nextVal ? 'Deli ခ ရှင်းပြီးအဖြစ် မှတ်သားပြီးပါပြီ' : 'Deli ခ မရှင်းသေးအဖြစ် ပြန်ပြောင်းပြီးပါပြီ');
+    if (net > 0) {
+      showToast(nextVal ? 'Deli ဆီက ငွေရပြီးအဖြစ် မှတ်သားပြီးပါပြီ' : 'မရသေးအဖြစ် ပြန်ပြောင်းပြီးပါပြီ');
+    } else {
+      showToast(nextVal ? 'Deli ကို ငွေပေးပြီးအဖြစ် မှတ်သားပြီးပါပြီ' : 'မပေးသေးအဖြစ် ပြန်ပြောင်းပြီးပါပြီ');
+    }
   }
 
   async function deleteDelivery(id) {
@@ -525,29 +594,35 @@
     const headers = [
       'ID', 'Invoice', 'TrackingNo', 'HandedDate', 'DaysElapsed', 'Overdue_7d',
       'Carrier', 'City', 'Customer', 'Phone', 'Address', 'Items',
-      'Status', 'COD_Amount', 'COD_Received', 'Deli_Fee', 'Fee_Paid', 'Complaint'
+      'Status', 'Prepaid', 'COD_Amount', 'Customer_Deli_Fee', 'Actual_Deli_Fee',
+      'Net_Settlement', 'Settled', 'Complaint'
     ];
 
-    const rows = filtered.map(d => [
-      d.id,
-      d.orderId || '',
-      d.trackingNo || '',
-      d.handedDate || '',
-      DeliveryStore.getDaysSince(d.handedDate),
-      DeliveryStore.isOverdue(d) ? 'YES' : 'NO',
-      d.carrier || '',
-      d.deliveryCity || '',
-      d.customerName || '',
-      d.customerPhone || '',
-      d.customerAddress || '',
-      d.itemsSummary || '',
-      STATUS_META[d.status]?.text || d.status,
-      d.codAmount || 0,
-      d.codAmount > 0 ? (d.codReceived ? 'COD Received' : 'COD Pending') : 'Paid',
-      d.deliFee || 0,
-      d.deliFee > 0 ? (d.feePaid ? 'Paid' : 'Unpaid') : 'None',
-      d.complaint || ''
-    ]);
+    const rows = filtered.map(d => {
+      const net = getNet(d);
+      return [
+        d.id,
+        d.orderId || '',
+        d.trackingNo || '',
+        d.handedDate || '',
+        DeliveryStore.getDaysSince(d.handedDate),
+        DeliveryStore.isOverdue(d) ? 'YES' : 'NO',
+        d.carrier || '',
+        d.deliveryCity || '',
+        d.customerName || '',
+        d.customerPhone || '',
+        d.customerAddress || '',
+        d.itemsSummary || '',
+        STATUS_META[d.status]?.text || d.status,
+        d.paidNow || 0,
+        d.codAmount || 0,
+        d.customerDeliFee || 0,
+        d.deliFee || 0,
+        net,
+        net === 0 ? 'Balanced' : (d.settled ? 'Settled' : 'Unsettled'),
+        d.complaint || ''
+      ];
+    });
 
     const csvContent = '\uFEFF' + [headers, ...rows]
       .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
@@ -586,7 +661,7 @@
       renderTable();
     });
 
-    // Carrier Summary Strip Click (filter by carrier)
+    // Carrier Summary Strip Click
     els.carrierSummaryStrip.addEventListener('click', (e) => {
       const pill = e.target.closest('.carrier-summary-pill');
       if (!pill) return;
@@ -609,8 +684,7 @@
       const id = tr.dataset.deliId;
       const action = btn.dataset.deliAction;
 
-      if (action === 'toggle-cod') toggleCod(id);
-      else if (action === 'toggle-fee') toggleFee(id);
+      if (action === 'toggle-settled') toggleSettled(id);
       else if (action === 'tracking') openEditModal(id, 'tracking');
       else if (action === 'edit-fee') openEditModal(id, 'fee');
       else if (action === 'edit') openEditModal(id, '');
@@ -625,10 +699,22 @@
       handleStatusChange(tr.dataset.deliId, e.target.value);
     });
 
+    // Modal live Net preview
+    [els.fCod, els.fFee, els.fStatus].forEach(el => {
+      el?.addEventListener('input', updateModalNetPreview);
+      el?.addEventListener('change', updateModalNetPreview);
+    });
+
     // Modal Form Submit
     els.form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = els.editId.value;
+      const codVal = Math.max(0, Number(els.fCod.value) || 0);
+      const custFeeVal = Math.max(0, Number(els.fCustFee.value) || 0);
+      const actualFeeVal = Math.max(0, Number(els.fFee.value) || 0);
+      const stVal = els.fStatus.value;
+      const net = stVal === 'returned' ? -actualFeeVal : (codVal - actualFeeVal);
+
       const payload = {
         carrier: els.fCarrier.value.trim() || 'ကိုယ်ပိုင်ကား',
         handedDate: els.fDate.value || getLocalTodayIso(),
@@ -639,11 +725,11 @@
         deliveryCity: els.fCity.value.trim(),
         customerAddress: els.fAddress.value.trim(),
         itemsSummary: els.fItemsSummary.value.trim(),
-        status: els.fStatus.value,
-        codAmount: Math.max(0, Number(els.fCod.value) || 0),
-        codReceived: els.fCodReceived.checked,
-        deliFee: Math.max(0, Number(els.fFee.value) || 0),
-        feePaid: els.fFeePaid.checked,
+        status: stVal,
+        codAmount: codVal,
+        customerDeliFee: custFeeVal,
+        deliFee: actualFeeVal,
+        settled: net === 0 ? true : els.fSettled.checked,
         complaint: els.fComplaint.value.trim()
       };
 

@@ -1,7 +1,12 @@
 /**
  * =========================================================
  * POS CHECKOUT CONTROLLER (pos.js)
- * Supports Simple & Variant Products + Direct Delivery Dropdown Linking
+ * - Shop Mode: Walk-in Cash/Digital checkout (no deli fee clutter)
+ * - Online / Delivery Mode:
+ *     Grand Total = Items - Discount + Customer Deli Fee + Extra
+ *     COD = Grand Total - Paid Now (supports Full COD, Full Paid,
+ *     Items Paid + Deli COD, and Deposit + Remaining COD)
+ * - Global Bluetooth Barcode Scanner (no input focus required)
  * =========================================================
  */
 (function () {
@@ -17,9 +22,9 @@
   let extraCharges = []; // { id, label, amount }
   let discountType = 'mmk';
   let paymentMethod = 'Cash';
+  let onlinePayPreset = 'cod_full'; // 'cod_full' | 'items_paid' | 'full_paid' | 'custom'
   let activeVariantProduct = null;
   let receivedManuallyEdited = false;
-  let deliCodManuallyEdited = false;
   let toastTimer = null;
 
   const els = {
@@ -34,6 +39,7 @@
     txtSubtotal: document.getElementById('txtSubtotal'),
     discountTypeToggle: document.getElementById('discountTypeToggle'),
     inputDiscount: document.getElementById('inputDiscount'),
+    cartDeliveryRow: document.getElementById('cartDeliveryRow'),
     inputDelivery: document.getElementById('inputDelivery'),
     extraChargesList: document.getElementById('extraChargesList'),
     btnAddExtraCharge: document.getElementById('btnAddExtraCharge'),
@@ -57,13 +63,22 @@
     posDeliBox: document.getElementById('posDeliBox'),
     posDeliPayBadge: document.getElementById('posDeliPayBadge'),
     posPayModeBadge: document.getElementById('posPayModeBadge'),
-    posDeliCod: document.getElementById('posDeliCod'),
-    btnCodZero: document.getElementById('btnCodZero'),
-    btnCodFull: document.getElementById('btnCodFull'),
 
+    onlinePayPanel: document.getElementById('onlinePayPanel'),
+    onlinePayPresets: document.getElementById('onlinePayPresets'),
+    inputPaidNow: document.getElementById('inputPaidNow'),
+    codReadoutBox: document.getElementById('codReadoutBox'),
+    codReadoutLabel: document.getElementById('codReadoutLabel'),
+    txtCodReadout: document.getElementById('txtCodReadout'),
+    codOnlyHint: document.getElementById('codOnlyHint'),
+
+    paymentMethodWrap: document.getElementById('paymentMethodWrap'),
+    prepaidMethodLabel: document.getElementById('prepaidMethodLabel'),
     paymentMethodGrid: document.getElementById('paymentMethodGrid'),
     txRefGroup: document.getElementById('txRefGroup'),
     inputTxRef: document.getElementById('inputTxRef'),
+
+    shopCashCalcBlock: document.getElementById('shopCashCalcBlock'),
     inputReceived: document.getElementById('inputReceived'),
     txtChange: document.getElementById('txtChange'),
     btnCheckout: document.getElementById('btnCheckout'),
@@ -145,6 +160,10 @@
     return variantId ? `${productId}__${variantId}` : productId;
   }
 
+  function getActiveChannel() {
+    return window.AppSession ? window.AppSession.getChannel() : 'shop';
+  }
+
   function getSelectedDeliveryCity() {
     if (!els.deliveryCity) return '';
     if (els.deliveryCity.value === CUSTOM_VAL) {
@@ -165,11 +184,27 @@
     return Boolean(els.deliCarrierSelect && els.deliCarrierSelect.value !== '');
   }
 
+  function isSplitPaymentMode() {
+    return getActiveChannel() === 'online' || isDeliverySelected();
+  }
+
+  function selectPaymentMethod(method) {
+    paymentMethod = method;
+    els.paymentMethodGrid.querySelectorAll('.pay-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.method === method);
+    });
+    els.txRefGroup.classList.toggle('hidden', !DIGITAL_PAYMENTS.includes(paymentMethod));
+  }
+
+  function updatePresetButtonsUI() {
+    if (!els.onlinePayPresets) return;
+    els.onlinePayPresets.querySelectorAll('.pay-preset-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === onlinePayPreset);
+    });
+  }
 
   /* =======================================================
      COLLAPSIBLE CUSTOMER CARD & CHANNEL-AWARE LAYOUT
-     - Shop mode: Customer card collapsed under Cart
-     - Online mode: Customer card auto-expanded BEFORE Cart (and top on mobile)
      ======================================================= */
   function setCustomerCardOpen(isOpen) {
     if (!els.customerCard || !els.customerCardBody || !els.btnToggleCustomerCard) return;
@@ -187,7 +222,7 @@
     );
   }
 
-  function updateCustomerSummary() {
+  function updateCustomerSummary(latestTotals = null) {
     if (!els.custSummaryText || !els.customerCard) return;
     const parts = [];
     const name = els.custName.value.trim();
@@ -199,8 +234,14 @@
     else if (phone) parts.push(phone);
     if (city) parts.push(city);
     if (carrier) {
-      const codVal = Math.max(0, Number(els.posDeliCod.value) || 0);
-      parts.push(`${carrier} (${codVal > 0 ? 'COD' : 'Paid'})`);
+      if (latestTotals) {
+        const tag = latestTotals.codAmount > 0
+          ? (latestTotals.paidNow > 0 ? 'တစ်ဝက် COD' : 'COD')
+          : 'Paid';
+        parts.push(`${carrier} (${tag})`);
+      } else {
+        parts.push(carrier);
+      }
     }
 
     const hasData = parts.length > 0;
@@ -209,7 +250,7 @@
     if (hasData) {
       els.custSummaryText.textContent = parts.join(' · ');
     } else {
-      const isOnline = window.AppSession && window.AppSession.getChannel() === 'online';
+      const isOnline = getActiveChannel() === 'online';
       els.custSummaryText.textContent = isOnline
         ? 'အွန်လိုင်းဝယ်သူ အချက်အလက် ထည့်ရန်'
         : 'လိုအပ်မှ နှိပ်ထည့်ရန်';
@@ -221,6 +262,10 @@
     document.body.classList.toggle('channel-online', isOnline);
     document.body.classList.toggle('channel-shop', !isOnline);
 
+    if (!isOnline && !isDeliverySelected()) {
+      els.inputDelivery.value = 0;
+    }
+
     if (forceResetOpen) {
       if (isOnline) {
         setCustomerCardOpen(true);
@@ -228,7 +273,17 @@
         setCustomerCardOpen(hasCustomerOrDeliveryData());
       }
     }
-    updateCustomerSummary();
+
+    if (isOnline) {
+      // In Online mode, default prepaid method to KBZ Pay if still on Cash
+      if (paymentMethod === 'Cash') {
+        selectPaymentMethod('KBZ Pay');
+      }
+    } else if (!isDeliverySelected()) {
+      selectPaymentMethod('Cash');
+    }
+
+    renderTotalsOnly();
   }
 
   /* =======================================================
@@ -237,7 +292,6 @@
   async function loadDeliveryDropdowns() {
     if (!window.DeliveryStore) return;
 
-    // Cities
     const cities = await DeliveryStore.getCities();
     const prevCity = els.deliveryCity.value;
     els.deliveryCity.innerHTML =
@@ -248,7 +302,6 @@
       els.deliveryCity.value = prevCity;
     }
 
-    // Carriers
     const carriers = await DeliveryStore.getCarriers();
     const prevCarrier = els.deliCarrierSelect.value;
     els.deliCarrierSelect.innerHTML =
@@ -268,7 +321,9 @@
 
     const active = val !== '';
     els.posDeliBox.classList.toggle('hidden', !active);
-    deliCodManuallyEdited = false;
+    if (!active && getActiveChannel() !== 'online') {
+      els.inputDelivery.value = 0;
+    }
     receivedManuallyEdited = false;
     renderTotalsOnly();
   }
@@ -398,6 +453,9 @@
     }
   }
 
+  /* =======================================================
+     TOTALS & SPLIT PAYMENT (SHOP vs ONLINE/DELIVERY)
+     ======================================================= */
   function calculateTotals() {
     const isWholesale = els.toggleWholesale.checked;
     let subtotal = 0;
@@ -433,48 +491,92 @@
       ? Math.round(subtotal * (Math.min(100, rawDiscount) / 100))
       : Math.min(subtotal, rawDiscount);
 
-    const delivery = Math.max(0, Number(els.inputDelivery.value) || 0);
-    const extraTotal = extraCharges.reduce((sum, ch) => sum + (Math.max(0, Number(ch.amount) || 0)), 0);
-    const grandTotal = Math.max(0, subtotal - discountAmount + delivery + extraTotal);
+    const splitMode = isSplitPaymentMode();
+    els.cartDeliveryRow?.classList.toggle('hidden', !splitMode);
 
-    const deliActive = isDeliverySelected();
-    const isPrepaidMethod = DIGITAL_PAYMENTS.includes(paymentMethod) || paymentMethod === 'Card';
+    const delivery = splitMode ? Math.max(0, Number(els.inputDelivery.value) || 0) : 0;
+    const extraTotal = extraCharges.reduce((sum, ch) => sum + (Math.max(0, Number(ch.amount) || 0)), 0);
+    const itemsNet = Math.max(0, subtotal - discountAmount + extraTotal);
+    const grandTotal = Math.max(0, itemsNet + delivery);
+
+    let paidNow = grandTotal;
     let codAmount = 0;
 
-    if (deliActive) {
-      if (!deliCodManuallyEdited) {
-        els.posDeliCod.value = isPrepaidMethod ? 0 : grandTotal;
-      }
-      codAmount = Math.max(0, Number(els.posDeliCod.value) || 0);
+    if (splitMode) {
+      els.onlinePayPanel?.classList.remove('hidden');
+      els.shopCashCalcBlock?.classList.add('hidden');
 
-      // Update live COD vs Paid status badges
-      const isCod = codAmount > 0;
-      const badgeText = isCod ? 'Cash on Delivery' : 'Paid (ပေးပြီး)';
+      if (onlinePayPreset === 'cod_full') {
+        paidNow = 0;
+        if (document.activeElement !== els.inputPaidNow) els.inputPaidNow.value = 0;
+      } else if (onlinePayPreset === 'items_paid') {
+        paidNow = itemsNet;
+        if (document.activeElement !== els.inputPaidNow) els.inputPaidNow.value = itemsNet;
+      } else if (onlinePayPreset === 'full_paid') {
+        paidNow = grandTotal;
+        if (document.activeElement !== els.inputPaidNow) els.inputPaidNow.value = grandTotal;
+      } else {
+        paidNow = Math.min(grandTotal, Math.max(0, Number(els.inputPaidNow.value) || 0));
+      }
+
+      codAmount = Math.max(0, grandTotal - paidNow);
+
+      // Show/Hide Payment Method Grid depending on whether there is a prepaid amount
+      const hasPrepaid = paidNow > 0;
+      els.paymentMethodWrap?.classList.toggle('hidden', !hasPrepaid);
+      els.prepaidMethodLabel?.classList.toggle('hidden', !hasPrepaid);
+      els.codOnlyHint?.classList.toggle('hidden', hasPrepaid);
+
+      // Badge text & colors
+      let badgeText = 'Cash on Delivery';
+      let badgeCls = 'badge-cod';
+      if (codAmount <= 0) {
+        badgeText = 'Paid (ပေးပြီး)';
+        badgeCls = 'badge-paid';
+      } else if (paidNow > 0) {
+        badgeText = paidNow === itemsNet && delivery > 0
+          ? 'ပစ္စည်းဖိုး Paid · ပို့ခ COD'
+          : 'စရန် Paid · ကျန် COD';
+        badgeCls = 'badge-partial';
+      }
+
       if (els.posDeliPayBadge) {
         els.posDeliPayBadge.textContent = badgeText;
-        els.posDeliPayBadge.className = 'deli-pay-badge ' + (isCod ? 'badge-cod' : 'badge-paid');
+        els.posDeliPayBadge.className = 'deli-pay-badge ' + badgeCls;
       }
       if (els.posPayModeBadge) {
         els.posPayModeBadge.textContent = badgeText;
-        els.posPayModeBadge.className = 'deli-pay-badge ' + (isCod ? 'badge-cod' : 'badge-paid');
+        els.posPayModeBadge.className = 'deli-pay-badge ' + badgeCls;
       }
 
-      // Auto-fill Received: if COD > 0, shop receives (grandTotal - codAmount); if Paid (COD == 0), shop receives grandTotal
-      if (!receivedManuallyEdited) {
-        els.inputReceived.value = isCod ? Math.max(0, grandTotal - codAmount) : grandTotal;
+      if (els.codReadoutBox) {
+        els.codReadoutBox.classList.toggle('is-cod', codAmount > 0);
+        els.codReadoutBox.classList.toggle('is-paid', codAmount <= 0);
+      }
+      if (els.codReadoutLabel) {
+        els.codReadoutLabel.textContent = codAmount > 0 ? 'Deli ကောက်ရမည့် COD' : 'COD ငွေကောက် (ပေးပြီး)';
+      }
+      if (els.txtCodReadout) {
+        els.txtCodReadout.textContent = formatMMK(codAmount);
       }
     } else {
-      if (els.posPayModeBadge) {
-        els.posPayModeBadge.classList.add('hidden');
-      }
+      // Shop walk-in mode
+      els.onlinePayPanel?.classList.add('hidden');
+      els.paymentMethodWrap?.classList.remove('hidden');
+      els.prepaidMethodLabel?.classList.add('hidden');
+      els.shopCashCalcBlock?.classList.remove('hidden');
+      els.posPayModeBadge?.classList.add('hidden');
+
+      paidNow = paymentMethod === 'Credit' ? 0 : grandTotal;
+      codAmount = 0;
+
       if (!receivedManuallyEdited) {
         els.inputReceived.value = grandTotal;
       }
     }
 
-    const received = Math.max(0, Number(els.inputReceived.value) || 0);
-    const expectedNow = deliActive && codAmount > 0 ? Math.max(0, grandTotal - codAmount) : grandTotal;
-    const change = Math.max(0, received - expectedNow);
+    const received = splitMode ? paidNow : Math.max(0, Number(els.inputReceived.value) || 0);
+    const change = splitMode ? 0 : Math.max(0, received - grandTotal);
 
     return {
       detailedItems,
@@ -482,10 +584,13 @@
       discountAmount,
       delivery,
       extraTotal,
+      itemsNet,
       grandTotal,
+      paidNow,
       codAmount,
       received,
-      change
+      change,
+      splitMode
     };
   }
 
@@ -494,7 +599,8 @@
     els.txtSubtotal.textContent = formatMMK(t.subtotal);
     els.txtGrandTotal.textContent = formatMMK(t.grandTotal);
     els.txtChange.textContent = formatMMK(t.change);
-    updateCustomerSummary();
+    updatePresetButtonsUI();
+    updateCustomerSummary(t);
   }
 
   function renderCart(focusNoteForKey = null) {
@@ -619,6 +725,8 @@
     receivedManuallyEdited = false;
     els.inputReceived.value = 0;
     els.inputTxRef.value = '';
+    onlinePayPreset = 'cod_full';
+    els.inputPaidNow.value = 0;
 
     els.savedCustomerSelect.value = '';
     els.custName.value = '';
@@ -633,14 +741,10 @@
     els.deliCarrierCustom.value = '';
     els.deliCarrierCustom.classList.add('hidden');
     els.posDeliBox.classList.add('hidden');
-    if (els.posPayModeBadge) els.posPayModeBadge.classList.add('hidden');
-    els.posDeliCod.value = 0;
-    deliCodManuallyEdited = false;
 
     renderExtraCharges();
     renderCart();
-    const curChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
-    applyChannelLayout(curChannel, true);
+    applyChannelLayout(getActiveChannel(), true);
   }
 
   /* =======================================================
@@ -662,17 +766,21 @@
       return;
     }
 
-    const activeChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
+    const activeChannel = getActiveChannel();
     const activeRole = window.AppSession ? window.AppSession.getRole() : 'admin';
 
     let finalPaymentMethod = paymentMethod;
     let paymentStatus = paymentMethod === 'Credit' ? 'unpaid' : 'paid';
-    const codVal = chosenCarrier ? Math.max(0, Number(els.posDeliCod.value) || 0) : 0;
+    let paidMethod = t.paidNow > 0 ? paymentMethod : '';
 
-    if (chosenCarrier) {
-      if (codVal > 0) {
+    if (t.splitMode) {
+      if (t.codAmount > 0 && t.paidNow > 0) {
+        finalPaymentMethod = `${paymentMethod} + COD`;
+        paymentStatus = 'partial_cod';
+      } else if (t.codAmount > 0) {
         finalPaymentMethod = 'Cash on Delivery';
         paymentStatus = 'cod';
+        paidMethod = '';
       } else {
         finalPaymentMethod = `${paymentMethod} (Paid)`;
         paymentStatus = 'paid';
@@ -687,9 +795,11 @@
       isPending: false,
       status: 'completed',
       paymentMethod: finalPaymentMethod,
+      paidMethod,
       paymentStatus,
-      codAmount: codVal,
-      txRef: els.inputTxRef.value.trim(),
+      paidNow: t.paidNow,
+      codAmount: t.codAmount,
+      txRef: t.paidNow > 0 ? els.inputTxRef.value.trim() : '',
       deliveryCity: chosenCity,
       deliveryCarrier: chosenCarrier,
       customer: {
@@ -718,12 +828,14 @@
     const savedOrder = await OrderStore.add(orderPayload);
     products = await ProductStore.deductStock(cart);
 
-    // Only create a Delivery record when a Delivery carrier is selected
+    // Create a Delivery record ONLY when a Delivery carrier is selected
     let savedDelivery = null;
     if (chosenCarrier && window.DeliveryStore) {
       const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
-      const feeVal = isOwnCar ? 0 : Math.max(0, Number(orderPayload.delivery) || 0);
+      const customerDeliFee = Math.max(0, Number(orderPayload.delivery) || 0);
+      const actualDeliFee = isOwnCar ? 0 : customerDeliFee;
       const itemsSummary = orderPayload.items.map(i => `${i.name} × ${i.qty}`).join(', ');
+      const net = t.codAmount - actualDeliFee;
 
       savedDelivery = await DeliveryStore.add({
         orderId: savedOrder.id,
@@ -736,10 +848,12 @@
         customerAddress: orderPayload.customer.note,
         itemsSummary,
         items: orderPayload.items,
-        codAmount: codVal,
-        codReceived: false,
-        deliFee: feeVal,
-        feePaid: false,
+        paidNow: t.paidNow,
+        paidMethod,
+        codAmount: t.codAmount,
+        customerDeliFee,
+        deliFee: actualDeliFee,
+        settled: net === 0,
         status: 'handed'
       });
       await loadDeliveryDropdowns();
@@ -775,8 +889,8 @@
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(order.saleDate))}</span></div>
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
         ${order.deliveryCity ? `<div class="receipt-row"><span>ပို့ရန်မြို့</span><span>${escapeHtml(order.deliveryCity)}</span></div>` : ''}
-        ${deliveryRec ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(deliveryRec.carrier)}${deliveryRec.codAmount > 0 ? ' (COD: ' + formatMMK(deliveryRec.codAmount) + ')' : ' (Paid - ပေးပြီး)'}</span></div>` : ''}
-        <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}</span></div>
+        ${deliveryRec ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(deliveryRec.carrier)}</span></div>` : ''}
+        <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}${order.txRef ? ' (#' + escapeHtml(order.txRef) + ')' : ''}</span></div>
         ${order.customer.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}</span></div>` : ''}
         ${order.customer.note ? `<div class="receipt-row"><span>လိပ်စာ/မှတ်ချက်</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}
         <div class="receipt-divider"></div>
@@ -789,7 +903,10 @@
           <span>စုစုပေါင်း</span>
           <span>${formatMMK(order.grandTotal)}</span>
         </div>
-        ${order.received > 0 ? `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>` : ''}
+        ${order.codAmount > 0 ? `
+          ${order.paidNow > 0 ? `<div class="receipt-row"><span>ကြိုရှင်းပြီး (${escapeHtml(order.paidMethod || '')})</span><span>${formatMMK(order.paidNow)}</span></div>` : ''}
+          <div class="receipt-row"><span>Deli ကောက်ရမည့် COD</span><strong>${formatMMK(order.codAmount)}</strong></div>
+        ` : (order.received > 0 ? `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>` : '')}
       </div>
     `;
     openModal('receiptModal');
@@ -982,15 +1099,33 @@
     });
 
     els.inputDiscount.addEventListener('input', renderTotalsOnly);
-
+    els.inputDelivery.addEventListener('focus', () => els.inputDelivery.select());
     els.inputDelivery.addEventListener('input', renderTotalsOnly);
 
-    els.inputReceived.addEventListener('focus', () => {
-      els.inputReceived.select();
-    });
-
+    els.inputReceived.addEventListener('focus', () => els.inputReceived.select());
     els.inputReceived.addEventListener('input', () => {
       receivedManuallyEdited = true;
+      renderTotalsOnly();
+    });
+
+    // Online / Delivery Paid Now Presets & Input
+    els.onlinePayPresets?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pay-preset-btn');
+      if (!btn) return;
+      onlinePayPreset = btn.dataset.preset;
+      if (onlinePayPreset !== 'cod_full' && paymentMethod === 'Cash' && getActiveChannel() === 'online') {
+        selectPaymentMethod('KBZ Pay');
+      }
+      renderTotalsOnly();
+    });
+
+    els.inputPaidNow?.addEventListener('focus', () => els.inputPaidNow.select());
+    els.inputPaidNow?.addEventListener('input', () => {
+      onlinePayPreset = 'custom';
+      const val = Math.max(0, Number(els.inputPaidNow.value) || 0);
+      if (val > 0 && paymentMethod === 'Cash' && getActiveChannel() === 'online') {
+        selectPaymentMethod('KBZ Pay');
+      }
       renderTotalsOnly();
     });
 
@@ -1029,7 +1164,7 @@
     });
 
     [els.custName, els.custPhone, els.deliveryCityCustom, els.deliCarrierCustom].forEach(inp => {
-      inp?.addEventListener('input', updateCustomerSummary);
+      inp?.addEventListener('input', () => updateCustomerSummary());
     });
 
     // Customer Save & Select
@@ -1069,43 +1204,11 @@
     // Delivery Carrier Dropdown
     els.deliCarrierSelect.addEventListener('change', syncDeliveryBoxVisibility);
 
-    els.posDeliCod.addEventListener('focus', () => {
-      els.posDeliCod.select();
-    });
-
-    els.posDeliCod.addEventListener('input', () => {
-      deliCodManuallyEdited = true;
-      receivedManuallyEdited = false;
-      renderTotalsOnly();
-    });
-
-
-    els.btnCodZero.addEventListener('click', () => {
-      deliCodManuallyEdited = true;
-      receivedManuallyEdited = false;
-      els.posDeliCod.value = 0;
-      renderTotalsOnly();
-    });
-
-    els.btnCodFull.addEventListener('click', () => {
-      deliCodManuallyEdited = false;
-      receivedManuallyEdited = false;
-      renderTotalsOnly();
-    });
-
-    // Payment Method
+    // Payment Method Grid
     els.paymentMethodGrid.addEventListener('click', (e) => {
       const btn = e.target.closest('.pay-btn');
       if (!btn) return;
-      paymentMethod = btn.dataset.method;
-      els.paymentMethodGrid.querySelectorAll('.pay-btn').forEach(b => {
-        b.classList.toggle('active', b === btn);
-      });
-      els.txRefGroup.classList.toggle('hidden', !DIGITAL_PAYMENTS.includes(paymentMethod));
-      if (isDeliverySelected()) {
-        deliCodManuallyEdited = false;
-        receivedManuallyEdited = false;
-      }
+      selectPaymentMethod(btn.dataset.method);
       renderTotalsOnly();
     });
 
@@ -1135,6 +1238,9 @@
         customerNote: els.custNote.value.trim(),
         deliveryCity: getSelectedDeliveryCity(),
         deliveryCarrier: getSelectedDeliveryCarrier(),
+        delivery: t.delivery,
+        paidNow: t.paidNow,
+        onlinePayPreset,
         isWholesale: els.toggleWholesale.checked,
         grandTotal: t.grandTotal
       });
@@ -1163,7 +1269,10 @@
         els.custName.value = h.customerName || '';
         els.custPhone.value = h.customerPhone || '';
         els.custNote.value = h.customerNote || '';
+        els.inputDelivery.value = h.delivery || 0;
         els.toggleWholesale.checked = Boolean(h.isWholesale);
+        onlinePayPreset = h.onlinePayPreset || 'cod_full';
+        els.inputPaidNow.value = h.paidNow || 0;
 
         if (h.deliveryCity) {
           const hasCityOpt = [...els.deliveryCity.options].some(o => o.value === h.deliveryCity);
@@ -1194,7 +1303,6 @@
         renderCatalog();
         receivedManuallyEdited = false;
         renderCart();
-        updateCustomerSummary();
         closeModal('heldModal');
         showToast('ဘောင်ချာ ပြန်ယူပြီးပါပြီ');
       } else if (btn.dataset.heldAction === 'delete') {
@@ -1232,8 +1340,7 @@
     updateHeldBadge();
     renderCatalog();
     renderCart();
-    const initialChannel = window.AppSession ? window.AppSession.getChannel() : 'shop';
-    applyChannelLayout(initialChannel, true);
+    applyChannelLayout(getActiveChannel(), true);
   }
 
   document.addEventListener('DOMContentLoaded', init);

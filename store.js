@@ -429,12 +429,36 @@
 
   function normalizeOrder(o) {
     const status = o.status || (o.isPending ? 'pending' : 'completed');
+    const grandTotal = Math.max(0, Number(o.grandTotal) || 0);
+    const codAmount = Math.max(0, Number(o.codAmount) || 0);
+    let paidNow;
+    if (o.paidNow !== undefined && o.paidNow !== null) {
+      paidNow = Math.max(0, Number(o.paidNow) || 0);
+    } else if (o.paymentStatus === 'cod' || o.paymentMethod === 'Cash on Delivery') {
+      paidNow = Math.max(0, grandTotal - (codAmount || grandTotal));
+    } else if (o.paymentMethod === 'Credit' || status === 'pending') {
+      paidNow = 0;
+    } else {
+      paidNow = grandTotal;
+    }
+    let paymentStatus = o.paymentStatus;
+    if (!paymentStatus) {
+      if (codAmount > 0 && paidNow > 0) paymentStatus = 'partial_cod';
+      else if (codAmount > 0) paymentStatus = 'cod';
+      else if (o.paymentMethod === 'Credit' || status === 'pending') paymentStatus = 'unpaid';
+      else paymentStatus = 'paid';
+    }
     return {
       ...o,
       status,
       isPending: status === 'pending',
       channel: o.channel === 'online' ? 'online' : 'shop',
       soldByRole: o.soldByRole === 'staff' ? 'staff' : 'admin',
+      grandTotal,
+      paidNow,
+      codAmount,
+      paymentStatus,
+      paidMethod: String(o.paidMethod || (paidNow > 0 ? (o.paymentMethod || 'Cash') : '')).trim(),
       customer: o.customer || { name: '', phone: '', note: '' },
       items: Array.isArray(o.items) ? o.items : []
     };
@@ -514,11 +538,38 @@
     return Math.max(0, Math.floor((today - start) / (1000 * 60 * 60 * 24)));
   }
 
+  function calcNetSettlement(d) {
+    if (!d) return 0;
+    const cod = Math.max(0, Number(d.codAmount) || 0);
+    const actualFee = Math.max(0, Number(d.deliFee) || 0);
+    if (d.status === 'returned') {
+      return -actualFee;
+    }
+    return cod - actualFee;
+  }
+
   function normalizeDelivery(d) {
     const validStatuses = ['handed', 'delivering', 'delivered', 'returned'];
     const status = validStatuses.includes(d.status) ? d.status : 'handed';
     const codAmount = Math.max(0, Number(d.codAmount) || 0);
     const deliFee = Math.max(0, Number(d.deliFee) || 0);
+    const customerDeliFee = d.customerDeliFee !== undefined
+      ? Math.max(0, Number(d.customerDeliFee) || 0)
+      : deliFee;
+    const paidNow = Math.max(0, Number(d.paidNow) || 0);
+    const net = status === 'returned' ? -deliFee : (codAmount - deliFee);
+
+    let settled;
+    if (d.settled !== undefined) {
+      settled = Boolean(d.settled);
+    } else if (net > 0) {
+      settled = Boolean(d.codReceived);
+    } else if (net < 0) {
+      settled = Boolean(d.feePaid);
+    } else {
+      settled = true;
+    }
+
     return {
       id: d.id || ('DEL-' + Date.now().toString().slice(-6) + Math.floor(Math.random() * 10)),
       orderId: String(d.orderId || '').trim(),
@@ -531,11 +582,16 @@
       customerAddress: String(d.customerAddress || '').trim(),
       itemsSummary: String(d.itemsSummary || '').trim(),
       items: Array.isArray(d.items) ? d.items : [],
+      paidNow,
+      paidMethod: String(d.paidMethod || '').trim(),
       codAmount,
-      codReceived: codAmount > 0 ? Boolean(d.codReceived) : false,
-      codReceivedAt: d.codReceivedAt || '',
+      customerDeliFee,
       deliFee,
-      feePaid: deliFee > 0 ? Boolean(d.feePaid) : false,
+      settled,
+      settledAt: d.settledAt || d.codReceivedAt || d.feePaidAt || '',
+      codReceived: net > 0 ? settled : Boolean(d.codReceived),
+      codReceivedAt: d.codReceivedAt || '',
+      feePaid: net < 0 ? settled : Boolean(d.feePaid),
       feePaidAt: d.feePaidAt || '',
       status,
       stockRestored: Boolean(d.stockRestored),
@@ -549,6 +605,8 @@
     OVERDUE_DAYS,
 
     getDaysSince: calcDaysSince,
+
+    getNetSettlement: calcNetSettlement,
 
     isOverdue(delivery) {
       if (!delivery) return false;
