@@ -4918,3 +4918,34 @@ body.role-staff .admin-only-row {
     display: flex;
   }
 }
+
+
+/* Clean Delivery Page Polish (Matches Orders Simplicity) */
+.mt-4 { margin-top: 4px; }
+
+.deli-table {
+  min-width: 820px;
+}
+
+.deli-kpi-compact .metric-card {
+  min-height: 108px;
+  padding: 13px 13px;
+  gap: 6px;
+}
+
+@media (max-width: 767px) {
+  .deli-kpi-compact {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .deli-kpi-compact .metric-card {
+    min-height: 96px;
+    padding: 11px 12px;
+    border-radius: 16px;
+  }
+
+  .deli-kpi-compact .metric-value {
+    font-size: 15.5px;
+  }
+}

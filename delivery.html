@@ -12,35 +12,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=19" />
-  <script src="sidebar.js?v=19" defer></script>
-  <script src="store.js?v=19" defer></script>
-  <script src="delivery.js?v=19" defer></script>
+  <link rel="stylesheet" href="style.css?v=26" />
+  <script src="sidebar.js?v=26" defer></script>
+  <script src="store.js?v=26" defer></script>
+  <script src="delivery.js?v=26" defer></script>
 </head>
 <body data-page="delivery">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
   <header class="top-nav" id="appTopNav"></header>
 
   <main class="container">
-    <!-- Header -->
+    <!-- Clean Header (Matches Orders Page) -->
     <header class="page-header">
       <div>
-        <div class="dash-eyebrow">အရောင်း · ပို့ဆောင်ရေး</div>
         <h1 class="page-title">Delivery များ</h1>
-        <p class="page-subtitle">Deli အပ်ထားသော ပါဆယ်များ၊ အသားတင် COD − Deli ခ ငွေရှင်းစာရင်း နှင့် ရက်ကြာ Complaint။</p>
+        <p class="page-subtitle">ပါဆယ်အခြေအနေ၊ COD − Deli ခ အသားတင်ငွေရှင်း နှင့် Complaint။</p>
       </div>
-      <button class="btn-primary" id="btnAddDelivery" type="button">
-        <span>+</span>
-        <span>ပါဆယ်အသစ်ထည့်</span>
-      </button>
     </header>
 
-    <!-- 4 KPI Cards (Net Settlement Based) -->
-    <section class="cust-kpi-grid">
-      <!-- 1. Net Receivable from Carriers (Dark Green) -->
+    <!-- 4 Compact Essential KPI Cards -->
+    <section class="cust-kpi-grid deli-kpi-compact">
+      <!-- 1. Net Receivable from Carriers -->
       <article class="metric-card metric-dark">
         <div class="metric-top">
-          <span class="metric-label">Deli ဆီက ပြန်ရရန် (Net)</span>
+          <span class="metric-label">Deli ဆီက ရရန် (Net)</span>
           <span class="metric-badge-icon badge-dark">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="20" height="14" rx="2"></rect>
@@ -52,7 +47,7 @@
         <div class="metric-sub" id="subNetReceivable">မရသေး 0 ပါဆယ်</div>
       </article>
 
-      <!-- 2. Net Payable to Carriers (Peach) -->
+      <!-- 2. Net Payable to Carriers -->
       <article class="metric-card metric-peach">
         <div class="metric-top">
           <span class="metric-label">Deli ကို ပေးရန် (Net)</span>
@@ -103,9 +98,27 @@
     <!-- Per-Carrier Net Settlement Summary Strip -->
     <section class="carrier-summary-strip hidden" id="carrierSummaryStrip"></section>
 
-    <!-- Filter Toolbar -->
-    <section class="card toolbar-card">
-      <div class="orders-filter-stack">
+    <!-- Filter Toolbar (Collapsible on Mobile just like Orders, Always Open on Tablet/Desktop) -->
+    <section class="card toolbar-card orders-filter-card" id="deliFilterCard">
+      <button type="button" class="orders-filter-toggle" id="btnToggleDeliFilter" aria-expanded="false">
+        <div class="orders-filter-toggle-left">
+          <span class="orders-filter-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <div class="orders-filter-toggle-text">
+            <span class="orders-filter-toggle-title">ရှာဖွေ / စစ်ထုတ်ရန်</span>
+            <span class="orders-filter-summary" id="deliFilterSummary">အားလုံး</span>
+          </div>
+        </div>
+        <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+
+      <div class="orders-filter-stack" id="deliFilterBody">
         <!-- Search -->
         <div class="search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -125,7 +138,7 @@
           <button type="button" class="deli-chip" data-qfilter="complaint">Complaint ရှိ</button>
         </div>
 
-        <!-- Dropdowns & Date Filter -->
+        <!-- Dropdowns & CSV Export -->
         <div class="deli-filter-grid">
           <div class="select-wrap order-filter-select">
             <select id="deliCarrierFilter" class="pill-select full-width">
@@ -167,14 +180,14 @@
     <!-- Delivery Records Table -->
     <section class="card table-card">
       <div class="table-scroll">
-        <table>
+        <table class="deli-table">
           <thead>
             <tr>
-              <th>ပါဆယ် / အပ်သည့်ရက်</th>
+              <th>ရက်စွဲ / ပါဆယ်</th>
               <th>Deli &amp; ဖောက်သည်</th>
-              <th class="text-right">COD / Deli တကယ်ကျခ</th>
+              <th class="text-right">COD / Deli ခ</th>
               <th class="text-right">အသားတင် (Net)</th>
-              <th>အခြေအနေ &amp; Complaint</th>
+              <th>အခြေအနေ</th>
               <th class="text-right">လုပ်ဆောင်ချက်များ</th>
             </tr>
           </thead>
@@ -193,11 +206,11 @@
     </section>
   </main>
 
-  <!-- Add / Edit Delivery & Net Settlement Modal -->
+  <!-- Edit Delivery & Net Settlement Modal -->
   <div class="modal-backdrop" id="deliveryModal">
     <div class="modal-box">
       <div class="modal-header">
-        <h2 class="modal-title" id="deliModalTitle">ပါဆယ်အသစ် ထည့်ရန်</h2>
+        <h2 class="modal-title" id="deliModalTitle">Delivery ပြင်ဆင်ရန်</h2>
         <button class="modal-close" type="button" data-close="deliveryModal">&times;</button>
       </div>
       <form id="deliveryForm">
@@ -222,7 +235,7 @@
                 <input type="text" id="fDeliTracking" class="form-control" placeholder="ဥပမာ- RE-998877" />
               </div>
               <div class="form-group">
-                <label for="fDeliOrderId">ဘောင်ချာနံပါတ် (ရှိလျှင်)</label>
+                <label for="fDeliOrderId">ဘောင်ချာနံပါတ်</label>
                 <input type="text" id="fDeliOrderId" class="form-control" placeholder="ဥပမာ- INV-123456" />
               </div>
             </div>
@@ -255,7 +268,6 @@
               <input type="text" id="fDeliItemsSummary" class="form-control" placeholder="ဥပမာ- ပုဇွန်ခြောက် 10 သားထုပ် × 2" />
             </div>
 
-            <!-- Status -->
             <div class="form-group">
               <label for="fDeliStatus">ပါဆယ် အခြေအနေ</label>
               <select id="fDeliStatus" class="form-control">
