@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=28" />
-  <script src="sidebar.js?v=28" defer></script>
-  <script src="store.js?v=28" defer></script>
-  <script src="printer.js?v=28" defer></script>
-  <script src="settings.js?v=28" defer></script>
+  <link rel="stylesheet" href="style.css?v=29" />
+  <script src="sidebar.js?v=29" defer></script>
+  <script src="store.js?v=29" defer></script>
+  <script src="printer.js?v=29" defer></script>
+  <script src="settings.js?v=29" defer></script>
 </head>
 <body data-page="settings">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -103,6 +103,78 @@
           <div class="form-group">
             <label for="setReceiptFooter">ဘောင်ချာအောက်ခြေ စာသား</label>
             <input type="text" id="setReceiptFooter" class="form-control" placeholder="ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။" />
+          </div>
+
+          <!-- Receipt Logo Size + Header/Body/Total/Footer Font Size & Bold -->
+          <div class="rcpt-style-box">
+            <div class="rcpt-style-head">
+              <span class="section-box-title" style="margin-bottom: 0;">ဘောင်ချာ Logo နှင့် စာလုံးအရွယ်အစား</span>
+              <button type="button" class="pill-btn pill-btn-xs" id="btnResetReceiptStyle">မူလအတိုင်း</button>
+            </div>
+
+            <!-- Logo Size Slider -->
+            <div class="rcpt-logo-slider-row">
+              <div class="rcpt-slider-top">
+                <label for="rangeReceiptLogoSize">Logo အရွယ်အစား</label>
+                <span class="rcpt-size-pill" id="txtReceiptLogoSize">64px</span>
+              </div>
+              <input type="range" id="rangeReceiptLogoSize" class="rcpt-range" min="28" max="140" step="2" value="64" />
+            </div>
+
+            <!-- Font Size & Bold Rows by Section -->
+            <div class="rcpt-font-list">
+              <!-- Header -->
+              <div class="rcpt-font-row">
+                <span class="rcpt-font-label">ခေါင်းစဉ် (Header)</span>
+                <div class="rcpt-font-controls">
+                  <div class="font-stepper">
+                    <button type="button" class="font-step-btn" data-fstep="header" data-delta="-1">−</button>
+                    <span class="font-step-val" id="txtFontHeader">16px</span>
+                    <button type="button" class="font-step-btn" data-fstep="header" data-delta="1">+</button>
+                  </div>
+                  <button type="button" class="bold-toggle-btn active" id="btnBoldHeader" data-fbold="header" title="Bold အဖွင့်/အပိတ်">B</button>
+                </div>
+              </div>
+
+              <!-- Body / Items -->
+              <div class="rcpt-font-row">
+                <span class="rcpt-font-label">ပစ္စည်းစာရင်း (Body)</span>
+                <div class="rcpt-font-controls">
+                  <div class="font-stepper">
+                    <button type="button" class="font-step-btn" data-fstep="body" data-delta="-1">−</button>
+                    <span class="font-step-val" id="txtFontBody">13px</span>
+                    <button type="button" class="font-step-btn" data-fstep="body" data-delta="1">+</button>
+                  </div>
+                  <button type="button" class="bold-toggle-btn" id="btnBoldBody" data-fbold="body" title="Bold အဖွင့်/အပိတ်">B</button>
+                </div>
+              </div>
+
+              <!-- Total -->
+              <div class="rcpt-font-row">
+                <span class="rcpt-font-label">စုစုပေါင်း (Total)</span>
+                <div class="rcpt-font-controls">
+                  <div class="font-stepper">
+                    <button type="button" class="font-step-btn" data-fstep="total" data-delta="-1">−</button>
+                    <span class="font-step-val" id="txtFontTotal">16px</span>
+                    <button type="button" class="font-step-btn" data-fstep="total" data-delta="1">+</button>
+                  </div>
+                  <button type="button" class="bold-toggle-btn active" id="btnBoldTotal" data-fbold="total" title="Bold အဖွင့်/အပိတ်">B</button>
+                </div>
+              </div>
+
+              <!-- Footer -->
+              <div class="rcpt-font-row">
+                <span class="rcpt-font-label">အောက်ခြေ (Footer)</span>
+                <div class="rcpt-font-controls">
+                  <div class="font-stepper">
+                    <button type="button" class="font-step-btn" data-fstep="footer" data-delta="-1">−</button>
+                    <span class="font-step-val" id="txtFontFooter">12px</span>
+                    <button type="button" class="font-step-btn" data-fstep="footer" data-delta="1">+</button>
+                  </div>
+                  <button type="button" class="bold-toggle-btn" id="btnBoldFooter" data-fbold="footer" title="Bold အဖွင့်/အပိတ်">B</button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Live Receipt Header/Logo/Footer Preview -->
@@ -248,6 +320,16 @@
         </div>
 
         <form id="alertsDisplayForm" class="settings-form">
+          <div class="form-group">
+            <label>အရောင်း (POS) ပစ္စည်းပြပုံစံ</label>
+            <div class="segment-control segment-3" id="posLayoutSegment">
+              <button type="button" class="segment-btn active" data-pos-layout="normal">ပုံမှန်အကွက်</button>
+              <button type="button" class="segment-btn" data-pos-layout="compact">အကွက်သေး</button>
+              <button type="button" class="segment-btn" data-pos-layout="list">List ပုံစံ</button>
+            </div>
+            <div class="field-hint">ငွေရှင်းစာမျက်နှာ (POS) ရှိ ကုန်ပစ္စည်းကတ်များ ပြသမည့်ပုံစံ</div>
+          </div>
+
           <div class="form-group">
             <label>မျက်နှာပြင် အရောင် (Theme)</label>
             <div class="segment-control" id="themeSegment">

@@ -5750,3 +5750,474 @@ body.theme-dark .logo-upload-box {
   background-color: #1a231f;
   border-color: var(--border-color);
 }
+
+
+/* =========================================================
+   25. NO PULL-TO-REFRESH, MINI-RAIL SIDEBAR, POS LAYOUTS & RECEIPT TYPOGRAPHY
+   ========================================================= */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+/* Desktop & Landscape iPad Collapsible Icon-Only Sidebar */
+.sb-collapse-btn {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.2s ease;
+}
+
+.sb-collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.sb-collapse-btn svg {
+  width: 17px;
+  height: 17px;
+  transition: transform 0.22s ease;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --sb-mini-width: 74px;
+  }
+
+  .sb-collapse-btn {
+    display: inline-flex;
+  }
+
+  body.has-sidebar {
+    transition: padding-left 0.22s ease;
+  }
+
+  .sb-drawer {
+    transition: width 0.22s ease;
+  }
+
+  body.has-sidebar.sb-collapsed {
+    padding-left: calc(var(--sb-mini-width) + 32px);
+  }
+
+  body.sb-collapsed .sb-drawer {
+    width: var(--sb-mini-width);
+  }
+
+  body.sb-collapsed .sb-header {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 10px;
+  }
+
+  body.sb-collapsed .sb-brand {
+    justify-content: center;
+  }
+
+  body.sb-collapsed .sb-brand-text,
+  body.sb-collapsed .sb-item-label,
+  body.sb-collapsed .sb-section-toggle,
+  body.sb-collapsed .sb-user-meta {
+    display: none;
+  }
+
+  body.sb-collapsed .sb-collapse-btn svg {
+    transform: rotate(180deg);
+  }
+
+  body.sb-collapsed .sb-nav {
+    padding: 12px 10px;
+    gap: 10px;
+  }
+
+  body.sb-collapsed .sb-section {
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  body.sb-collapsed .sb-section:last-child {
+    border-bottom: none;
+  }
+
+  body.sb-collapsed .sb-section.collapsed .sb-section-items {
+    display: flex;
+  }
+
+  body.sb-collapsed .sb-item {
+    justify-content: center;
+    padding: 11px 0;
+    width: 48px;
+    height: 46px;
+    margin: 0 auto;
+    border-radius: 13px;
+  }
+
+  body.sb-collapsed .sb-footer {
+    padding: 12px 10px;
+  }
+
+  body.sb-collapsed .sb-user {
+    justify-content: center;
+  }
+}
+
+/* POS Item Card Inner Wrappers + 3 Display Modes (normal / compact / list) */
+.pos-prod-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pos-prod-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pos-list-vtag {
+  display: none;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--weight-bg);
+  color: var(--weight-text);
+  white-space: nowrap;
+}
+
+/* Mode 2: Compact Grid (အကွက်သေး) */
+.pos-product-grid.layout-compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pos-product-grid.layout-compact .pos-prod-card {
+  padding: 8px;
+  border-radius: 14px;
+  gap: 5px;
+}
+
+.pos-product-grid.layout-compact .pos-prod-img {
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+.pos-product-grid.layout-compact .pos-weight-pill {
+  top: 5px;
+  right: 5px;
+  font-size: 9.5px;
+  padding: 1px 6px;
+}
+
+.pos-product-grid.layout-compact .pos-prod-name {
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+.pos-product-grid.layout-compact .pos-prod-price {
+  font-size: 12.5px;
+}
+
+.pos-product-grid.layout-compact .pos-prod-stock {
+  font-size: 11px;
+}
+
+@media (min-width: 768px) {
+  .pos-product-grid.layout-compact {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .pos-product-grid.layout-compact {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Mode 3: List View (List ပုံစံ) */
+.pos-product-grid.layout-list {
+  grid-template-columns: 1fr !important;
+  gap: 8px;
+}
+
+.pos-product-grid.layout-list .pos-prod-card {
+  flex-direction: row;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 14px;
+  gap: 11px;
+}
+
+.pos-product-grid.layout-list .pos-prod-img {
+  width: 44px;
+  height: 44px;
+  aspect-ratio: 1 / 1;
+  border-radius: 11px;
+  flex-shrink: 0;
+  font-size: 17px;
+}
+
+.pos-product-grid.layout-list .pos-weight-pill {
+  display: none;
+}
+
+.pos-product-grid.layout-list .pos-list-vtag {
+  display: inline-flex;
+}
+
+.pos-product-grid.layout-list .pos-prod-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pos-product-grid.layout-list .pos-prod-name {
+  -webkit-line-clamp: 1;
+  font-size: 14px;
+}
+
+.pos-product-grid.layout-list .pos-prod-price {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+/* Receipt Typography & Logo Size CSS Variables (Modal + Print) */
+:root {
+  --rcpt-logo-size: 64px;
+  --rcpt-head-size: 16px;
+  --rcpt-head-weight: 700;
+  --rcpt-body-size: 13px;
+  --rcpt-body-weight: 400;
+  --rcpt-total-size: 16px;
+  --rcpt-total-weight: 700;
+  --rcpt-foot-size: 12px;
+  --rcpt-foot-weight: 400;
+}
+
+.receipt-shop-logo {
+  max-width: var(--rcpt-logo-size);
+  max-height: var(--rcpt-logo-size);
+}
+
+.receipt-shop-name {
+  font-size: var(--rcpt-head-size);
+  font-weight: var(--rcpt-head-weight);
+}
+
+.receipt-box {
+  font-size: var(--rcpt-body-size);
+  font-weight: var(--rcpt-body-weight);
+}
+
+.receipt-grand-row {
+  font-size: var(--rcpt-total-size);
+  font-weight: var(--rcpt-total-weight);
+}
+
+.receipt-footer-note {
+  font-size: var(--rcpt-foot-size);
+  font-weight: var(--rcpt-foot-weight);
+}
+
+@media print {
+  .receipt-shop-logo {
+    max-width: var(--rcpt-logo-size) !important;
+    max-height: var(--rcpt-logo-size) !important;
+  }
+
+  .receipt-shop-name {
+    font-size: var(--rcpt-head-size) !important;
+    font-weight: var(--rcpt-head-weight) !important;
+  }
+
+  .receipt-box {
+    font-size: var(--rcpt-body-size) !important;
+    font-weight: var(--rcpt-body-weight) !important;
+  }
+
+  .receipt-grand-row {
+    font-size: var(--rcpt-total-size) !important;
+    font-weight: var(--rcpt-total-weight) !important;
+  }
+
+  .receipt-footer-note {
+    font-size: var(--rcpt-foot-size) !important;
+    font-weight: var(--rcpt-foot-weight) !important;
+  }
+}
+
+/* Settings: Receipt Logo Slider & Section Font/Bold Controls */
+.rcpt-style-box {
+  padding: 13px 14px;
+  border-radius: 15px;
+  background: var(--bg-input-soft);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rcpt-style-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rcpt-logo-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border-strong);
+}
+
+.rcpt-slider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rcpt-slider-top label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body);
+  margin-bottom: 0;
+}
+
+.rcpt-size-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--cat-bg);
+  color: var(--cat-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rcpt-range {
+  width: 100%;
+  accent-color: var(--green-dark);
+  cursor: pointer;
+}
+
+.rcpt-font-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rcpt-font-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rcpt-font-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.rcpt-font-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.font-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.font-step-btn {
+  width: 30px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.font-step-btn:hover {
+  background: var(--bg-hover);
+}
+
+.font-step-val {
+  min-width: 42px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bold-toggle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-muted);
+  font-family: Georgia, serif;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.14s ease;
+}
+
+.bold-toggle-btn:hover {
+  background: var(--bg-hover);
+}
+
+.bold-toggle-btn.active {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: #ffffff;
+}
+
+body.theme-dark .rcpt-style-box {
+  background-color: #1a231f;
+  border-color: var(--border-color);
+}
+
+body.theme-dark .font-stepper,
+body.theme-dark .bold-toggle-btn {
+  background-color: #1c2521;
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+body.theme-dark .bold-toggle-btn.active {
+  background: var(--green-dark);
+  border-color: var(--green-dark);
+  color: #ffffff;
+}

@@ -332,11 +332,16 @@
     const pad = is58 ? 10 : 18;
     const contentW = width - pad * 2;
     const fontFamily = '"Noto Sans Myanmar", sans-serif';
-    const baseSize = is58 ? 19 : 23;
-    const smallSize = is58 ? 16 : 19;
-    const titleSize = is58 ? 24 : 30;
-    const lineH = Math.round(baseSize * 1.42);
-    const smallH = Math.round(smallSize * 1.38);
+    const scale = is58 ? 1.42 : 1.78;
+    const titleSize = Math.round((Number(settings.receiptHeaderSize) || 16) * scale);
+    const headerBold = settings.receiptHeaderBold !== false;
+    const baseSize = Math.round((Number(settings.receiptBodySize) || 13) * scale);
+    const bodyBold = Boolean(settings.receiptBodyBold);
+    const smallSize = Math.max(13, Math.round(baseSize * 0.88));
+    const totalSize = Math.round((Number(settings.receiptTotalSize) || 16) * scale);
+    const totalBold = settings.receiptTotalBold !== false;
+    const footerSize = Math.round((Number(settings.receiptFooterSize) || 12) * scale);
+    const footerBold = Boolean(settings.receiptFooterBold);
 
     const logoImg = (settings.shopLogo && settings.showLogoOnReceipt !== false)
       ? await loadImage(settings.shopLogo)
@@ -350,7 +355,8 @@
     let y = 14;
 
     if (logoImg) {
-      const maxLogo = is58 ? 110 : 140;
+      const configuredLogo = Number(settings.receiptLogoSize) || 64;
+      const maxLogo = Math.min(contentW, Math.max(48, Math.round(configuredLogo * (is58 ? 1.65 : 2.15))));
       const ratio = Math.min(maxLogo / logoImg.width, maxLogo / logoImg.height, 1);
       const lw = Math.round(logoImg.width * ratio);
       const lh = Math.round(logoImg.height * ratio);
@@ -392,27 +398,27 @@
       });
     };
 
-    pushCenter(settings.shopName || 'စုံစုံမာမီ စားသောက်ကုန်', titleSize, true);
-    if (settings.shopAddress) pushCenter(settings.shopAddress, smallSize, false);
-    if (settings.shopPhone) pushCenter(`Ph: ${settings.shopPhone}`, smallSize, false);
+    pushCenter(settings.shopName || 'စုံစုံမာမီ စားသောက်ကုန်', titleSize, headerBold);
+    if (settings.shopAddress) pushCenter(settings.shopAddress, smallSize, bodyBold);
+    if (settings.shopPhone) pushCenter(`Ph: ${settings.shopPhone}`, smallSize, bodyBold);
 
     pushDivider();
 
     pushRow('ဘောင်ချာ', order.id || '-', smallSize, true);
-    pushRow('ရက်စွဲ', order.saleDate || '', smallSize, false);
-    pushRow('လမ်းကြောင်း', order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း', smallSize, false);
-    if (order.deliveryCity) pushRow('ပို့ရန်မြို့', order.deliveryCity, smallSize, false);
+    pushRow('ရက်စွဲ', order.saleDate || '', smallSize, bodyBold);
+    pushRow('လမ်းကြောင်း', order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း', smallSize, bodyBold);
+    if (order.deliveryCity) pushRow('ပို့ရန်မြို့', order.deliveryCity, smallSize, bodyBold);
     const carrier = (deliveryRec && deliveryRec.carrier) || order.deliveryCarrier;
-    if (carrier) pushRow('Delivery', carrier, smallSize, false);
-    pushRow('ငွေပေးချေမှု', order.paymentMethod || 'Cash', smallSize, false);
-    if (order.customer && order.customer.name) pushRow('ဖောက်သည်', order.customer.name, smallSize, false);
-    if (order.customer && order.customer.phone) pushRow('ဖုန်း', order.customer.phone, smallSize, false);
-    if (order.customer && order.customer.note) pushRow('လိပ်စာ', order.customer.note, smallSize, false);
+    if (carrier) pushRow('Delivery', carrier, smallSize, bodyBold);
+    pushRow('ငွေပေးချေမှု', order.paymentMethod || 'Cash', smallSize, bodyBold);
+    if (order.customer && order.customer.name) pushRow('ဖောက်သည်', order.customer.name, smallSize, bodyBold);
+    if (order.customer && order.customer.phone) pushRow('ဖုန်း', order.customer.phone, smallSize, bodyBold);
+    if (order.customer && order.customer.note) pushRow('လိပ်စာ', order.customer.note, smallSize, bodyBold);
 
     pushDivider();
 
     (order.items || []).forEach(it => {
-      pushRow(`${it.name} × ${it.qty}`, formatMMKShort(it.total), baseSize, false);
+      pushRow(`${it.name} × ${it.qty}`, formatMMKShort(it.total), baseSize, bodyBold);
       if (it.note) {
         pushRow(`  • ${it.note}`, '', smallSize - 1, false);
       }
@@ -420,35 +426,35 @@
 
     pushDivider();
 
-    pushRow('ပစ္စည်းဖိုး', formatMMKShort(order.subtotal), smallSize, false);
+    pushRow('ပစ္စည်းဖိုး', formatMMKShort(order.subtotal), smallSize, bodyBold);
     if ((Number(order.discountAmount) || 0) > 0) {
-      pushRow('လျှော့ဈေး', `- ${formatMMKShort(order.discountAmount)}`, smallSize, false);
+      pushRow('လျှော့ဈေး', `- ${formatMMKShort(order.discountAmount)}`, smallSize, bodyBold);
     }
     if ((Number(order.delivery) || 0) > 0) {
-      pushRow('ပို့ဆောင်ခ', formatMMKShort(order.delivery), smallSize, false);
+      pushRow('ပို့ဆောင်ခ', formatMMKShort(order.delivery), smallSize, bodyBold);
     }
     (order.extraCharges || []).filter(c => Number(c.amount) > 0).forEach(c => {
-      pushRow(c.label || 'အခြားခ', formatMMKShort(c.amount), smallSize, false);
+      pushRow(c.label || 'အခြားခ', formatMMKShort(c.amount), smallSize, bodyBold);
     });
 
     y += 4;
-    pushRow('စုစုပေါင်း', `MMK ${formatMMKShort(order.grandTotal)}`, baseSize + 2, true);
+    pushRow('စုစုပေါင်း', `MMK ${formatMMKShort(order.grandTotal)}`, totalSize, totalBold);
 
     if (order.paymentBreakdown && order.paymentBreakdown.cash > 0 && order.paymentBreakdown.digital > 0) {
-      pushRow('Cash ငွေသား', formatMMKShort(order.paymentBreakdown.cash), smallSize, false);
-      pushRow(order.paymentBreakdown.digitalMethod || 'Online Pay', formatMMKShort(order.paymentBreakdown.digital), smallSize, false);
+      pushRow('Cash ငွေသား', formatMMKShort(order.paymentBreakdown.cash), smallSize, bodyBold);
+      pushRow(order.paymentBreakdown.digitalMethod || 'Online Pay', formatMMKShort(order.paymentBreakdown.digital), smallSize, bodyBold);
     } else if ((Number(order.codAmount) || 0) > 0) {
       if ((Number(order.paidNow) || 0) > 0) {
-        pushRow(`ကြိုရှင်း (${order.paidMethod || ''})`, formatMMKShort(order.paidNow), smallSize, false);
+        pushRow(`ကြိုရှင်း (${order.paidMethod || ''})`, formatMMKShort(order.paidNow), smallSize, bodyBold);
       }
       pushRow('COD ငွေကောက်', formatMMKShort(order.codAmount), baseSize, true);
     } else if ((Number(order.received) || 0) > 0) {
-      pushRow('လက်ခံ / ပြန်အမ်း', `${formatMMKShort(order.received)} / ${formatMMKShort(order.change)}`, smallSize, false);
+      pushRow('လက်ခံ / ပြန်အမ်း', `${formatMMKShort(order.received)} / ${formatMMKShort(order.change)}`, smallSize, bodyBold);
     }
 
     if (settings.receiptFooter) {
       pushDivider();
-      pushCenter(settings.receiptFooter, smallSize, false);
+      pushCenter(settings.receiptFooter, footerSize, footerBold);
     }
 
     y += 28;

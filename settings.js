@@ -14,10 +14,28 @@
 
   let currentSettings = null;
   let draftLogoDataUrl = '';
-  let activePaperSize = '80mm';
+    let activePaperSize = '80mm';
   let activePrintCopies = 1;
+  let activePosLayout = 'normal';
   let activeTheme = 'light';
   let activeListTab = 'carriers'; // 'carriers' | 'cities' | 'expCats'
+  let rcptStyle = {
+    logoSize: 64,
+    headerSize: 16,
+    headerBold: true,
+    bodySize: 13,
+    bodyBold: false,
+    totalSize: 16,
+    totalBold: true,
+    footerSize: 12,
+    footerBold: false
+  };
+  const FONT_BOUNDS = {
+    header: [12, 26],
+    body: [10, 20],
+    total: [12, 24],
+    footer: [10, 18]
+  };
   let toastTimer = null;
 
   const LIST_META = {
@@ -57,6 +75,17 @@
     setShopPhone: document.getElementById('setShopPhone'),
     setShopAddress: document.getElementById('setShopAddress'),
     setReceiptFooter: document.getElementById('setReceiptFooter'),
+    btnResetReceiptStyle: document.getElementById('btnResetReceiptStyle'),
+    rangeReceiptLogoSize: document.getElementById('rangeReceiptLogoSize'),
+    txtReceiptLogoSize: document.getElementById('txtReceiptLogoSize'),
+    txtFontHeader: document.getElementById('txtFontHeader'),
+    txtFontBody: document.getElementById('txtFontBody'),
+    txtFontTotal: document.getElementById('txtFontTotal'),
+    txtFontFooter: document.getElementById('txtFontFooter'),
+    btnBoldHeader: document.getElementById('btnBoldHeader'),
+    btnBoldBody: document.getElementById('btnBoldBody'),
+    btnBoldTotal: document.getElementById('btnBoldTotal'),
+    btnBoldFooter: document.getElementById('btnBoldFooter'),
     receiptLivePreview: document.getElementById('receiptLivePreview'),
 
     // Printer Setting
@@ -89,6 +118,7 @@
 
     // Alerts & Display
     alertsDisplayForm: document.getElementById('alertsDisplayForm'),
+    posLayoutSegment: document.getElementById('posLayoutSegment'),
     themeSegment: document.getElementById('themeSegment'),
     setDeliOverdueDays: document.getElementById('setDeliOverdueDays'),
     setExpiryWarnDays: document.getElementById('setExpiryWarnDays'),
@@ -177,6 +207,20 @@
     }
   }
 
+  function syncReceiptStyleUI() {
+    if (els.rangeReceiptLogoSize) els.rangeReceiptLogoSize.value = rcptStyle.logoSize;
+    if (els.txtReceiptLogoSize) els.txtReceiptLogoSize.textContent = `${rcptStyle.logoSize}px`;
+    if (els.txtFontHeader) els.txtFontHeader.textContent = `${rcptStyle.headerSize}px`;
+    if (els.txtFontBody) els.txtFontBody.textContent = `${rcptStyle.bodySize}px`;
+    if (els.txtFontTotal) els.txtFontTotal.textContent = `${rcptStyle.totalSize}px`;
+    if (els.txtFontFooter) els.txtFontFooter.textContent = `${rcptStyle.footerSize}px`;
+
+    els.btnBoldHeader?.classList.toggle('active', Boolean(rcptStyle.headerBold));
+    els.btnBoldBody?.classList.toggle('active', Boolean(rcptStyle.bodyBold));
+    els.btnBoldTotal?.classList.toggle('active', Boolean(rcptStyle.totalBold));
+    els.btnBoldFooter?.classList.toggle('active', Boolean(rcptStyle.footerBold));
+  }
+
   function renderReceiptPreview() {
     const name = els.setShopName.value.trim() || SettingsStore.DEFAULTS.shopName;
     const phone = els.setShopPhone.value.trim();
@@ -184,18 +228,25 @@
     const footer = els.setReceiptFooter.value.trim();
     const showLogo = Boolean(draftLogoDataUrl && els.chkShowLogoOnReceipt.checked);
 
+    const headStyle = `font-size:${rcptStyle.headerSize}px;font-weight:${rcptStyle.headerBold ? 700 : 400};`;
+    const bodyStyle = `font-size:${rcptStyle.bodySize}px;font-weight:${rcptStyle.bodyBold ? 700 : 400};`;
+    const metaStyle = `font-size:${Math.max(10, rcptStyle.bodySize - 1)}px;font-weight:${rcptStyle.bodyBold ? 600 : 400};`;
+    const totalStyle = `font-size:${rcptStyle.totalSize}px;font-weight:${rcptStyle.totalBold ? 700 : 500};`;
+    const footStyle = `font-size:${rcptStyle.footerSize}px;font-weight:${rcptStyle.footerBold ? 700 : 400};`;
+    const logoStyle = `max-width:${rcptStyle.logoSize}px;max-height:${rcptStyle.logoSize}px;`;
+
     els.receiptLivePreview.innerHTML = `
       <div class="rp-badge">ဘောင်ချာ နမူနာ (${activePaperSize})</div>
       <div class="rp-paper paper-${activePaperSize}">
-        ${showLogo ? `<img src="${draftLogoDataUrl}" class="rp-logo" alt="Logo" />` : ''}
-        <div class="rp-shop-name">${escapeHtml(name)}</div>
-        ${addr ? `<div class="rp-shop-meta">${escapeHtml(addr)}</div>` : ''}
-        ${phone ? `<div class="rp-shop-meta">Ph: ${escapeHtml(phone)}</div>` : ''}
+        ${showLogo ? `<img src="${draftLogoDataUrl}" class="rp-logo" style="${logoStyle}" alt="Logo" />` : ''}
+        <div class="rp-shop-name" style="${headStyle}">${escapeHtml(name)}</div>
+        ${addr ? `<div class="rp-shop-meta" style="${metaStyle}">${escapeHtml(addr)}</div>` : ''}
+        ${phone ? `<div class="rp-shop-meta" style="${metaStyle}">Ph: ${escapeHtml(phone)}</div>` : ''}
         <div class="rp-dash"></div>
-        <div class="rp-row"><span>ပုဇွန်ခြောက် (10 သား) × 1</span><strong>10,000</strong></div>
+        <div class="rp-row" style="${bodyStyle}"><span>ပုဇွန်ခြောက် (10 သား) × 1</span><span>10,000</span></div>
         <div class="rp-dash"></div>
-        <div class="rp-row rp-total"><span>စုစုပေါင်း</span><strong>MMK 10,000.00</strong></div>
-        ${footer ? `<div class="rp-footer">${escapeHtml(footer)}</div>` : ''}
+        <div class="rp-row rp-total" style="${totalStyle}"><span>စုစုပေါင်း</span><span>MMK 10,000.00</span></div>
+        ${footer ? `<div class="rp-footer" style="${footStyle}">${escapeHtml(footer)}</div>` : ''}
       </div>
     `;
   }
@@ -208,7 +259,19 @@
     els.setShopPhone.value = currentSettings.shopPhone || '';
     els.setShopAddress.value = currentSettings.shopAddress || '';
     els.setReceiptFooter.value = currentSettings.receiptFooter || '';
+    rcptStyle = {
+      logoSize: Number(currentSettings.receiptLogoSize) || 64,
+      headerSize: Number(currentSettings.receiptHeaderSize) || 16,
+      headerBold: currentSettings.receiptHeaderBold !== false,
+      bodySize: Number(currentSettings.receiptBodySize) || 13,
+      bodyBold: Boolean(currentSettings.receiptBodyBold),
+      totalSize: Number(currentSettings.receiptTotalSize) || 16,
+      totalBold: currentSettings.receiptTotalBold !== false,
+      footerSize: Number(currentSettings.receiptFooterSize) || 12,
+      footerBold: Boolean(currentSettings.receiptFooterBold)
+    };
     renderLogoPreview();
+    syncReceiptStyleUI();
     renderReceiptPreview();
   }
 
@@ -334,10 +397,18 @@
     });
   }
 
+  function syncPosLayoutSegmentUI() {
+    els.posLayoutSegment?.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.posLayout === activePosLayout);
+    });
+  }
+
   function populateAlertsForm() {
+    activePosLayout = currentSettings.posItemLayout || 'normal';
     activeTheme = currentSettings.theme || 'light';
     els.setDeliOverdueDays.value = currentSettings.deliOverdueDays || 7;
     els.setExpiryWarnDays.value = currentSettings.expiryWarnDays || 30;
+    syncPosLayoutSegmentUI();
     syncThemeSegmentUI();
   }
 
@@ -428,6 +499,75 @@
       inp?.addEventListener('input', renderReceiptPreview);
     });
 
+    async function persistReceiptStyle() {
+      currentSettings = await SettingsStore.save({
+        receiptLogoSize: rcptStyle.logoSize,
+        receiptHeaderSize: rcptStyle.headerSize,
+        receiptHeaderBold: rcptStyle.headerBold,
+        receiptBodySize: rcptStyle.bodySize,
+        receiptBodyBold: rcptStyle.bodyBold,
+        receiptTotalSize: rcptStyle.totalSize,
+        receiptTotalBold: rcptStyle.totalBold,
+        receiptFooterSize: rcptStyle.footerSize,
+        receiptFooterBold: rcptStyle.footerBold
+      });
+    }
+
+    els.rangeReceiptLogoSize?.addEventListener('input', () => {
+      rcptStyle.logoSize = Number(els.rangeReceiptLogoSize.value) || 64;
+      syncReceiptStyleUI();
+      renderReceiptPreview();
+    });
+    els.rangeReceiptLogoSize?.addEventListener('change', persistReceiptStyle);
+
+    els.shopForm?.addEventListener('click', async (e) => {
+      const stepBtn = e.target.closest('[data-fstep]');
+      if (stepBtn) {
+        const key = stepBtn.dataset.fstep;
+        const delta = Number(stepBtn.dataset.delta) || 0;
+        const bounds = FONT_BOUNDS[key];
+        const field = `${key}Size`;
+        if (bounds && rcptStyle[field] !== undefined) {
+          rcptStyle[field] = Math.max(bounds[0], Math.min(bounds[1], rcptStyle[field] + delta));
+          syncReceiptStyleUI();
+          renderReceiptPreview();
+          await persistReceiptStyle();
+        }
+        return;
+      }
+
+      const boldBtn = e.target.closest('[data-fbold]');
+      if (boldBtn) {
+        const key = boldBtn.dataset.fbold;
+        const field = `${key}Bold`;
+        if (rcptStyle[field] !== undefined) {
+          rcptStyle[field] = !rcptStyle[field];
+          syncReceiptStyleUI();
+          renderReceiptPreview();
+          await persistReceiptStyle();
+        }
+      }
+    });
+
+    els.btnResetReceiptStyle?.addEventListener('click', async () => {
+      const d = SettingsStore.DEFAULTS;
+      rcptStyle = {
+        logoSize: d.receiptLogoSize,
+        headerSize: d.receiptHeaderSize,
+        headerBold: d.receiptHeaderBold,
+        bodySize: d.receiptBodySize,
+        bodyBold: d.receiptBodyBold,
+        totalSize: d.receiptTotalSize,
+        totalBold: d.receiptTotalBold,
+        footerSize: d.receiptFooterSize,
+        footerBold: d.receiptFooterBold
+      };
+      syncReceiptStyleUI();
+      renderReceiptPreview();
+      await persistReceiptStyle();
+      showToast('ဘောင်ချာ Logo နှင့် စာလုံးအရွယ်အစား မူလအတိုင်း ပြန်ထားပြီးပါပြီ');
+    });
+
     els.shopForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       currentSettings = await SettingsStore.save({
@@ -435,12 +575,21 @@
         shopSub: els.setShopSub.value.trim(),
         shopLogo: draftLogoDataUrl,
         showLogoOnReceipt: els.chkShowLogoOnReceipt.checked,
+        receiptLogoSize: rcptStyle.logoSize,
+        receiptHeaderSize: rcptStyle.headerSize,
+        receiptHeaderBold: rcptStyle.headerBold,
+        receiptBodySize: rcptStyle.bodySize,
+        receiptBodyBold: rcptStyle.bodyBold,
+        receiptTotalSize: rcptStyle.totalSize,
+        receiptTotalBold: rcptStyle.totalBold,
+        receiptFooterSize: rcptStyle.footerSize,
+        receiptFooterBold: rcptStyle.footerBold,
         shopPhone: els.setShopPhone.value.trim(),
         shopAddress: els.setShopAddress.value.trim(),
         receiptFooter: els.setReceiptFooter.value.trim()
       });
       populateShopForm();
-      showToast('ဆိုင်အချက်အလက်နှင့် Logo သိမ်းဆည်းပြီးပါပြီ');
+      showToast('ဆိုင်အချက်အလက်နှင့် ဘောင်ချာပုံစံ သိမ်းဆည်းပြီးပါပြီ');
     });
 
     // 2. Printer Setting Events
@@ -638,6 +787,16 @@
     });
 
     // 4. Alerts & Display
+    els.posLayoutSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      activePosLayout = btn.dataset.posLayout || 'normal';
+      syncPosLayoutSegmentUI();
+      currentSettings = await SettingsStore.save({ posItemLayout: activePosLayout });
+      const lblMap = { normal: 'ပုံမှန်အကွက်', compact: 'အကွက်သေး', list: 'List ပုံစံ' };
+      showToast(`POS ပစ္စည်းပြပုံစံ "${lblMap[activePosLayout] || activePosLayout}" ပြောင်းပြီးပါပြီ`);
+    });
+
     els.themeSegment?.addEventListener('click', async (e) => {
       const btn = e.target.closest('.segment-btn');
       if (!btn) return;

@@ -352,7 +352,17 @@
     if (cats.includes(current)) els.categoryFilter.value = current;
   }
 
+  function applyPosItemLayout(layout) {
+    const mode = ['normal', 'compact', 'list'].includes(layout)
+      ? layout
+      : (window.SettingsStore ? SettingsStore.getSync().posItemLayout : 'normal');
+    if (!els.productGrid) return;
+    els.productGrid.classList.remove('layout-normal', 'layout-compact', 'layout-list');
+    els.productGrid.classList.add(`layout-${mode}`);
+  }
+
   function renderCatalog() {
+    applyPosItemLayout();
     const q = els.searchInput.value.trim().toLowerCase();
     const cat = els.categoryFilter.value;
     const isWholesale = els.toggleWholesale.checked;
@@ -401,9 +411,14 @@
             ${imgHtml}
             ${isVariant ? `<span class="pos-weight-pill">အထုပ်ခွဲ (${p.variants.length})</span>` : ''}
           </div>
-          <div class="pos-prod-name">${escapeHtml(p.name)}</div>
+          <div class="pos-prod-info">
+            <div class="pos-prod-name">${escapeHtml(p.name)}</div>
+            <div class="pos-prod-sub">
+              ${isVariant ? `<span class="pos-list-vtag">အထုပ်ခွဲ (${p.variants.length})</span>` : ''}
+              <span class="pos-prod-stock">${escapeHtml(stockText)}</span>
+            </div>
+          </div>
           <div class="pos-prod-price">${escapeHtml(priceText)}</div>
-          <div class="pos-prod-stock">${escapeHtml(stockText)}</div>
         </button>
       `;
     }).join('');
@@ -1329,6 +1344,10 @@
 
     document.addEventListener('app:channelchange', (e) => {
       applyChannelLayout(e.detail?.channel || 'shop', true);
+    });
+
+    document.addEventListener('app:settingschange', (e) => {
+      applyPosItemLayout(e.detail?.settings?.posItemLayout);
     });
 
     [els.custName, els.custPhone, els.deliveryCityCustom, els.deliCarrierCustom].forEach(inp => {

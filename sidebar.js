@@ -16,7 +16,8 @@
   const SESSION_KEYS = {
     CHANNEL: 'pos_channel_v1', // 'shop' | 'online'
     ROLE: 'pos_role_v1',       // 'admin' | 'staff'
-    SETTINGS: 'pos_settings_v1'
+    SETTINGS: 'pos_settings_v1',
+    SB_COLLAPSED: 'pos_sb_collapsed_v1'
   };
 
   const DEFAULT_BRAND = {
@@ -50,6 +51,7 @@
     store: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8h14v-8"></path></svg>',
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>',
+    collapse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
   };
 
@@ -104,6 +106,15 @@
         shopName: raw.shopName || DEFAULT_BRAND.name,
         shopSub: raw.shopSub || DEFAULT_BRAND.sub,
         shopLogo: typeof raw.shopLogo === 'string' ? raw.shopLogo : '',
+        receiptLogoSize: Number(raw.receiptLogoSize) || 64,
+        receiptHeaderSize: Number(raw.receiptHeaderSize) || 16,
+        receiptHeaderBold: raw.receiptHeaderBold !== undefined ? Boolean(raw.receiptHeaderBold) : true,
+        receiptBodySize: Number(raw.receiptBodySize) || 13,
+        receiptBodyBold: Boolean(raw.receiptBodyBold),
+        receiptTotalSize: Number(raw.receiptTotalSize) || 16,
+        receiptTotalBold: raw.receiptTotalBold !== undefined ? Boolean(raw.receiptTotalBold) : true,
+        receiptFooterSize: Number(raw.receiptFooterSize) || 12,
+        receiptFooterBold: Boolean(raw.receiptFooterBold),
         paperSize: raw.paperSize === '58mm' ? '58mm' : '80mm',
         ownerPin: String(raw.ownerPin || '').replace(/\D/g, ''),
         deliOverdueDays: Math.max(1, Number(raw.deliOverdueDays) || 7),
@@ -115,6 +126,15 @@
         shopName: DEFAULT_BRAND.name,
         shopSub: DEFAULT_BRAND.sub,
         shopLogo: '',
+        receiptLogoSize: 64,
+        receiptHeaderSize: 16,
+        receiptHeaderBold: true,
+        receiptBodySize: 13,
+        receiptBodyBold: false,
+        receiptTotalSize: 16,
+        receiptTotalBold: true,
+        receiptFooterSize: 12,
+        receiptFooterBold: false,
         paperSize: '80mm',
         ownerPin: '',
         deliOverdueDays: 7,
@@ -171,6 +191,16 @@
       if (document.body) {
         document.body.dataset.paperSize = s.paperSize === '58mm' ? '58mm' : '80mm';
       }
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--rcpt-logo-size', `${Number(s.receiptLogoSize) || 64}px`);
+      rootStyle.setProperty('--rcpt-head-size', `${Number(s.receiptHeaderSize) || 16}px`);
+      rootStyle.setProperty('--rcpt-head-weight', s.receiptHeaderBold !== false ? '700' : '400');
+      rootStyle.setProperty('--rcpt-body-size', `${Number(s.receiptBodySize) || 13}px`);
+      rootStyle.setProperty('--rcpt-body-weight', s.receiptBodyBold ? '700' : '400');
+      rootStyle.setProperty('--rcpt-total-size', `${Number(s.receiptTotalSize) || 16}px`);
+      rootStyle.setProperty('--rcpt-total-weight', s.receiptTotalBold !== false ? '700' : '500');
+      rootStyle.setProperty('--rcpt-foot-size', `${Number(s.receiptFooterSize) || 12}px`);
+      rootStyle.setProperty('--rcpt-foot-weight', s.receiptFooterBold ? '700' : '400');
       const sbName = document.getElementById('sbBrandName');
       const sbSub = document.getElementById('sbBrandSub');
       const sbLogo = document.getElementById('sbBrandLogo');
@@ -478,7 +508,7 @@
       const itemsHtml = sec.items.map(item => {
         const isActive = item.id === activeId;
         return `
-          <a href="${item.href}" class="sb-item ${isActive ? 'active' : ''}">
+          <a href="${item.href}" class="sb-item ${isActive ? 'active' : ''}" title="${item.label}">
             <span class="sb-item-icon">${ICONS[item.icon] || ''}</span>
             <span class="sb-item-label">${item.label}</span>
           </a>
@@ -514,6 +544,7 @@
               <div class="sb-brand-sub" id="sbBrandSub">${escapeHtml(settings.shopSub || DEFAULT_BRAND.sub)}</div>
             </div>
           </div>
+          <button type="button" class="sb-collapse-btn" id="sbCollapseBtn" title="Sidebar ချုံ့/ချဲ့ရန်" aria-label="Sidebar ချုံ့/ချဲ့ရန်">${ICONS.collapse}</button>
           <button type="button" class="sb-close-btn" id="sbCloseBtn" aria-label="မီနူးပိတ်ရန်">&times;</button>
         </div>
 
@@ -522,9 +553,9 @@
         </nav>
 
         <div class="sb-footer">
-          <div class="sb-user">
+          <div class="sb-user" title="${roleInfo.name} (${roleInfo.roleText})">
             <div class="sb-user-avatar">${ICONS.user}</div>
-            <div>
+            <div class="sb-user-meta">
               <div class="sb-user-name" id="sbUserName">${roleInfo.name}</div>
               <div class="sb-user-role" id="sbUserRole">${roleInfo.roleText} · ${chLabel}</div>
             </div>
@@ -538,6 +569,9 @@
     }
 
     document.body.classList.add('has-sidebar');
+    if (localStorage.getItem(SESSION_KEYS.SB_COLLAPSED) === '1') {
+      document.body.classList.add('sb-collapsed');
+    }
   }
 
   /* =======================================================
@@ -564,6 +598,12 @@
     document.getElementById('btnMenuToggle')?.addEventListener('click', openSidebar);
     document.getElementById('sbCloseBtn')?.addEventListener('click', closeSidebar);
     document.getElementById('sbBackdrop')?.addEventListener('click', closeSidebar);
+
+    // Desktop & iPad Mini-Rail Sidebar Collapse Toggle (Icon-only mode)
+    document.getElementById('sbCollapseBtn')?.addEventListener('click', () => {
+      const collapsed = document.body.classList.toggle('sb-collapsed');
+      localStorage.setItem(SESSION_KEYS.SB_COLLAPSED, collapsed ? '1' : '0');
+    });
 
     document.getElementById('channelSelect')?.addEventListener('change', (e) => {
       AppSession.setChannel(e.target.value);
@@ -726,7 +766,45 @@
     });
   }
 
+  /* =======================================================
+     DISABLE PULL-TO-REFRESH ON EVERY PAGE (Refresh only via Top Icon)
+     ======================================================= */
+  function initPullToRefreshGuard() {
+    let startY = 0;
+    let startX = 0;
+
+    function hasScrollableAncestorAboveTop(el) {
+      let cur = el;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const style = window.getComputedStyle(cur);
+        const oy = style.overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight && cur.scrollTop > 0) {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = Math.abs(e.touches[0].clientX - startX);
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+      if (dy > 8 && dy > dx && scrollTop <= 0 && !hasScrollableAncestorAboveTop(e.target)) {
+        if (e.cancelable) e.preventDefault();
+      }
+    }, { passive: false });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    initPullToRefreshGuard();
     applyRoleClass(AppSession.getRole());
     renderTopBar();
     renderSidebar();

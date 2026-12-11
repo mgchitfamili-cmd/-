@@ -63,6 +63,15 @@
     shopSub: 'STORE LEDGER',
     shopLogo: '',
     showLogoOnReceipt: true,
+    receiptLogoSize: 64,
+    receiptHeaderSize: 16,
+    receiptHeaderBold: true,
+    receiptBodySize: 13,
+    receiptBodyBold: false,
+    receiptTotalSize: 16,
+    receiptTotalBold: true,
+    receiptFooterSize: 12,
+    receiptFooterBold: false,
     shopPhone: '',
     shopAddress: '',
     receiptFooter: 'ဝယ်ယူအားပေးမှုအတွက် ကျေးဇူးတင်ပါသည်။',
@@ -75,6 +84,7 @@
     ownerPin: '',
     deliOverdueDays: 7,
     expiryWarnDays: 30,
+    posItemLayout: 'normal',
     theme: 'light'
   };
 
@@ -231,18 +241,34 @@
     return out;
   }
 
+  function clampNum(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  }
+
   function normalizeSettings(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
-    const overdue = Math.max(1, Math.min(90, Math.round(Number(s.deliOverdueDays) || DEFAULT_SETTINGS.deliOverdueDays)));
-    const expiryWarn = Math.max(1, Math.min(365, Math.round(Number(s.expiryWarnDays) || DEFAULT_SETTINGS.expiryWarnDays)));
+    const overdue = clampNum(s.deliOverdueDays, 1, 90, DEFAULT_SETTINGS.deliOverdueDays);
+    const expiryWarn = clampNum(s.expiryWarnDays, 1, 365, DEFAULT_SETTINGS.expiryWarnDays);
     const rawPin = String(s.ownerPin || '').replace(/\D/g, '').slice(0, 6);
     const printerType = ['bluetooth', 'usb', 'browser'].includes(s.printerType) ? s.printerType : 'browser';
     const printCopies = Number(s.printCopies) === 2 ? 2 : 1;
+    const posItemLayout = ['normal', 'compact', 'list'].includes(s.posItemLayout) ? s.posItemLayout : 'normal';
     return {
       shopName: String(s.shopName || '').trim() || DEFAULT_SETTINGS.shopName,
       shopSub: String(s.shopSub !== undefined ? s.shopSub : DEFAULT_SETTINGS.shopSub).trim() || DEFAULT_SETTINGS.shopSub,
       shopLogo: typeof s.shopLogo === 'string' ? s.shopLogo : '',
       showLogoOnReceipt: s.showLogoOnReceipt !== undefined ? Boolean(s.showLogoOnReceipt) : true,
+      receiptLogoSize: clampNum(s.receiptLogoSize, 28, 140, DEFAULT_SETTINGS.receiptLogoSize),
+      receiptHeaderSize: clampNum(s.receiptHeaderSize, 12, 26, DEFAULT_SETTINGS.receiptHeaderSize),
+      receiptHeaderBold: s.receiptHeaderBold !== undefined ? Boolean(s.receiptHeaderBold) : DEFAULT_SETTINGS.receiptHeaderBold,
+      receiptBodySize: clampNum(s.receiptBodySize, 10, 20, DEFAULT_SETTINGS.receiptBodySize),
+      receiptBodyBold: s.receiptBodyBold !== undefined ? Boolean(s.receiptBodyBold) : DEFAULT_SETTINGS.receiptBodyBold,
+      receiptTotalSize: clampNum(s.receiptTotalSize, 12, 24, DEFAULT_SETTINGS.receiptTotalSize),
+      receiptTotalBold: s.receiptTotalBold !== undefined ? Boolean(s.receiptTotalBold) : DEFAULT_SETTINGS.receiptTotalBold,
+      receiptFooterSize: clampNum(s.receiptFooterSize, 10, 18, DEFAULT_SETTINGS.receiptFooterSize),
+      receiptFooterBold: s.receiptFooterBold !== undefined ? Boolean(s.receiptFooterBold) : DEFAULT_SETTINGS.receiptFooterBold,
       shopPhone: String(s.shopPhone || '').trim(),
       shopAddress: String(s.shopAddress || '').trim(),
       receiptFooter: String(s.receiptFooter !== undefined ? s.receiptFooter : DEFAULT_SETTINGS.receiptFooter).trim(),
@@ -255,6 +281,7 @@
       ownerPin: rawPin,
       deliOverdueDays: overdue,
       expiryWarnDays: expiryWarn,
+      posItemLayout,
       theme: s.theme === 'dark' ? 'dark' : 'light'
     };
   }
