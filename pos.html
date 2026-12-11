@@ -12,17 +12,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=30" />
-  <script src="sidebar.js?v=30" defer></script>
-  <script src="store.js?v=30" defer></script>
-  <script src="printer.js?v=30" defer></script>
-  <script src="pos.js?v=30" defer></script>
+  <link rel="stylesheet" href="style.css?v=31" />
+  <script src="sidebar.js?v=31" defer></script>
+  <script src="store.js?v=31" defer></script>
+  <script src="printer.js?v=31" defer></script>
+  <script src="pos.js?v=31" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
   <header class="top-nav" id="appTopNav"></header>
 
   <main class="container pos-layout">
+    <!-- MOBILE-ONLY 2-TAB SWITCHER (Hidden on iPad Landscape & Desktop >= 1024px) -->
+    <div class="pos-mobile-tabs" id="posMobileTabs" role="tablist" aria-label="အရောင်း နှင့် ဈေးခြင်း">
+      <button type="button" class="pos-mob-tab active" data-mob-tab="catalog" role="tab" aria-selected="true">
+        <span>ကုန်ပစ္စည်း</span>
+      </button>
+      <button type="button" class="pos-mob-tab" data-mob-tab="cart" role="tab" aria-selected="false">
+        <span>ဈေးခြင်း / ငွေရှင်း</span>
+        <span class="pos-mob-tab-badge hidden" id="mobTabCartBadge">0</span>
+      </button>
+    </div>
+
     <!-- LEFT COLUMN: Search + Barcode + Product Grid -->
     <section class="pos-catalog-col">
       <div class="card pos-search-card">
@@ -59,7 +70,10 @@
             </svg>
             <h2>လက်ရှိ ဈေးခြင်း</h2>
           </div>
-          <button type="button" class="pill-btn pill-btn-xs" id="btnClearCart">ဖယ်ရန်</button>
+          <div class="cart-header-actions">
+            <button type="button" class="pill-btn pill-btn-xs pos-mob-back-btn" id="btnMobBackToCatalog">+ ထပ်ရွေး</button>
+            <button type="button" class="pill-btn pill-btn-xs" id="btnClearCart">ဖယ်ရန်</button>
+          </div>
         </div>
 
         <div class="wholesale-bar">
@@ -282,6 +296,33 @@
       </div>
     </aside>
   </main>
+
+  <!-- MOBILE-ONLY FLOATING BOTTOM CART BAR -->
+  <div class="pos-mob-cart-bar hidden" id="posMobileCartBar">
+    <button type="button" class="pos-mob-cart-btn" id="btnMobOpenCart">
+      <div class="pos-mob-cart-left">
+        <span class="pos-mob-cart-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="21" r="1"></circle>
+            <circle cx="20" cy="21" r="1"></circle>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+          </svg>
+          <span class="pos-mob-cart-count" id="mobBarCartCount">0</span>
+        </span>
+        <div class="pos-mob-cart-meta">
+          <span class="pos-mob-cart-sub" id="mobBarCartSub">0 မျိုး</span>
+          <strong class="pos-mob-cart-total" id="mobBarCartTotal">MMK 0</strong>
+        </div>
+      </div>
+      <span class="pos-mob-cart-cta">
+        <span>ငွေရှင်းရန်</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </span>
+    </button>
+  </div>
 
   <!-- Variant Picker Modal -->
   <div class="modal-backdrop" id="variantModal">

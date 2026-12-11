@@ -6310,3 +6310,322 @@ body.theme-dark .bold-toggle-btn.active {
     display: block !important;
   }
 }
+
+
+/* =========================================================
+   27. MOBILE 2-TAB POS & FLOATING BOTTOM CART BAR (< 1024px)
+   ========================================================= */
+.pos-mobile-tabs,
+.pos-mob-cart-bar,
+.pos-mob-back-btn {
+  display: none;
+}
+
+/* In-Cart Quantity Badge on Catalog Product Cards (All Screens) */
+.pos-incart-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--green-dark);
+  color: #dff279;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+  font-variant-numeric: tabular-nums;
+  z-index: 2;
+}
+
+.pos-product-grid.layout-compact .pos-incart-badge {
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+.pos-product-grid.layout-list .pos-incart-badge {
+  top: 2px;
+  left: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+@media (max-width: 1023px) {
+  body[data-page="pos"] .pos-layout {
+    gap: 12px;
+  }
+
+  /* Mobile 2-Tab Segmented Bar */
+  .pos-mobile-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-card);
+    order: 0;
+  }
+
+  .pos-mob-tab {
+    height: 40px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .pos-mob-tab.active {
+    background: var(--green-dark);
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(26, 59, 36, 0.2);
+  }
+
+  .pos-mob-tab-badge {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    background: var(--cat-bg);
+    color: var(--green-dark);
+    font-size: 11.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pos-mob-tab.active .pos-mob-tab-badge {
+    background: #dff279;
+    color: #0c331f;
+  }
+
+  .pos-mob-back-btn {
+    display: inline-flex;
+    border-color: var(--green-mid);
+    color: var(--green-dark);
+    background: var(--cat-bg);
+    font-weight: 600;
+  }
+
+  /* Tab Visibility Rules */
+  body[data-page="pos"].pos-mob-tab-catalog .pos-cart-card,
+  body[data-page="pos"].pos-mob-tab-catalog .pos-payment-card {
+    display: none !important;
+  }
+
+  /* In Shop mode keep catalog super clean; in Online mode keep Customer & Delivery card at top */
+  body[data-page="pos"].pos-mob-tab-catalog.channel-shop .pos-customer-card {
+    display: none !important;
+  }
+
+  body[data-page="pos"].pos-mob-tab-cart .pos-catalog-col {
+    display: none !important;
+  }
+
+  /* Explicit mobile ordering */
+  body[data-page="pos"] .pos-catalog-col { order: 2; }
+  body[data-page="pos"] .pos-cart-card { order: 2; }
+  body[data-page="pos"] .pos-customer-card { order: 3; }
+  body[data-page="pos"] .pos-payment-card { order: 4; }
+
+  body[data-page="pos"].channel-online .pos-customer-card { order: 1; }
+  body[data-page="pos"].channel-online .pos-catalog-col { order: 2; }
+  body[data-page="pos"].channel-online .pos-cart-card { order: 3; }
+  body[data-page="pos"].channel-online .pos-payment-card { order: 4; }
+
+  /* Floating Bottom Cart Bar (Grab / Loyverse style) */
+  .pos-mob-cart-bar {
+    display: block;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 650;
+    pointer-events: none;
+  }
+
+  .pos-mob-cart-bar.is-bump .pos-mob-cart-btn {
+    animation: mobCartBump 0.24s ease-out;
+  }
+
+  @keyframes mobCartBump {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+
+  .pos-mob-cart-btn {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px 10px 14px;
+    border: none;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #16442c 0%, #2c6e41 100%);
+    color: #ffffff;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(12, 45, 27, 0.34);
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+
+  .pos-mob-cart-btn:active {
+    transform: scale(0.98);
+  }
+
+  .pos-mob-cart-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .pos-mob-cart-icon {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .pos-mob-cart-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .pos-mob-cart-count {
+    position: absolute;
+    top: -5px;
+    right: -6px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: #dff279;
+    color: #0c331f;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #16442c;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pos-mob-cart-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .pos-mob-cart-sub {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #cbe3d2;
+    line-height: 1.2;
+  }
+
+  .pos-mob-cart-total {
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .pos-mob-cart-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 14px;
+    border-radius: 13px;
+    background: #dff279;
+    color: #0c331f;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .pos-mob-cart-cta svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* Reserve bottom breathing room so floating bar never overlaps last product or toast */
+  body[data-page="pos"].pos-has-mob-bar .pos-catalog-col {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body[data-page="pos"].pos-has-mob-bar .toast {
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body[data-page="pos"].pos-mob-tab-cart {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Dark Theme Polish for Mobile Tabs & Floating Bar */
+body.theme-dark .pos-mob-back-btn {
+  background: #1e3327;
+  border-color: #3a6b4e;
+  color: #a5e0b8;
+}
+
+body.theme-dark .pos-mob-tab-badge {
+  background: #24382c;
+  color: #a5e0b8;
+}
+
+body.theme-dark .pos-mob-tab.active .pos-mob-tab-badge {
+  background: #dff279;
+  color: #0c331f;
+}
+
+body.theme-dark .pos-mob-cart-btn {
+  background: linear-gradient(135deg, #1b4d32 0%, #2a7848 100%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+@media print {
+  .pos-mobile-tabs,
+  .pos-mob-cart-bar,
+  .pos-mob-back-btn {
+    display: none !important;
+  }
+}

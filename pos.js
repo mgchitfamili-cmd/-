@@ -27,9 +27,21 @@
   let lastReceiptOrder = null;
   let lastReceiptDelivery = null;
   let receivedManuallyEdited = false;
+  let mobileTab = 'catalog'; // 'catalog' | 'cart'
+  let savedCatalogScrollY = 0;
+  let mobBumpTimer = null;
   let toastTimer = null;
 
   const els = {
+    mobileTabs: document.getElementById('posMobileTabs'),
+    mobTabCartBadge: document.getElementById('mobTabCartBadge'),
+    btnMobBackToCatalog: document.getElementById('btnMobBackToCatalog'),
+    mobileCartBar: document.getElementById('posMobileCartBar'),
+    btnMobOpenCart: document.getElementById('btnMobOpenCart'),
+    mobBarCartCount: document.getElementById('mobBarCartCount'),
+    mobBarCartSub: document.getElementById('mobBarCartSub'),
+    mobBarCartTotal: document.getElementById('mobBarCartTotal'),
+
     searchInput: document.getElementById('posSearchInput'),
     categoryFilter: document.getElementById('posCategoryFilter'),
     productGrid: document.getElementById('posProductGrid'),
@@ -219,6 +231,99 @@
   }
 
   /* =======================================================
+     MOBILE 2-TAB SWITCHER & FLOATING CART BAR (< 1024px)
+     ======================================================= */
+  function isMobileViewport() {
+    return window.innerWidth < 1024;
+  }
+
+  function updateMobileCartBar(totalsObj = null) {
+    const itemTypes = cart.length;
+    const totalQty = cart.reduce((sum, c) => sum + (Number(c.qty) || 0), 0);
+    const grandTotal = totalsObj ? totalsObj.grandTotal : 0;
+
+    if (els.mobTabCartBadge) {
+      els.mobTabCartBadge.textContent = String(totalQty);
+      els.mobTabCartBadge.classList.toggle('hidden', totalQty <= 0);
+    }
+
+    if (els.mobBarCartCount) els.mobBarCartCount.textContent = String(totalQty);
+    if (els.mobBarCartSub) {
+      els.mobBarCartSub.textContent = itemTypes === totalQty
+        ? `${itemTypes} မျိုး`
+        : `${itemTypes} မျိုး • ${totalQty} ခု`;
+    }
+    if (els.mobBarCartTotal) {
+      els.mobBarCartTotal.textContent = `MMK ${formatShortMMK(grandTotal)}`;
+    }
+
+    const showBar = totalQty > 0 && mobileTab === 'catalog';
+    els.mobileCartBar?.classList.toggle('hidden', !showBar);
+    document.body.classList.toggle('pos-has-mob-bar', showBar);
+  }
+
+  function pulseMobileCartBar() {
+    if (!els.mobileCartBar || mobileTab !== 'catalog') return;
+    els.mobileCartBar.classList.remove('is-bump');
+    void els.mobileCartBar.offsetWidth;
+    els.mobileCartBar.classList.add('is-bump');
+    clearTimeout(mobBumpTimer);
+    mobBumpTimer = setTimeout(() => {
+      els.mobileCartBar?.classList.remove('is-bump');
+    }, 280);
+  }
+
+  function setMobileTab(nextTab, opts = {}) {
+    const target = nextTab === 'cart' ? 'cart' : 'catalog';
+    if (mobileTab === 'catalog' && target === 'cart' && isMobileViewport()) {
+      savedCatalogScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    }
+
+    mobileTab = target;
+    document.body.classList.toggle('pos-mob-tab-catalog', target === 'catalog');
+    document.body.classList.toggle('pos-mob-tab-cart', target === 'cart');
+
+    if (els.mobileTabs) {
+      els.mobileTabs.querySelectorAll('.pos-mob-tab').forEach(btn => {
+        const active = btn.dataset.mobTab === target;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    }
+
+    const t = calculateTotals();
+    updateMobileCartBar(t);
+
+    if (!opts.skipScroll && isMobileViewport()) {
+      if (target === 'cart') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      } else {
+        const destY = opts.resetScroll ? 0 : savedCatalogScrollY;
+        window.scrollTo({ top: destY, behavior: 'auto' });
+      }
+    }
+  }
+
+  function getCartQtyMap() {
+    const map = new Map();
+    cart.forEach(c => {
+      const prev = map.get(c.productId) || 0;
+      map.set(c.productId, prev + (Number(c.qty) || 0));
+    });
+    return map;
+  }
+
+  function syncCatalogInCartBadges() {
+    if (!els.productGrid) return;
+    const qtyMap = getCartQtyMap();
+    els.productGrid.querySelectorAll('[data-badge-prod]').forEach(badge => {
+      const qty = qtyMap.get(badge.dataset.badgeProd) || 0;
+      badge.textContent = String(qty);
+      badge.classList.toggle('hidden', qty <= 0);
+    });
+  }
+
+  /* =======================================================
      COLLAPSIBLE CUSTOMER CARD & CHANNEL-AWARE LAYOUT
      ======================================================= */
   function setCustomerCardOpen(isOpen) {
@@ -387,8 +492,11 @@
       return;
     }
 
+    const qtyMap = getCartQtyMap();
+
     els.productGrid.innerHTML = filtered.map(p => {
       const isVariant = p.productType === 'variant';
+      const inCartQty = qtyMap.get(p.id) || 0;
       const initial = (p.name || '?').charAt(0).toUpperCase();
       const imgHtml = p.image
         ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" />`
@@ -409,6 +517,7 @@
         <button type="button" class="pos-prod-card ${p.stock <= 0 ? 'out-of-stock' : ''}" data-prod-id="${escapeHtml(p.id)}">
           <div class="pos-prod-img">
             ${imgHtml}
+            <span class="pos-incart-badge ${inCartQty > 0 ? '' : 'hidden'}" data-badge-prod="${escapeHtml(p.id)}">${inCartQty}</span>
             ${isVariant ? `<span class="pos-weight-pill">အထုပ်ခွဲ (${p.variants.length})</span>` : ''}
           </div>
           <div class="pos-prod-info">
@@ -443,6 +552,7 @@
       });
     }
     renderCart();
+    pulseMobileCartBar();
   }
 
   function openVariantModal(product) {
@@ -680,6 +790,8 @@
     els.txtChange.textContent = formatMMK(t.change);
     updatePresetButtonsUI();
     updateCustomerSummary(t);
+    updateMobileCartBar(t);
+    syncCatalogInCartBadges();
   }
 
   function renderCart(focusNoteForKey = null) {
@@ -829,6 +941,8 @@
     renderExtraCharges();
     renderCart();
     applyChannelLayout(getActiveChannel(), true);
+    savedCatalogScrollY = 0;
+    setMobileTab('catalog', { resetScroll: true });
   }
 
   /* =======================================================
@@ -1140,6 +1254,20 @@
      EVENTS
      ======================================================= */
   function bindEvents() {
+    els.mobileTabs?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pos-mob-tab');
+      if (!btn) return;
+      setMobileTab(btn.dataset.mobTab);
+    });
+
+    els.btnMobOpenCart?.addEventListener('click', () => {
+      setMobileTab('cart');
+    });
+
+    els.btnMobBackToCatalog?.addEventListener('click', () => {
+      setMobileTab('catalog');
+    });
+
     els.searchInput.addEventListener('input', renderCatalog);
     els.searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -1491,6 +1619,7 @@
         receivedManuallyEdited = false;
         renderCart();
         closeModal('heldModal');
+        setMobileTab('cart');
         showToast('ဘောင်ချာ ပြန်ယူပြီးပါပြီ');
       } else if (btn.dataset.heldAction === 'delete') {
         heldCarts = await HoldStore.remove(id);
@@ -1541,6 +1670,7 @@
     renderCatalog();
     renderCart();
     applyChannelLayout(getActiveChannel(), true);
+    setMobileTab('catalog', { skipScroll: true });
   }
 
   document.addEventListener('DOMContentLoaded', init);
