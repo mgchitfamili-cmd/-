@@ -4708,3 +4708,57 @@ body.role-staff .admin-only-row {
   font-size: 12px;
   margin-bottom: 3px;
 }
+
+
+/* =========================================================
+   20. SHOP SPLIT PAYMENT (Cash + Online Banking / Pay)
+   ========================================================= */
+.shop-split-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-input-soft);
+  border: 1px solid var(--border-color);
+  margin-bottom: 12px;
+}
+
+.shop-split-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pos-shop-split-panel {
+  padding: 12px;
+  border-radius: 14px;
+  background: #f6f2e8;
+  border: 1px solid var(--border-color);
+  margin-bottom: 10px;
+}
+
+.split-digital-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.split-digital-grid .pay-btn {
+  height: 36px;
+  font-size: 12px;
+  padding: 0 4px;
+}
+
+.split-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  border: 1px solid #bce4cd;
+  font-size: 12.5px;
+  font-weight: 700;
+}

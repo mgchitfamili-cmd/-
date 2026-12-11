@@ -1,11 +1,9 @@
 /**
  * =========================================================
  * POS CHECKOUT CONTROLLER (pos.js)
- * - Shop Mode: Walk-in Cash/Digital checkout (no deli fee clutter)
- * - Online / Delivery Mode:
- *     Grand Total = Items - Discount + Customer Deli Fee + Extra
- *     COD = Grand Total - Paid Now (supports Full COD, Full Paid,
- *     Items Paid + Deli COD, and Deposit + Remaining COD)
+ * - Shop Mode: Cash / Single Pay + Optional Split Payment (Cash + Online Banking/Pay)
+ *   (NEVER shows Online COD/Paid panel)
+ * - Online Mode: Paid Now + Auto COD (Full COD / Items Paid / Paid Full / Deposit)
  * - Global Bluetooth Barcode Scanner (no input focus required)
  * =========================================================
  */
@@ -22,6 +20,8 @@
   let extraCharges = []; // { id, label, amount }
   let discountType = 'mmk';
   let paymentMethod = 'Cash';
+  let splitDigitalMethod = 'KBZ Pay';
+  let splitLastEdited = 'cash'; // 'cash' | 'digital'
   let onlinePayPreset = 'cod_full'; // 'cod_full' | 'items_paid' | 'full_paid' | 'custom'
   let activeVariantProduct = null;
   let receivedManuallyEdited = false;
@@ -61,6 +61,15 @@
     deliCarrierSelect: document.getElementById('posDeliCarrierSelect'),
     deliCarrierCustom: document.getElementById('posDeliCarrierCustom'),
     posPayModeBadge: document.getElementById('posPayModeBadge'),
+
+    shopSplitToggleRow: document.getElementById('shopSplitToggleRow'),
+    toggleShopSplit: document.getElementById('toggleShopSplit'),
+    shopSplitPanel: document.getElementById('shopSplitPanel'),
+    inputSplitCash: document.getElementById('inputSplitCash'),
+    inputSplitDigital: document.getElementById('inputSplitDigital'),
+    splitDigitalMethodGrid: document.getElementById('splitDigitalMethodGrid'),
+    shopSplitSummaryBar: document.getElementById('shopSplitSummaryBar'),
+    txtShopSplitCheck: document.getElementById('txtShopSplitCheck'),
 
     onlinePayPanel: document.getElementById('onlinePayPanel'),
     onlinePayPresets: document.getElementById('onlinePayPresets'),
@@ -162,6 +171,14 @@
     return window.AppSession ? window.AppSession.getChannel() : 'shop';
   }
 
+  function isOnlineMode() {
+    return getActiveChannel() === 'online';
+  }
+
+  function isShopSplitActive() {
+    return !isOnlineMode() && Boolean(els.toggleShopSplit && els.toggleShopSplit.checked);
+  }
+
   function getSelectedDeliveryCity() {
     if (!els.deliveryCity) return '';
     if (els.deliveryCity.value === CUSTOM_VAL) {
@@ -178,20 +195,18 @@
     return els.deliCarrierSelect.value.trim();
   }
 
-  function isDeliverySelected() {
-    return Boolean(els.deliCarrierSelect && els.deliCarrierSelect.value !== '');
-  }
-
-  function isSplitPaymentMode() {
-    return getActiveChannel() === 'online' || isDeliverySelected();
-  }
-
   function selectPaymentMethod(method) {
     paymentMethod = method;
     els.paymentMethodGrid.querySelectorAll('.pay-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.method === method);
     });
-    els.txRefGroup.classList.toggle('hidden', !DIGITAL_PAYMENTS.includes(paymentMethod));
+  }
+
+  function selectSplitDigitalMethod(method) {
+    splitDigitalMethod = method;
+    els.splitDigitalMethodGrid?.querySelectorAll('.pay-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.splitMethod === method);
+    });
   }
 
   function updatePresetButtonsUI() {
@@ -232,7 +247,7 @@
     else if (phone) parts.push(phone);
     if (city) parts.push(city);
     if (carrier) {
-      if (latestTotals) {
+      if (isOnlineMode() && latestTotals) {
         const tag = latestTotals.codAmount > 0
           ? (latestTotals.paidNow > 0 ? 'တစ်ဝက် COD' : 'COD')
           : 'Paid';
@@ -248,8 +263,7 @@
     if (hasData) {
       els.custSummaryText.textContent = parts.join(' · ');
     } else {
-      const isOnline = getActiveChannel() === 'online';
-      els.custSummaryText.textContent = isOnline
+      els.custSummaryText.textContent = isOnlineMode()
         ? 'အွန်လိုင်းဝယ်သူ အချက်အလက် ထည့်ရန်'
         : 'လိုအပ်မှ နှိပ်ထည့်ရန်';
     }
@@ -260,8 +274,21 @@
     document.body.classList.toggle('channel-online', isOnline);
     document.body.classList.toggle('channel-shop', !isOnline);
 
-    if (!isOnline && !isDeliverySelected()) {
+    if (!isOnline) {
+      // Switching to Shop mode: clean out Online-only delivery state
       els.inputDelivery.value = 0;
+      if (els.deliCarrierSelect) {
+        els.deliCarrierSelect.value = '';
+        els.deliCarrierCustom.value = '';
+        els.deliCarrierCustom.classList.add('hidden');
+      }
+      selectPaymentMethod('Cash');
+    } else {
+      // Switching to Online mode: disable Shop split toggle
+      if (els.toggleShopSplit) els.toggleShopSplit.checked = false;
+      if (paymentMethod === 'Cash') {
+        selectPaymentMethod('KBZ Pay');
+      }
     }
 
     if (forceResetOpen) {
@@ -270,15 +297,6 @@
       } else {
         setCustomerCardOpen(hasCustomerOrDeliveryData());
       }
-    }
-
-    if (isOnline) {
-      // In Online mode, default prepaid method to KBZ Pay if still on Cash
-      if (paymentMethod === 'Cash') {
-        selectPaymentMethod('KBZ Pay');
-      }
-    } else if (!isDeliverySelected()) {
-      selectPaymentMethod('Cash');
     }
 
     renderTotalsOnly();
@@ -317,10 +335,6 @@
     els.deliCarrierCustom.classList.toggle('hidden', !isCustom);
     if (isCustom) els.deliCarrierCustom.focus();
 
-    const active = val !== '';
-    if (!active && getActiveChannel() !== 'online') {
-      els.inputDelivery.value = 0;
-    }
     receivedManuallyEdited = false;
     renderTotalsOnly();
   }
@@ -451,7 +465,9 @@
   }
 
   /* =======================================================
-     TOTALS & SPLIT PAYMENT (SHOP vs ONLINE/DELIVERY)
+     TOTALS & PAYMENT LOGIC
+     - Shop Mode: Cash / Single Pay OR Split (Cash + Online/Banking)
+     - Online Mode: Paid Now + Auto COD
      ======================================================= */
   function calculateTotals() {
     const isWholesale = els.toggleWholesale.checked;
@@ -488,18 +504,25 @@
       ? Math.round(subtotal * (Math.min(100, rawDiscount) / 100))
       : Math.min(subtotal, rawDiscount);
 
-    const splitMode = isSplitPaymentMode();
-    els.cartDeliveryRow?.classList.toggle('hidden', !splitMode);
+    const onlineMode = isOnlineMode();
+    const shopSplit = isShopSplitActive();
 
-    const delivery = splitMode ? Math.max(0, Number(els.inputDelivery.value) || 0) : 0;
+    els.cartDeliveryRow?.classList.toggle('hidden', !onlineMode);
+
+    const delivery = onlineMode ? Math.max(0, Number(els.inputDelivery.value) || 0) : 0;
     const extraTotal = extraCharges.reduce((sum, ch) => sum + (Math.max(0, Number(ch.amount) || 0)), 0);
     const itemsNet = Math.max(0, subtotal - discountAmount + extraTotal);
     const grandTotal = Math.max(0, itemsNet + delivery);
 
     let paidNow = grandTotal;
     let codAmount = 0;
+    let splitCash = 0;
+    let splitDigital = 0;
 
-    if (splitMode) {
+    if (onlineMode) {
+      // ONLINE MODE: Show COD / Paid panel, hide Shop split toggle & cash change block
+      els.shopSplitToggleRow?.classList.add('hidden');
+      els.shopSplitPanel?.classList.add('hidden');
       els.onlinePayPanel?.classList.remove('hidden');
       els.shopCashCalcBlock?.classList.add('hidden');
 
@@ -518,13 +541,12 @@
 
       codAmount = Math.max(0, grandTotal - paidNow);
 
-      // Show/Hide Payment Method Grid depending on whether there is a prepaid amount
       const hasPrepaid = paidNow > 0;
       els.paymentMethodWrap?.classList.toggle('hidden', !hasPrepaid);
       els.prepaidMethodLabel?.classList.toggle('hidden', !hasPrepaid);
       els.codOnlyHint?.classList.toggle('hidden', hasPrepaid);
+      els.txRefGroup?.classList.toggle('hidden', !(hasPrepaid && DIGITAL_PAYMENTS.includes(paymentMethod)));
 
-      // Badge text & colors
       let badgeText = 'Cash on Delivery';
       let badgeCls = 'badge-cod';
       if (codAmount <= 0) {
@@ -553,23 +575,63 @@
         els.txtCodReadout.textContent = formatMMK(codAmount);
       }
     } else {
-      // Shop walk-in mode
+      // SHOP MODE: NEVER show Online COD/Paid panel or badge
       els.onlinePayPanel?.classList.add('hidden');
-      els.paymentMethodWrap?.classList.remove('hidden');
-      els.prepaidMethodLabel?.classList.add('hidden');
-      els.shopCashCalcBlock?.classList.remove('hidden');
       els.posPayModeBadge?.classList.add('hidden');
-
-      paidNow = paymentMethod === 'Credit' ? 0 : grandTotal;
+      els.shopSplitToggleRow?.classList.remove('hidden');
+      els.prepaidMethodLabel?.classList.add('hidden');
       codAmount = 0;
 
-      if (!receivedManuallyEdited) {
-        els.inputReceived.value = grandTotal;
+      if (shopSplit) {
+        // Shop Split Payment: Cash + Online Banking / Digital Pay
+        els.shopSplitPanel?.classList.remove('hidden');
+        els.paymentMethodWrap?.classList.add('hidden');
+        els.shopCashCalcBlock?.classList.add('hidden');
+
+        if (splitLastEdited === 'digital') {
+          splitDigital = Math.min(grandTotal, Math.max(0, Number(els.inputSplitDigital.value) || 0));
+          splitCash = Math.max(0, grandTotal - splitDigital);
+          if (document.activeElement !== els.inputSplitCash) {
+            els.inputSplitCash.value = splitCash;
+          }
+        } else {
+          splitCash = Math.min(grandTotal, Math.max(0, Number(els.inputSplitCash.value) || 0));
+          splitDigital = Math.max(0, grandTotal - splitCash);
+          if (document.activeElement !== els.inputSplitDigital) {
+            els.inputSplitDigital.value = splitDigital;
+          }
+        }
+
+        paidNow = splitCash + splitDigital;
+        els.txRefGroup?.classList.toggle('hidden', !(splitDigital > 0 && DIGITAL_PAYMENTS.includes(splitDigitalMethod)));
+
+        if (els.shopSplitSummaryBar && els.txtShopSplitCheck) {
+          const lblSpan = els.shopSplitSummaryBar.querySelector('span');
+          if (lblSpan) {
+            lblSpan.textContent = `Cash ${formatShortMMK(splitCash)} + ${splitDigitalMethod} ${formatShortMMK(splitDigital)}`;
+          }
+          els.txtShopSplitCheck.textContent = formatMMK(paidNow);
+        }
+      } else {
+        // Shop Single Payment (Cash / KBZ Pay / Wave Pay / etc.)
+        els.shopSplitPanel?.classList.add('hidden');
+        els.paymentMethodWrap?.classList.remove('hidden');
+        els.shopCashCalcBlock?.classList.remove('hidden');
+        els.txRefGroup?.classList.toggle('hidden', !DIGITAL_PAYMENTS.includes(paymentMethod));
+
+        paidNow = paymentMethod === 'Credit' ? 0 : grandTotal;
+        if (!receivedManuallyEdited) {
+          els.inputReceived.value = grandTotal;
+        }
       }
     }
 
-    const received = splitMode ? paidNow : Math.max(0, Number(els.inputReceived.value) || 0);
-    const change = splitMode ? 0 : Math.max(0, received - grandTotal);
+    const received = (onlineMode || shopSplit)
+      ? paidNow
+      : Math.max(0, Number(els.inputReceived.value) || 0);
+    const change = (onlineMode || shopSplit)
+      ? 0
+      : Math.max(0, received - grandTotal);
 
     return {
       detailedItems,
@@ -583,7 +645,10 @@
       codAmount,
       received,
       change,
-      splitMode
+      onlineMode,
+      shopSplit,
+      splitCash,
+      splitDigital
     };
   }
 
@@ -718,8 +783,14 @@
     receivedManuallyEdited = false;
     els.inputReceived.value = 0;
     els.inputTxRef.value = '';
+
     onlinePayPreset = 'cod_full';
     els.inputPaidNow.value = 0;
+
+    if (els.toggleShopSplit) els.toggleShopSplit.checked = false;
+    if (els.inputSplitCash) els.inputSplitCash.value = 0;
+    if (els.inputSplitDigital) els.inputSplitDigital.value = 0;
+    splitLastEdited = 'cash';
 
     els.savedCustomerSelect.value = '';
     els.custName.value = '';
@@ -764,8 +835,9 @@
     let finalPaymentMethod = paymentMethod;
     let paymentStatus = paymentMethod === 'Credit' ? 'unpaid' : 'paid';
     let paidMethod = t.paidNow > 0 ? paymentMethod : '';
+    let paymentBreakdown = null;
 
-    if (t.splitMode) {
+    if (t.onlineMode) {
       if (t.codAmount > 0 && t.paidNow > 0) {
         finalPaymentMethod = `${paymentMethod} + COD`;
         paymentStatus = 'partial_cod';
@@ -775,6 +847,25 @@
         paidMethod = '';
       } else {
         finalPaymentMethod = `${paymentMethod} (Paid)`;
+        paymentStatus = 'paid';
+      }
+    } else if (t.shopSplit) {
+      if (t.splitCash > 0 && t.splitDigital > 0) {
+        finalPaymentMethod = `Cash + ${splitDigitalMethod}`;
+        paidMethod = finalPaymentMethod;
+        paymentStatus = 'paid';
+        paymentBreakdown = {
+          cash: t.splitCash,
+          digital: t.splitDigital,
+          digitalMethod: splitDigitalMethod
+        };
+      } else if (t.splitDigital > 0) {
+        finalPaymentMethod = splitDigitalMethod;
+        paidMethod = splitDigitalMethod;
+        paymentStatus = 'paid';
+      } else {
+        finalPaymentMethod = 'Cash';
+        paidMethod = 'Cash';
         paymentStatus = 'paid';
       }
     }
@@ -789,9 +880,10 @@
       paymentMethod: finalPaymentMethod,
       paidMethod,
       paymentStatus,
+      paymentBreakdown,
       paidNow: t.paidNow,
       codAmount: t.codAmount,
-      txRef: t.paidNow > 0 ? els.inputTxRef.value.trim() : '',
+      txRef: (t.paidNow > 0 && !els.txRefGroup.classList.contains('hidden')) ? els.inputTxRef.value.trim() : '',
       deliveryCity: chosenCity,
       deliveryCarrier: chosenCarrier,
       customer: {
@@ -820,7 +912,7 @@
     const savedOrder = await OrderStore.add(orderPayload);
     products = await ProductStore.deductStock(cart);
 
-    // Create a Delivery record ONLY when a Delivery carrier is selected
+    // Create a Delivery record when a Delivery carrier is selected
     let savedDelivery = null;
     if (chosenCarrier && window.DeliveryStore) {
       const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
@@ -875,6 +967,21 @@
       ${i.note ? `<div class="receipt-item-note">• ${escapeHtml(i.note)}</div>` : ''}
     `).join('');
 
+    let paymentDetailHtml = '';
+    if (order.paymentBreakdown && order.paymentBreakdown.cash > 0 && order.paymentBreakdown.digital > 0) {
+      paymentDetailHtml = `
+        <div class="receipt-row"><span>Cash ငွေသား</span><span>${formatMMK(order.paymentBreakdown.cash)}</span></div>
+        <div class="receipt-row"><span>${escapeHtml(order.paymentBreakdown.digitalMethod || 'Online Pay')}</span><span>${formatMMK(order.paymentBreakdown.digital)}</span></div>
+      `;
+    } else if (order.codAmount > 0) {
+      paymentDetailHtml = `
+        ${order.paidNow > 0 ? `<div class="receipt-row"><span>ကြိုရှင်းပြီး (${escapeHtml(order.paidMethod || '')})</span><span>${formatMMK(order.paidNow)}</span></div>` : ''}
+        <div class="receipt-row"><span>Deli ကောက်ရမည့် COD</span><strong>${formatMMK(order.codAmount)}</strong></div>
+      `;
+    } else if (order.received > 0) {
+      paymentDetailHtml = `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>`;
+    }
+
     els.receiptModalBody.innerHTML = `
       <div class="receipt-box">
         <div class="receipt-row"><span>ဘောင်ချာနံပါတ်</span><strong>${escapeHtml(order.id)}</strong></div>
@@ -884,7 +991,7 @@
         ${deliveryRec ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(deliveryRec.carrier)}</span></div>` : ''}
         <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}${order.txRef ? ' (#' + escapeHtml(order.txRef) + ')' : ''}</span></div>
         ${order.customer.name ? `<div class="receipt-row"><span>ဖောက်သည်</span><span>${escapeHtml(order.customer.name)}</span></div>` : ''}
-        ${order.customer.note ? `<div class="receipt-row"><span>လိပ်စာ/မှတ်ချက်</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}
+        ${order.customer.note ? `<div class="receipt-row"><span>လိပ်စာ</span><span>${escapeHtml(order.customer.note)}</span></div>` : ''}
         <div class="receipt-divider"></div>
         ${itemsHtml}
         <div class="receipt-divider"></div>
@@ -895,10 +1002,7 @@
           <span>စုစုပေါင်း</span>
           <span>${formatMMK(order.grandTotal)}</span>
         </div>
-        ${order.codAmount > 0 ? `
-          ${order.paidNow > 0 ? `<div class="receipt-row"><span>ကြိုရှင်းပြီး (${escapeHtml(order.paidMethod || '')})</span><span>${formatMMK(order.paidNow)}</span></div>` : ''}
-          <div class="receipt-row"><span>Deli ကောက်ရမည့် COD</span><strong>${formatMMK(order.codAmount)}</strong></div>
-        ` : (order.received > 0 ? `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>` : '')}
+        ${paymentDetailHtml}
       </div>
     `;
     openModal('receiptModal');
@@ -1100,12 +1204,46 @@
       renderTotalsOnly();
     });
 
-    // Online / Delivery Paid Now Presets & Input
+    // Shop Split Payment Toggle & Inputs (Cash + Online Banking / Pay)
+    els.toggleShopSplit?.addEventListener('change', () => {
+      if (els.toggleShopSplit.checked) {
+        splitLastEdited = 'cash';
+        els.inputSplitCash.value = 0;
+      }
+      renderTotalsOnly();
+      if (els.toggleShopSplit.checked) {
+        setTimeout(() => {
+          els.inputSplitCash.focus();
+          els.inputSplitCash.select();
+        }, 40);
+      }
+    });
+
+    els.inputSplitCash?.addEventListener('focus', () => els.inputSplitCash.select());
+    els.inputSplitCash?.addEventListener('input', () => {
+      splitLastEdited = 'cash';
+      renderTotalsOnly();
+    });
+
+    els.inputSplitDigital?.addEventListener('focus', () => els.inputSplitDigital.select());
+    els.inputSplitDigital?.addEventListener('input', () => {
+      splitLastEdited = 'digital';
+      renderTotalsOnly();
+    });
+
+    els.splitDigitalMethodGrid?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pay-btn');
+      if (!btn) return;
+      selectSplitDigitalMethod(btn.dataset.splitMethod);
+      renderTotalsOnly();
+    });
+
+    // Online Mode Paid Now Presets & Input
     els.onlinePayPresets?.addEventListener('click', (e) => {
       const btn = e.target.closest('.pay-preset-btn');
       if (!btn) return;
       onlinePayPreset = btn.dataset.preset;
-      if (onlinePayPreset !== 'cod_full' && paymentMethod === 'Cash' && getActiveChannel() === 'online') {
+      if (onlinePayPreset !== 'cod_full' && paymentMethod === 'Cash') {
         selectPaymentMethod('KBZ Pay');
       }
       renderTotalsOnly();
@@ -1115,7 +1253,7 @@
     els.inputPaidNow?.addEventListener('input', () => {
       onlinePayPreset = 'custom';
       const val = Math.max(0, Number(els.inputPaidNow.value) || 0);
-      if (val > 0 && paymentMethod === 'Cash' && getActiveChannel() === 'online') {
+      if (val > 0 && paymentMethod === 'Cash') {
         selectPaymentMethod('KBZ Pay');
       }
       renderTotalsOnly();
@@ -1196,7 +1334,7 @@
     // Delivery Carrier Dropdown
     els.deliCarrierSelect.addEventListener('change', syncDeliveryBoxVisibility);
 
-    // Payment Method Grid
+    // Single Payment Method Grid
     els.paymentMethodGrid.addEventListener('click', (e) => {
       const btn = e.target.closest('.pay-btn');
       if (!btn) return;

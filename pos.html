@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=21" />
-  <script src="sidebar.js?v=21" defer></script>
-  <script src="store.js?v=21" defer></script>
-  <script src="pos.js?v=21" defer></script>
+  <link rel="stylesheet" href="style.css?v=22" />
+  <script src="sidebar.js?v=22" defer></script>
+  <script src="store.js?v=22" defer></script>
+  <script src="pos.js?v=22" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -179,12 +179,50 @@
           <span class="deli-pay-badge hidden" id="posPayModeBadge">Cash on Delivery</span>
         </div>
 
-        <!-- ONLINE / DELIVERY SETTLEMENT PANEL (Paid Now + Auto COD = Total - Paid Now) -->
+        <!-- SHOP MODE: Optional Split Payment Toggle (Cash + Online Banking / Pay) -->
+        <div class="shop-split-toggle-row" id="shopSplitToggleRow">
+          <span class="shop-split-label">ခွဲရှင်းမည် (Cash + Online Pay)</span>
+          <label class="switch">
+            <input type="checkbox" id="toggleShopSplit" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- SHOP MODE: Split Payment Panel (Cash + Digital/Banking) -->
+        <div class="pos-shop-split-panel hidden" id="shopSplitPanel">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="inputSplitCash">Cash ငွေသား (MMK)</label>
+              <input type="number" id="inputSplitCash" class="form-control" min="0" step="any" value="0" />
+            </div>
+            <div class="form-group">
+              <label for="inputSplitDigital">Online / Bank (MMK)</label>
+              <input type="number" id="inputSplitDigital" class="form-control" min="0" step="any" value="0" />
+            </div>
+          </div>
+
+          <div class="pay-method-sublabel mt-10">Online / Banking နည်းလမ်း ရွေးပါ</div>
+          <div class="payment-grid split-digital-grid" id="splitDigitalMethodGrid">
+            <button type="button" class="pay-btn active" data-split-method="KBZ Pay">KBZ Pay</button>
+            <button type="button" class="pay-btn" data-split-method="Wave Pay">Wave Pay</button>
+            <button type="button" class="pay-btn" data-split-method="AYA Pay">AYA Pay</button>
+            <button type="button" class="pay-btn" data-split-method="CB Pay">CB Pay</button>
+            <button type="button" class="pay-btn" data-split-method="Bank Transfer">Bank Transfer</button>
+            <button type="button" class="pay-btn" data-split-method="Card">Card</button>
+          </div>
+
+          <div class="split-summary-bar mt-10" id="shopSplitSummaryBar">
+            <span>Cash + KBZ Pay</span>
+            <strong id="txtShopSplitCheck">MMK 0.00</strong>
+          </div>
+        </div>
+
+        <!-- ONLINE MODE ONLY: Paid Now + Auto COD Panel -->
         <div class="pos-online-pay-panel hidden" id="onlinePayPanel">
           <div class="pay-preset-row" id="onlinePayPresets">
             <button type="button" class="pay-preset-btn active" data-preset="cod_full">COD အပြည့်</button>
             <button type="button" class="pay-preset-btn" data-preset="items_paid">ပစ္စည်းဖိုးရှင်း</button>
-            <button type="button" class="pay-preset-btn" data-preset="full_paid">အပြည့်ရှင်း (Paid)</button>
+            <button type="button" class="pay-preset-btn" data-preset="full_paid">Paid အပြည့်</button>
           </div>
 
           <div class="form-group mt-10">
@@ -202,7 +240,7 @@
           </div>
         </div>
 
-        <!-- Payment Method Grid (Always visible for Shop; shown for Online/Delivery when Paid Now > 0) -->
+        <!-- Single Payment Method Grid (Shop non-split; or Online when Paid Now > 0) -->
         <div id="paymentMethodWrap">
           <div class="pay-method-sublabel hidden" id="prepaidMethodLabel">ကြိုရှင်းငွေ လက်ခံနည်းလမ်း</div>
           <div class="payment-grid" id="paymentMethodGrid">
@@ -215,14 +253,15 @@
             <button type="button" class="pay-btn" data-method="Card">Card</button>
             <button type="button" class="pay-btn" data-method="Credit">Credit</button>
           </div>
-
-          <div class="form-group mt-10 hidden" id="txRefGroup">
-            <label for="inputTxRef">ငွေလွှဲနံပါတ် နောက်ဆုံး ၆ လုံး (ရွေးချယ်ရန်)</label>
-            <input type="text" id="inputTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
-          </div>
         </div>
 
-        <!-- Shop Walk-In Cash Received & Change (Hidden when Online/Delivery split panel is active) -->
+        <!-- Transaction Ref (Shown for Digital Single Payment, Online Prepaid Digital, or Shop Split Payment) -->
+        <div class="form-group mt-10 hidden" id="txRefGroup">
+          <label for="inputTxRef">ငွေလွှဲနံပါတ် နောက်ဆုံး ၆ လုံး (ရွေးချယ်ရန်)</label>
+          <input type="text" id="inputTxRef" class="form-control" maxlength="20" placeholder="ဥပမာ- 123456" />
+        </div>
+
+        <!-- Shop Walk-In Cash Received & Change (Hidden in Online mode or Shop Split mode) -->
         <div id="shopCashCalcBlock">
           <div class="form-group mt-12">
             <label for="inputReceived">လက်ခံရရှိငွေ</label>

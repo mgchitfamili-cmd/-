@@ -459,6 +459,11 @@
       codAmount,
       paymentStatus,
       paidMethod: String(o.paidMethod || (paidNow > 0 ? (o.paymentMethod || 'Cash') : '')).trim(),
+      paymentBreakdown: o.paymentBreakdown && typeof o.paymentBreakdown === 'object' ? {
+        cash: Math.max(0, Number(o.paymentBreakdown.cash) || 0),
+        digital: Math.max(0, Number(o.paymentBreakdown.digital) || 0),
+        digitalMethod: String(o.paymentBreakdown.digitalMethod || '').trim()
+      } : null,
       customer: o.customer || { name: '', phone: '', note: '' },
       items: Array.isArray(o.items) ? o.items : []
     };
