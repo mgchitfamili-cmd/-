@@ -20,7 +20,6 @@
   let activeVariantProduct = null;
   let receivedManuallyEdited = false;
   let deliCodManuallyEdited = false;
-  let deliFeeManuallyEdited = false;
   let toastTimer = null;
 
   const els = {
@@ -56,7 +55,6 @@
     posDeliCod: document.getElementById('posDeliCod'),
     btnCodZero: document.getElementById('btnCodZero'),
     btnCodFull: document.getElementById('btnCodFull'),
-    posDeliFee: document.getElementById('posDeliFee'),
 
     paymentMethodGrid: document.getElementById('paymentMethodGrid'),
     txRefGroup: document.getElementById('txRefGroup'),
@@ -200,12 +198,7 @@
     const active = val !== '';
     els.posDeliBox.classList.toggle('hidden', !active);
     deliCodManuallyEdited = false;
-    deliFeeManuallyEdited = false;
     receivedManuallyEdited = false;
-
-    if (active) {
-      els.posDeliFee.value = Number(els.inputDelivery.value) || 0;
-    }
     renderTotalsOnly();
   }
 
@@ -378,9 +371,6 @@
     let codAmount = 0;
 
     if (deliActive) {
-      if (!deliFeeManuallyEdited) {
-        els.posDeliFee.value = delivery;
-      }
       if (!deliCodManuallyEdited) {
         els.posDeliCod.value = isPrepaidMethod ? 0 : grandTotal;
       }
@@ -573,9 +563,7 @@
     els.posDeliBox.classList.add('hidden');
     if (els.posPayModeBadge) els.posPayModeBadge.classList.add('hidden');
     els.posDeliCod.value = 0;
-    els.posDeliFee.value = 0;
     deliCodManuallyEdited = false;
-    deliFeeManuallyEdited = false;
 
     renderExtraCharges();
     renderCart();
@@ -659,7 +647,8 @@
     // Only create a Delivery record when a Delivery carrier is selected
     let savedDelivery = null;
     if (chosenCarrier && window.DeliveryStore) {
-      const feeVal = Math.max(0, Number(els.posDeliFee.value) || 0);
+      const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
+      const feeVal = isOwnCar ? 0 : Math.max(0, Number(orderPayload.delivery) || 0);
       const itemsSummary = orderPayload.items.map(i => `${i.name} × ${i.qty}`).join(', ');
 
       savedDelivery = await DeliveryStore.add({
@@ -920,13 +909,7 @@
 
     els.inputDiscount.addEventListener('input', renderTotalsOnly);
 
-    els.inputDelivery.addEventListener('input', () => {
-      if (isDeliverySelected()) {
-        deliFeeManuallyEdited = true;
-        els.posDeliFee.value = els.inputDelivery.value;
-      }
-      renderTotalsOnly();
-    });
+    els.inputDelivery.addEventListener('input', renderTotalsOnly);
 
     els.inputReceived.addEventListener('focus', () => {
       els.inputReceived.select();
@@ -1006,15 +989,6 @@
       renderTotalsOnly();
     });
 
-    els.posDeliFee.addEventListener('focus', () => {
-      els.posDeliFee.select();
-    });
-
-    els.posDeliFee.addEventListener('input', () => {
-      deliFeeManuallyEdited = true;
-      els.inputDelivery.value = els.posDeliFee.value;
-      renderTotalsOnly();
-    });
 
     els.btnCodZero.addEventListener('click', () => {
       deliCodManuallyEdited = true;

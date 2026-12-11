@@ -318,8 +318,11 @@
         }
       }
 
-      // Deli fee column
-      let feeHtml = '<span class="product-sku">မရှိ</span>';
+      // Deli fee column (supports 1-tap edit for Free Deli / custom carrier fees)
+      const isOwnCar = (d.carrier || '').includes('ကိုယ်ပိုင်');
+      let feeHtml = isOwnCar
+        ? '<span class="product-sku">ကိုယ်ပိုင် (0)</span>'
+        : '<button type="button" class="deli-track-btn" data-deli-action="edit-fee">+ Deli ခ ထည့်</button>';
       if (d.deliFee > 0) {
         const feeBtnCls = d.feePaid ? 'settle-pill paid' : 'settle-pill warn';
         const feeBtnText = d.feePaid ? 'ရှင်းပြီး ✓' : 'မရှင်းသေး';
@@ -410,7 +413,7 @@
     els.modal.classList.add('open');
   }
 
-  function openEditModal(id, focusTracking = false) {
+  function openEditModal(id, focusField = '') {
     const d = deliveries.find(x => x.id === id);
     if (!d) return;
     els.modalTitle.textContent = `ပြင်ဆင်ရန် (${d.orderId || d.id})`;
@@ -431,10 +434,15 @@
     els.fFeePaid.checked = Boolean(d.feePaid);
     els.fComplaint.value = d.complaint || '';
     els.modal.classList.add('open');
-    if (focusTracking && els.fTracking) {
+    if (focusField === 'tracking' && els.fTracking) {
       setTimeout(() => {
         els.fTracking.focus();
         els.fTracking.select();
+      }, 60);
+    } else if (focusField === 'fee' && els.fFee) {
+      setTimeout(() => {
+        els.fFee.focus();
+        els.fFee.select();
       }, 60);
     }
   }
@@ -603,8 +611,9 @@
 
       if (action === 'toggle-cod') toggleCod(id);
       else if (action === 'toggle-fee') toggleFee(id);
-      else if (action === 'tracking') openEditModal(id, true);
-      else if (action === 'edit') openEditModal(id, false);
+      else if (action === 'tracking') openEditModal(id, 'tracking');
+      else if (action === 'edit-fee') openEditModal(id, 'fee');
+      else if (action === 'edit') openEditModal(id, '');
       else if (action === 'delete') deleteDelivery(id);
     });
 
