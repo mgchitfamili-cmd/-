@@ -31,8 +31,12 @@
   --danger-text: #9e3d2b;
   --shadow-card: 0 2px 10px rgba(26, 59, 36, 0.04);
   --shadow-btn: 0 6px 16px rgba(31, 79, 43, 0.22);
-  --radius-card: 20px;
+  --radius-modal: 28px;
+  --radius-card: 24px;
+  --radius-product: 20px;
+  --radius-inner: 16px;
   --radius-pill: 999px;
+  --card-padding: 16px;
 }
 
 * {
@@ -130,7 +134,7 @@ body {
 }
 
 .toolbar-card {
-  padding: 16px;
+  padding: var(--card-padding);
   margin-bottom: 18px;
 }
 
@@ -279,7 +283,7 @@ thead th {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text-muted);
-  padding: 15px 16px;
+  padding: var(--card-padding);
   border-bottom: 1px solid var(--border-color);
   white-space: nowrap;
   background: var(--bg-card);
@@ -304,7 +308,7 @@ tbody tr:hover {
 }
 
 tbody td {
-  padding: 14px 16px;
+  padding: 14px var(--card-padding);
   vertical-align: middle;
 }
 
@@ -601,7 +605,7 @@ tbody td {
 .modal-box {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 22px;
+  border-radius: var(--radius-modal);
   width: 100%;
   max-width: 560px;
   max-height: 92vh;
@@ -679,7 +683,7 @@ tbody td {
   width: 100%;
   height: 44px;
   padding: 0 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: var(--bg-input-soft);
   font-family: inherit;
@@ -783,7 +787,7 @@ tbody td {
   width: 100%;
   height: 46px;
   padding: 0 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: var(--bg-input-soft);
   cursor: pointer;
@@ -896,7 +900,7 @@ tbody td {
 .form-section-box {
   background: #f6f2e8;
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   padding: 14px;
 }
 
@@ -950,7 +954,7 @@ tbody td {
   width: 100%;
   height: 38px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   font-family: inherit;
@@ -1009,7 +1013,7 @@ tbody td {
   padding: 10px 14px;
   background: #ffffff;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   font-size: 14px;
 }
 
@@ -1201,7 +1205,7 @@ tbody td {
 }
 
 .pos-search-card {
-  padding: 14px;
+  padding: var(--card-padding);
   margin-bottom: 14px;
   display: flex;
   flex-direction: column;
@@ -1248,7 +1252,7 @@ tbody td {
   width: 100%;
   height: 44px;
   padding: 0 14px 0 42px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: var(--bg-input-soft);
   font-family: inherit;
@@ -1265,7 +1269,7 @@ tbody td {
 .btn-scan {
   height: 44px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: none;
   background: var(--green-dark);
   color: #ffffff;
@@ -1286,8 +1290,8 @@ tbody td {
 .pos-prod-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 18px;
-  padding: 12px;
+  border-radius: var(--radius-product);
+  padding: var(--card-padding);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -1313,7 +1317,7 @@ tbody td {
 .pos-prod-img {
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: #f3efe4;
   display: flex;
   align-items: center;
@@ -1375,7 +1379,7 @@ tbody td {
 
 .pos-cart-card,
 .pos-meta-card {
-  padding: 16px;
+  padding: var(--card-padding);
 }
 
 .pos-cart-header {
@@ -1409,7 +1413,7 @@ tbody td {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--cat-bg);
   margin-bottom: 12px;
 }
@@ -1479,7 +1483,7 @@ tbody td {
   color: var(--text-muted);
   font-size: 13.5px;
   background: var(--bg-input-soft);
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px dashed var(--border-strong);
 }
 
@@ -1488,7 +1492,7 @@ tbody td {
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   border: 1px solid var(--border-color);
 }
@@ -1621,7 +1625,7 @@ tbody td {
   width: 110px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   text-align: right;
@@ -1635,7 +1639,7 @@ tbody td {
   width: 54px;
   height: 30px;
   padding: 0 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   text-align: center;
   font-family: inherit;
@@ -1706,7 +1710,7 @@ tbody td {
 .form-textarea {
   width: 100%;
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: var(--bg-input-soft);
   font-family: inherit;
@@ -1729,7 +1733,7 @@ tbody td {
 
 .pay-btn {
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-body);
@@ -1752,7 +1756,7 @@ tbody td {
   justify-content: space-between;
   margin-top: 14px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-color);
   background: var(--bg-input-soft);
   font-size: 13.5px;
@@ -1765,7 +1769,7 @@ tbody td {
   justify-content: space-between;
   margin-top: 10px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: var(--status-ok-bg);
   color: var(--status-ok-text);
   font-size: 14.5px;
@@ -1781,7 +1785,7 @@ tbody td {
 
 .btn-checkout {
   height: 46px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: none;
   background: var(--green-dark);
   color: #ffffff;
@@ -1793,7 +1797,7 @@ tbody td {
 
 .btn-hold {
   height: 46px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-primary);
@@ -1810,7 +1814,7 @@ tbody td {
 
 .weight-prod-summary {
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px solid var(--border-color);
   margin-bottom: 14px;
@@ -1826,7 +1830,7 @@ tbody td {
 
 .weight-chip {
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-primary);
@@ -1848,7 +1852,7 @@ tbody td {
   align-items: center;
   gap: 10px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-color);
   background: #ffffff;
   margin-bottom: 10px;
@@ -1936,7 +1940,7 @@ tbody td {
   color: var(--text-muted);
   background: var(--bg-input-soft);
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-inner);
   border-left: 3px solid var(--green-mid);
   word-break: break-word;
 }
@@ -1951,7 +1955,7 @@ tbody td {
   flex: 1;
   height: 34px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: var(--bg-input-soft);
   font-family: inherit;
@@ -1968,7 +1972,7 @@ tbody td {
 .cart-note-done-btn {
   height: 34px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: none;
   background: var(--green-dark);
   color: #ffffff;
@@ -1996,7 +2000,7 @@ tbody td {
 .variant-section {
   background: #f6f2e8;
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   padding: 14px;
 }
 
@@ -2017,8 +2021,8 @@ tbody td {
 .variant-card {
   background: #ffffff;
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  padding: 12px;
+  border-radius: var(--radius-product);
+  padding: var(--card-padding);
 }
 
 .variant-card-top {
@@ -2064,8 +2068,8 @@ tbody td {
 .detail-variant-card {
   background: #ffffff;
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 10px 12px;
+  border-radius: var(--radius-product);
+  padding: var(--card-padding);
   font-size: 13px;
 }
 
@@ -2113,7 +2117,7 @@ tbody td {
   justify-content: space-between;
   gap: 6px;
   padding: 9px 11px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   cursor: pointer;
@@ -2255,7 +2259,7 @@ body.sb-lock {
 .menu-toggle-btn {
   width: 38px;
   height: 38px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-primary);
@@ -2343,7 +2347,7 @@ body.sb-lock {
 .sb-brand-logo {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #ffffff;
@@ -2381,7 +2385,7 @@ body.sb-lock {
 .sb-close-btn {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.06);
   color: #ffffff;
@@ -2454,7 +2458,7 @@ body.sb-lock {
   align-items: center;
   gap: 12px;
   padding: 11px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   text-decoration: none;
   color: var(--sb-text);
   font-size: 14.5px;
@@ -2503,7 +2507,7 @@ body.sb-lock {
 .sb-user-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
   display: flex;
@@ -2594,7 +2598,7 @@ body.sb-lock {
   color: var(--text-primary);
   background: #ffffff;
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   height: 38px;
   padding: 0 32px 0 14px;
   cursor: pointer;
@@ -2618,7 +2622,7 @@ body.sb-lock {
   position: relative;
   width: 38px;
   height: 38px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-primary);
@@ -2700,7 +2704,7 @@ body.sb-lock {
   max-width: calc(100vw - 24px);
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   box-shadow: 0 14px 36px rgba(15, 35, 22, 0.16);
   z-index: 800;
   overflow: hidden;
@@ -2746,7 +2750,7 @@ body.sb-lock {
   align-items: flex-start;
   gap: 9px;
   padding: 9px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   border: 1px solid var(--border-color);
 }
@@ -2787,7 +2791,7 @@ body.sb-lock {
   width: 100%;
   text-align: left;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-color);
   background: #ffffff;
   font-family: inherit;
@@ -2845,7 +2849,7 @@ body.role-staff .admin-only-row {
 }
 
 .kpi-card {
-  padding: 14px 16px;
+  padding: var(--card-padding);
 }
 
 .kpi-label {
@@ -2882,7 +2886,7 @@ body.role-staff .admin-only-row {
 .date-mode-toggle {
   display: inline-flex;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   gap: 4px;
@@ -2892,7 +2896,7 @@ body.role-staff .admin-only-row {
   height: 36px;
   padding: 0 16px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
@@ -2912,7 +2916,7 @@ body.role-staff .admin-only-row {
   align-items: center;
   gap: 6px;
   padding: 4px;
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   height: 46px;
@@ -2921,7 +2925,7 @@ body.role-staff .admin-only-row {
 .day-step-btn {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-primary);
@@ -2964,7 +2968,7 @@ body.role-staff .admin-only-row {
 .range-date-input {
   height: 44px;
   padding: 0 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   font-family: inherit;
@@ -3098,8 +3102,8 @@ body.role-staff .admin-only-row {
 }
 
 .metric-card {
-  border-radius: 20px;
-  padding: 15px 14px;
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
   border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
@@ -3192,7 +3196,7 @@ body.role-staff .admin-only-row {
 .metric-badge-icon {
   width: 30px;
   height: 30px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3252,7 +3256,7 @@ body.role-staff .admin-only-row {
 }
 
 .dash-panel-header {
-  padding: 16px 18px 12px 18px;
+  padding: var(--card-padding) 18px 12px 18px;
 }
 
 .dash-panel-title {
@@ -3295,7 +3299,7 @@ body.role-staff .admin-only-row {
 .dash-delivery-summary {
   margin: 0 18px 12px 18px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px solid var(--border-color);
 }
@@ -3314,7 +3318,7 @@ body.role-staff .admin-only-row {
 }
 
 .dash-delivery-list {
-  padding: 0 18px 16px 18px;
+  padding: 0 18px var(--card-padding) 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3332,7 +3336,7 @@ body.role-staff .admin-only-row {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   border: 1px solid var(--border-color);
 }
@@ -3345,7 +3349,7 @@ body.role-staff .admin-only-row {
 
 /* 7-Day Sales Chart */
 .dash-chart-panel {
-  padding: 16px 18px 18px 18px;
+  padding: var(--card-padding) 18px 18px 18px;
   margin-bottom: 16px;
 }
 
@@ -3407,7 +3411,7 @@ body.role-staff .admin-only-row {
   position: absolute;
   background: #ffffff;
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   padding: 8px 12px;
   box-shadow: 0 8px 20px rgba(26, 59, 36, 0.14);
   pointer-events: none;
@@ -3433,7 +3437,7 @@ body.role-staff .admin-only-row {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-inner);
   background: #fff7f2;
   border: 1px solid #f2cfc0;
   text-decoration: none;
@@ -3455,7 +3459,7 @@ body.role-staff .admin-only-row {
 .dash-alert-icon {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: #f9d7c5;
   color: #b5402b;
   display: inline-flex;
@@ -3532,7 +3536,7 @@ body.role-staff .admin-only-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 16px;
+  padding: var(--card-padding);
   border-bottom: 1px solid var(--border-color);
   flex-wrap: wrap;
 }
@@ -3600,7 +3604,7 @@ body.role-staff .admin-only-row {
   .menu-toggle-btn {
     width: 34px;
     height: 34px;
-    border-radius: 10px;
+    border-radius: var(--radius-inner);
   }
 
   .top-icon-btn svg,
@@ -3620,7 +3624,7 @@ body.role-staff .admin-only-row {
     height: 34px;
     font-size: 12.5px;
     padding: 0 24px 0 10px;
-    border-radius: 10px;
+    border-radius: var(--radius-inner);
   }
 
   .channel-select-wrap::after {
@@ -3637,7 +3641,7 @@ body.role-staff .admin-only-row {
 .pos-deli-box {
   margin-top: 10px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: #f6f2e8;
   border: 1px solid var(--border-color);
 }
@@ -3663,7 +3667,7 @@ body.role-staff .admin-only-row {
   flex: 0 0 auto;
   min-width: 210px;
   padding: 11px 14px;
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: var(--bg-card);
   text-align: left;
@@ -3815,7 +3819,7 @@ body.role-staff .admin-only-row {
 .deli-inline-select {
   height: 34px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-primary);
@@ -3855,7 +3859,7 @@ body.role-staff .admin-only-row {
   background: #fff4f1;
   border-left: 3px solid var(--status-out-dot);
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   max-width: 220px;
   word-break: break-word;
 }
@@ -3906,7 +3910,7 @@ body.role-staff .admin-only-row {
 }
 
 .exp-filter-header {
-  padding: 16px;
+  padding: var(--card-padding);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
@@ -3996,7 +4000,7 @@ body.role-staff .admin-only-row {
 .exp-empty-icon {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--cat-bg);
   color: var(--green-dark);
   display: inline-flex;
@@ -4011,7 +4015,7 @@ body.role-staff .admin-only-row {
 
 /* Expense Modal (Matches 17347) */
 .exp-modal-box {
-  border-radius: 24px;
+  border-radius: var(--radius-modal);
 }
 
 .exp-modal-header {
@@ -4026,7 +4030,7 @@ body.role-staff .admin-only-row {
 }
 
 .exp-modal-close {
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   width: 38px;
   height: 38px;
 }
@@ -4034,7 +4038,7 @@ body.role-staff .admin-only-row {
 .exp-save-btn {
   width: 100%;
   height: 48px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: none;
   background: var(--green-dark);
   color: #ffffff;
@@ -4167,7 +4171,7 @@ body.role-staff .admin-only-row {
    17. COLLAPSIBLE CUSTOMER CARD & ONLINE-FIRST POS ORDER
    ========================================================= */
 .pos-payment-card {
-  padding: 16px;
+  padding: var(--card-padding);
 }
 
 .pos-customer-card {
@@ -4186,7 +4190,7 @@ body.role-staff .admin-only-row {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 13px 16px;
+  padding: var(--card-padding);
   border: none;
   background: transparent;
   cursor: pointer;
@@ -4209,7 +4213,7 @@ body.role-staff .admin-only-row {
 .pos-cust-icon {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--cat-bg);
   color: var(--green-dark);
   display: inline-flex;
@@ -4268,7 +4272,7 @@ body.role-staff .admin-only-row {
 }
 
 .pos-cust-body {
-  padding: 14px 16px 16px 16px;
+  padding: var(--card-padding);
   border-top: 1px solid var(--border-color);
 }
 
@@ -4311,7 +4315,7 @@ body.role-staff .admin-only-row {
 .pos-online-pay-panel {
   margin-bottom: 12px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: #f6f2e8;
   border: 1px solid var(--border-color);
 }
@@ -4325,7 +4329,7 @@ body.role-staff .admin-only-row {
 .pay-preset-btn {
   height: 36px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-body);
@@ -4356,7 +4360,7 @@ body.role-staff .admin-only-row {
   gap: 8px;
   margin-top: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   font-size: 13.5px;
   font-weight: 700;
 }
@@ -4427,7 +4431,7 @@ body.role-staff .admin-only-row {
   justify-content: space-between;
   gap: 10px;
   padding: 11px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   font-size: 13.5px;
   font-weight: 700;
   border: 1px solid var(--border-color);
@@ -4473,7 +4477,7 @@ body.role-staff .admin-only-row {
 .dash-channel-tabs {
   display: inline-flex;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   gap: 4px;
@@ -4483,7 +4487,7 @@ body.role-staff .admin-only-row {
   height: 36px;
   padding: 0 15px;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
@@ -4549,7 +4553,7 @@ body.role-staff .admin-only-row {
 }
 
 .ch-split-card {
-  padding: 15px 16px;
+  padding: var(--card-padding);
   cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
   border-width: 1.5px;
@@ -4696,18 +4700,18 @@ body.role-staff .admin-only-row {
 
 /* Compact Customer & Delivery Card Polish */
 .pos-cust-toggle-btn {
-  padding: 10px 14px;
+  padding: var(--card-padding);
 }
 
 .pos-cust-body {
-  padding: 10px 12px 12px 12px;
+  padding: var(--card-padding);
 }
 
 .pos-cust-body .pill-select,
 .pos-cust-body .form-control {
   height: 38px;
   font-size: 13.5px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
 }
 
 .pos-cust-body .form-control {
@@ -4748,7 +4752,7 @@ body.role-staff .admin-only-row {
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px solid var(--border-color);
   margin-bottom: 12px;
@@ -4762,7 +4766,7 @@ body.role-staff .admin-only-row {
 
 .pos-shop-split-panel {
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: #f6f2e8;
   border: 1px solid var(--border-color);
   margin-bottom: 10px;
@@ -4784,7 +4788,7 @@ body.role-staff .admin-only-row {
   justify-content: space-between;
   gap: 8px;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--status-ok-bg);
   color: var(--status-ok-text);
   border: 1px solid #bce4cd;
@@ -4813,7 +4817,7 @@ body.role-staff .admin-only-row {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 14px;
+  padding: var(--card-padding);
   border: none;
   background: transparent;
   cursor: pointer;
@@ -4831,7 +4835,7 @@ body.role-staff .admin-only-row {
 .orders-filter-icon {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: var(--cat-bg);
   color: var(--green-dark);
   display: inline-flex;
@@ -4886,7 +4890,7 @@ body.role-staff .admin-only-row {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   border: 1px solid var(--border-color);
   font-size: 13.5px;
@@ -4910,7 +4914,7 @@ body.role-staff .admin-only-row {
 
   .orders-filter-card .orders-filter-stack {
     display: none;
-    padding: 12px 14px 14px 14px;
+    padding: var(--card-padding);
     border-top: 1px solid var(--border-color);
   }
 
@@ -4929,7 +4933,7 @@ body.role-staff .admin-only-row {
 
 .deli-kpi-compact .metric-card {
   min-height: 108px;
-  padding: 13px 13px;
+  padding: var(--card-padding);
   gap: 6px;
 }
 
@@ -4941,8 +4945,8 @@ body.role-staff .admin-only-row {
 
   .deli-kpi-compact .metric-card {
     min-height: 96px;
-    padding: 11px 12px;
-    border-radius: 16px;
+    padding: var(--card-padding);
+    border-radius: var(--radius-card);
   }
 
   .deli-kpi-compact .metric-value {
@@ -5035,7 +5039,7 @@ body.role-staff .admin-only-row {
 .settings-lock-icon {
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   background: var(--cat-bg);
   color: var(--green-dark);
   display: inline-flex;
@@ -5098,7 +5102,7 @@ body.role-staff .admin-only-row {
 /* Receipt Live Preview & Receipt Modal Header/Footer */
 .receipt-preview-strip {
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px dashed var(--border-strong);
   display: flex;
@@ -5119,7 +5123,7 @@ body.role-staff .admin-only-row {
   background: #ffffff;
   color: #1a241d;
   border: 1px solid #e2ddd0;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   padding: 12px 14px;
   font-size: 12.5px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
@@ -5195,7 +5199,7 @@ body.role-staff .admin-only-row {
   display: inline-flex;
   flex-wrap: wrap;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: var(--bg-input-soft);
   gap: 4px;
@@ -5583,7 +5587,7 @@ body.theme-dark .toast {
   align-items: center;
   gap: 14px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px solid var(--border-color);
 }
@@ -5591,7 +5595,7 @@ body.theme-dark .toast {
 .logo-preview-circle {
   width: 66px;
   height: 66px;
-  border-radius: 16px;
+  border-radius: var(--radius-inner);
   border: 1px dashed var(--border-strong);
   background: #ffffff;
   color: var(--text-muted);
@@ -5643,7 +5647,7 @@ body.theme-dark .toast {
   margin: 0 auto 6px auto;
   max-width: 68px;
   max-height: 68px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   object-fit: contain;
 }
 
@@ -5659,7 +5663,7 @@ body.theme-dark .toast {
 
 .printer-conn-box {
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px solid var(--border-color);
   display: flex;
@@ -5713,7 +5717,7 @@ body.theme-dark .toast {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px solid var(--border-color);
 }
@@ -5765,7 +5769,7 @@ body {
   display: none;
   width: 32px;
   height: 32px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
@@ -5858,7 +5862,7 @@ body {
     width: 48px;
     height: 46px;
     margin: 0 auto;
-    border-radius: 13px;
+    border-radius: var(--radius-inner);
   }
 
   body.sb-collapsed .sb-footer {
@@ -5903,14 +5907,14 @@ body {
 }
 
 .pos-product-grid.layout-compact .pos-prod-card {
-  padding: 8px;
-  border-radius: 14px;
+  padding: var(--card-padding);
+  border-radius: var(--radius-product);
   gap: 5px;
 }
 
 .pos-product-grid.layout-compact .pos-prod-img {
   aspect-ratio: 4 / 3;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   font-size: 20px;
 }
 
@@ -5955,8 +5959,8 @@ body {
 .pos-product-grid.layout-list .pos-prod-card {
   flex-direction: row;
   align-items: center;
-  padding: 9px 12px;
-  border-radius: 14px;
+  padding: var(--card-padding);
+  border-radius: var(--radius-product);
   gap: 11px;
 }
 
@@ -5964,7 +5968,7 @@ body {
   width: 44px;
   height: 44px;
   aspect-ratio: 1 / 1;
-  border-radius: 11px;
+  border-radius: var(--radius-inner);
   flex-shrink: 0;
   font-size: 17px;
 }
@@ -6062,7 +6066,7 @@ body {
 /* Settings: Receipt Logo Slider & Section Font/Bold Controls */
 .rcpt-style-box {
   padding: 13px 14px;
-  border-radius: 15px;
+  border-radius: var(--radius-inner);
   background: var(--bg-input-soft);
   border: 1px solid var(--border-color);
   display: flex;
@@ -6145,7 +6149,7 @@ body {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   overflow: hidden;
 }
@@ -6180,7 +6184,7 @@ body {
 .bold-toggle-btn {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   border: 1px solid var(--border-strong);
   background: #ffffff;
   color: var(--text-muted);
@@ -6371,7 +6375,7 @@ body.theme-dark .bold-toggle-btn.active {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
     padding: 5px;
-    border-radius: 16px;
+    border-radius: var(--radius-inner);
     background: var(--bg-card);
     border: 1px solid var(--border-color);
     box-shadow: var(--shadow-card);
@@ -6381,7 +6385,7 @@ body.theme-dark .bold-toggle-btn.active {
   .pos-mob-tab {
     height: 40px;
     border: none;
-    border-radius: 12px;
+    border-radius: var(--radius-inner);
     background: transparent;
     color: var(--text-muted);
     font-family: inherit;
@@ -6487,7 +6491,7 @@ body.theme-dark .bold-toggle-btn.active {
     gap: 12px;
     padding: 10px 12px 10px 14px;
     border: none;
-    border-radius: 18px;
+    border-radius: var(--radius-inner);
     background: linear-gradient(135deg, #16442c 0%, #2c6e41 100%);
     color: #ffffff;
     font-family: inherit;
@@ -6511,7 +6515,7 @@ body.theme-dark .bold-toggle-btn.active {
     position: relative;
     width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: var(--radius-inner);
     background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
     display: inline-flex;
@@ -6572,7 +6576,7 @@ body.theme-dark .bold-toggle-btn.active {
     align-items: center;
     gap: 5px;
     padding: 9px 14px;
-    border-radius: 13px;
+    border-radius: var(--radius-inner);
     background: #dff279;
     color: #0c331f;
     font-size: 13.5px;
@@ -6702,8 +6706,8 @@ body.theme-dark .pos-mob-cart-btn {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 15px;
-  border-radius: 14px;
+  padding: var(--card-padding);
+  border-radius: var(--radius-card);
   border: 1px solid var(--border-color);
   background: var(--bg-input-soft);
   text-decoration: none;
@@ -6810,7 +6814,7 @@ body.theme-dark .pos-mob-cart-btn {
 .bc-mini-svg {
   width: 140px;
   background: #ffffff;
-  border-radius: 6px;
+  border-radius: var(--radius-inner);
   padding: 3px 5px;
   border: 1px solid var(--border-color);
 }
@@ -6843,7 +6847,7 @@ body.theme-dark .pos-mob-cart-btn {
   justify-content: space-between;
   gap: 8px;
   padding: 9px 11px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   border: 1px solid var(--border-color);
 }
@@ -6868,7 +6872,7 @@ body.theme-dark .pos-mob-cart-btn {
   background: #ffffff;
   color: #000000;
   border: 1px solid #d5cfc0;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   padding: 8px 10px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
 }
@@ -7040,7 +7044,7 @@ body.theme-dark .settings-qlink-card {
 .po-add-item-btn {
   height: 44px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   font-size: 14px;
   white-space: nowrap;
 }
@@ -7053,7 +7057,7 @@ body.theme-dark .settings-qlink-card {
 
 .po-draft-row {
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   border: 1px solid var(--border-color);
   display: flex;
@@ -7194,7 +7198,7 @@ body.theme-dark .po-draft-row {
 .rpt-pnl-row.is-highlight {
   background: var(--cat-bg);
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-inner);
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -7203,7 +7207,7 @@ body.theme-dark .po-draft-row {
   background: var(--bg-input-soft);
   border: 1.5px solid var(--green-mid);
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   font-size: 15.5px;
   font-weight: 700;
   color: var(--text-primary);
@@ -7301,7 +7305,7 @@ body.theme-dark .po-draft-row {
 .repack-stock-pill {
   height: 44px;
   padding: 0 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-inner);
   background: #ffffff;
   border: 1px solid var(--border-color);
   display: flex;
@@ -7395,7 +7399,7 @@ body.theme-dark .repack-stock-pill {
   max-width: 288px;
   background: #ffffff;
   border: 1px solid #d9d4c6;
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   padding: 6px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   max-height: 46vh;
