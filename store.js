@@ -21,7 +21,8 @@
     ACTIVITY: 'pos_activity_v1',
     STAFF: 'pos_staff_v1',
     SUPPLIERS: 'pos_suppliers_v1',
-    PURCHASES: 'pos_purchases_v1'
+    PURCHASES: 'pos_purchases_v1',
+    STOCK_ADJUST: 'pos_stock_adjust_v1'
   };
 
   const DEFAULT_CITIES = [
@@ -272,7 +273,7 @@
   }
 
   function normalizeActivity(item) {
-    const validModules = ['order', 'product', 'delivery', 'customer', 'expense', 'staff', 'barcode', 'purchase', 'supplier', 'system'];
+    const validModules = ['order', 'product', 'delivery', 'customer', 'expense', 'staff', 'barcode', 'purchase', 'supplier', 'stock', 'system'];
     const validActions = ['create', 'update', 'delete', 'alert', 'auth', 'print'];
     const ts = Number(item.timestamp) || Date.now();
     const d = new Date(ts);
@@ -759,6 +760,26 @@
         }
       });
 
+      return this.saveAll(all, { silent: true });
+    },
+
+    async applyStockDeltas(deltas) {
+      const all = await this.getAll();
+      (deltas || []).forEach(d => {
+        const p = all.find(x => x.id === d.productId);
+        if (!p) return;
+        const delta = Number(d.delta) || 0;
+        if (!delta) return;
+        if (p.productType === 'variant' && d.variantId) {
+          const v = p.variants.find(vx => vx.id === d.variantId);
+          if (v) {
+            v.stock = Math.max(0, Number((v.stock + delta).toFixed(2)));
+          }
+          p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
+        } else {
+          p.stock = Math.max(0, Number((p.stock + delta).toFixed(2)));
+        }
+      });
       return this.saveAll(all, { silent: true });
     },
 
@@ -1842,6 +1863,116 @@
   global.SettingsStore = SettingsStore;
   global.ActivityStore = ActivityStore;
   global.StaffStore = StaffStore;
+  /* =======================================================
+     STOCK ADJUSTMENT & REPACK STORE (Stock စာရင်းညှိ / အလေအလွင့် / ပြန်ထုပ်)
+     ======================================================= */
+  const STOCK_ADJUST_REASONS = {
+    deduct: [
+      'ပျက်စီး / ပုပ်သိုး',
+      'သက်တမ်းကုန်',
+      'အိမ်သုံး / ဆိုင်သုံး',
+      'ပျောက်ဆုံး / စာရင်းကွာ',
+      'နမူနာ / လက်ဆောင်ပေး',
+      'အခြား'
+    ],
+    add: [
+      'စာရင်းကိုက် ပြန်ပေါင်း',
+      'ပြန်တွေ့',
+      'အပိုပါလာ',
+      'အခြား'
+    ]
+  };
+
+  function normalizeStockAdjust(rec) {
+    const validTypes = ['deduct', 'add', 'repack'];
+    const type = validTypes.includes(rec.type) ? rec.type : 'deduct';
+    const items = Array.isArray(rec.items) ? rec.items.map(it => ({
+      productId: String(it.productId || ''),
+      variantId: it.variantId || null,
+      name: String(it.name || '').trim(),
+      delta: Number(it.delta) || 0,
+      beforeStock: Number(it.beforeStock) || 0,
+      afterStock: Math.max(0, Number(it.afterStock) || 0),
+      unitCost: Math.max(0, Number(it.unitCost) || 0)
+    })).filter(it => it.name && it.delta !== 0) : [];
+
+    const costImpact = rec.costImpact !== undefined
+      ? Math.max(0, Number(rec.costImpact) || 0)
+      : items.filter(i => i.delta < 0).reduce((s, i) => s + Math.round(Math.abs(i.delta) * i.unitCost), 0);
+
+    return {
+      id: rec.id || ('ADJ-' + Date.now().toString().slice(-6)),
+      date: String(rec.date || getLocalIsoDate()).trim(),
+      type,
+      reason: String(rec.reason || (type === 'repack' ? 'အထုပ်ခွဲ / ပြန်ထုပ်' : 'စာရင်းညှိ')).trim(),
+      note: String(rec.note || '').trim(),
+      items,
+      costImpact,
+      createdBy: String(rec.createdBy || getCurrentActorInfo().name).trim(),
+      createdAt: Number(rec.createdAt) || Date.now()
+    };
+  }
+
+  const StockAdjustStore = {
+    REASONS: STOCK_ADJUST_REASONS,
+
+    async getAll() {
+      const list = readJson(KEYS.STOCK_ADJUST, []);
+      return Array.isArray(list) ? list.map(normalizeStockAdjust) : [];
+    },
+
+    async add(payload) {
+      const list = await this.getAll();
+      const record = normalizeStockAdjust({
+        ...payload,
+        id: payload.id || generateUniqueCode('ADJ', list),
+        createdAt: Date.now()
+      });
+      list.unshift(record);
+      writeJson(KEYS.STOCK_ADJUST, list);
+
+      const isDeduct = record.type === 'deduct';
+      const isRepack = record.type === 'repack';
+      const summary = record.items.map(i => `${i.name} (${i.delta > 0 ? '+' : ''}${i.delta})`).join(' · ');
+
+      ActivityStore.log({
+        module: 'stock',
+        action: isDeduct ? 'alert' : 'update',
+        unusual: isDeduct,
+        refId: record.id,
+        title: isRepack
+          ? `အထုပ်ခွဲ / ပြန်ထုပ် — ${record.id}`
+          : (isDeduct ? `Stock နှုတ် (${record.reason}) — ${record.id}` : `Stock ပေါင်း (${record.reason}) — ${record.id}`),
+        detail: [
+          summary,
+          isDeduct && record.costImpact > 0 ? `တန်ဖိုး MMK ${fmtLogNum(record.costImpact)}` : '',
+          record.note
+        ].filter(Boolean).join(' · ')
+      });
+
+      return record;
+    },
+
+    async remove(id) {
+      const all = await this.getAll();
+      const target = all.find(x => x.id === id);
+      const list = all.filter(x => x.id !== id);
+      writeJson(KEYS.STOCK_ADJUST, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'stock',
+          action: 'delete',
+          unusual: true,
+          refId: id,
+          title: `Stock ညှိမှတ်တမ်း ဖျက်လိုက်သည် — ${id}`,
+          detail: target.reason
+        });
+      }
+      return list;
+    }
+  };
+
   global.SupplierStore = SupplierStore;
   global.PurchaseStore = PurchaseStore;
+  global.StockAdjustStore = StockAdjustStore;
 })(window);

@@ -317,7 +317,31 @@
           </button>`
         : '';
 
-      const refundBtn = o.status !== 'refunded'
+      const canEdit = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canEditOrder');
+      const canRefund = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canRefund');
+
+      const editBtnHtml = canEdit
+        ? `<button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-order-action="edit">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+              </button>`
+        : '';
+
+      const deleteBtnHtml = canEdit
+        ? `<button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-order-action="delete">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path>
+                  <path d="M14 11v6"></path>
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+              </button>`
+        : '';
+
+      const refundBtn = (canRefund && o.status !== 'refunded')
         ? `<button class="icon-btn" type="button" title="ငွေပြန်အမ်းရန်" data-order-action="refund">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="1 4 1 10 7 10"></polyline>
@@ -362,23 +386,10 @@
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
               </button>
-              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-order-action="edit">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-              </button>
+              ${editBtnHtml}
               ${markPaidBtn}
               ${refundBtn}
-              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-order-action="delete">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-                  <path d="M10 11v6"></path>
-                  <path d="M14 11v6"></path>
-                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-                </svg>
-              </button>
+              ${deleteBtnHtml}
             </div>
           </td>
         </tr>
@@ -480,6 +491,10 @@
   }
 
   function openEditModal(id) {
+    if (window.AppSession && typeof window.AppSession.can === 'function' && !window.AppSession.can('canEditOrder')) {
+      showToast('အော်ဒါပြင်ဆင်ခွင့် ပိတ်ထားပါသည်');
+      return;
+    }
     const order = orders.find(o => o.id === id);
     if (!order) return;
     editingOrder = order;
@@ -629,6 +644,10 @@
   }
 
   async function refundOrder(id) {
+    if (window.AppSession && typeof window.AppSession.can === 'function' && !window.AppSession.can('canRefund')) {
+      showToast('ငွေပြန်အမ်း (Refund) ခွင့် ပိတ်ထားပါသည်');
+      return;
+    }
     const order = orders.find(o => o.id === id);
     if (!order || order.status === 'refunded') return;
 
@@ -661,6 +680,10 @@
   }
 
   async function deleteOrder(id) {
+    if (window.AppSession && typeof window.AppSession.can === 'function' && !window.AppSession.can('canEditOrder')) {
+      showToast('အော်ဒါဖျက်ခွင့် ပိတ်ထားပါသည်');
+      return;
+    }
     const order = orders.find(o => o.id === id);
     if (!order) return;
     const label = `${order.id}${order.customer?.name ? ' (' + order.customer.name + ')' : ''}`;
@@ -756,6 +779,8 @@
   }
 
   function bindEvents() {
+    document.addEventListener('app:rolechange', renderTable);
+
     // Mobile Filter Toggle
     els.btnToggleFilter?.addEventListener('click', () => {
       const isOpen = els.filterCard.classList.toggle('is-open');

@@ -405,12 +405,18 @@
     pushDivider();
 
     pushRow('ဘောင်ချာ', order.id || '-', smallSize, true);
-    pushRow('ရက်စွဲ', order.saleDate || '', smallSize, bodyBold);
+    const saleTimeStr = order.createdAt
+      ? new Date(order.createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+      : '';
+    pushRow('ရက်စွဲ', [order.saleDate || '', saleTimeStr].filter(Boolean).join(' '), smallSize, bodyBold);
     pushRow('လမ်းကြောင်း', order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း', smallSize, bodyBold);
+    const cashierLabel = order.soldByName || (order.soldByRole === 'staff' ? 'Staff' : 'Owner');
+    pushRow('ငွေကိုင်', cashierLabel, smallSize, bodyBold);
     if (order.deliveryCity) pushRow('ပို့ရန်မြို့', order.deliveryCity, smallSize, bodyBold);
     const carrier = (deliveryRec && deliveryRec.carrier) || order.deliveryCarrier;
     if (carrier) pushRow('Delivery', carrier, smallSize, bodyBold);
-    pushRow('ငွေပေးချေမှု', order.paymentMethod || 'Cash', smallSize, bodyBold);
+    const payLabel = (order.paymentMethod || 'Cash') + (order.txRef ? ` (#${order.txRef})` : '');
+    pushRow('ငွေပေးချေမှု', payLabel, smallSize, bodyBold);
     if (order.customer && order.customer.name) pushRow('ဖောက်သည်', order.customer.name, smallSize, bodyBold);
     if (order.customer && order.customer.phone) pushRow('ဖုန်း', order.customer.phone, smallSize, bodyBold);
     if (order.customer && order.customer.note) pushRow('လိပ်စာ', order.customer.note, smallSize, bodyBold);

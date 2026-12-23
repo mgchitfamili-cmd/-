@@ -7110,3 +7110,263 @@ body.theme-dark .po-draft-row {
   background-color: #1c2521;
   border-color: var(--border-strong);
 }
+
+
+/* =========================================================
+   31. P&L REPORTS, STOCK ADJUSTMENT, STAFF PERMISSIONS & PRINT POLISH
+   ========================================================= */
+.perm-hidden {
+  display: none !important;
+}
+
+.sb-item-locked {
+  opacity: 0.45;
+}
+
+.mini-toggle.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.compact-num-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rpt-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.rpt-filter-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rpt-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 960px) {
+  .rpt-grid-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.rpt-pnl-list {
+  padding: 0 18px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rpt-pnl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--text-body);
+  padding: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.rpt-pnl-row.is-sub {
+  padding-left: 12px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.rpt-pnl-row.is-divider {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 10px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rpt-pnl-row.is-highlight {
+  background: var(--cat-bg);
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.rpt-pnl-row.is-grand {
+  background: var(--bg-input-soft);
+  border: 1.5px solid var(--green-mid);
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 4px;
+}
+
+.rpt-pnl-footnote {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.rpt-pay-list,
+.rpt-exp-bars {
+  padding: 0 18px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rpt-pay-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rpt-pay-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.rpt-pay-name {
+  color: var(--text-primary);
+}
+
+.rpt-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: #ece8dc;
+  overflow: hidden;
+}
+
+.rpt-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--green-dark) 0%, var(--green-light) 100%);
+}
+
+.rpt-bar-fill.is-warn {
+  background: linear-gradient(90deg, #c98a09 0%, #eab308 100%);
+}
+
+.rpt-bar-fill.is-expense {
+  background: linear-gradient(90deg, #b84232 0%, #e07664 100%);
+}
+
+.rpt-top-prod-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rpt-prod-table {
+  min-width: 700px;
+}
+
+.rpt-print-banner {
+  display: none;
+}
+
+/* Stock Adjustment & Repack */
+.adj-items-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adj-item-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.repack-stock-pill {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+body.theme-dark .rpt-bar-track {
+  background: #233029;
+}
+
+body.theme-dark .repack-stock-pill {
+  background: #1c2521;
+  border-color: var(--border-strong);
+}
+
+/* Dedicated A4 Print Layout for Financial Reports (P&L) */
+@media print {
+  body[data-page="reports"] {
+    padding: 0 !important;
+    padding-left: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body[data-page="reports"] > *:not(main.container) {
+    display: none !important;
+  }
+
+  body[data-page="reports"] main.container {
+    display: block !important;
+    max-width: 100% !important;
+    padding: 6mm !important;
+  }
+
+  body[data-page="reports"] .page-header,
+  body[data-page="reports"] .rpt-filter-card,
+  body[data-page="reports"] #rptTopSortTabs {
+    display: none !important;
+  }
+
+  body[data-page="reports"] .rpt-print-banner {
+    display: block !important;
+    text-align: center;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1.5px solid #222222;
+  }
+
+  body[data-page="reports"] .card,
+  body[data-page="reports"] .metric-card {
+    box-shadow: none !important;
+    border: 1px solid #cccccc !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body[data-page="reports"] .metric-dark .metric-label,
+  body[data-page="reports"] .metric-dark .metric-value,
+  body[data-page="reports"] .metric-dark .metric-sub {
+    color: #000000 !important;
+  }
+}

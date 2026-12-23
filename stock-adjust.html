@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0c3d26" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Stock ညှိ / ပြန်ထုပ် - POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=35" />
+  <script src="sidebar.js?v=35" defer></script>
+  <script src="store.js?v=35" defer></script>
+  <script src="stock-adjust.js?v=35" defer></script>
+</head>
+<body data-page="stock-adjust">
+  <!-- Shared Top Bar (Rendered by sidebar.js) -->
+  <header class="top-nav" id="appTopNav"></header>
+
+  <main class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <div>
+        <div class="dash-eyebrow">ကုန်ပစ္စည်း · လက်ကျန်ထိန်းသိမ်းမှု</div>
+        <h1 class="page-title">Stock ညှိ / ပြန်ထုပ်</h1>
+        <p class="page-subtitle">ပျက်စီး/သက်တမ်းကုန်/အိမ်သုံး စာရင်းညှိရန် နှင့် အလုံးလိုက်မှ အထုပ်သေး ခွဲထုပ်မှတ်တမ်းတင်ရန်။</p>
+      </div>
+      <div class="rpt-header-actions">
+        <button class="pill-btn" id="btnOpenRepackModal" type="button">
+          <span>⇄</span>
+          <span>အထုပ်ခွဲ / ပြန်ထုပ်</span>
+        </button>
+        <button class="btn-primary" id="btnOpenAdjustModal" type="button">
+          <span>±</span>
+          <span>Stock စာရင်းညှိမည်</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 4 Compact KPI Cards -->
+    <section class="cust-kpi-grid deli-kpi-compact">
+      <article class="metric-card metric-dark">
+        <div class="metric-top">
+          <span class="metric-label">စုစုပေါင်း မှတ်တမ်း</span>
+          <span class="metric-badge-icon badge-dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="17 1 21 5 17 9"></polyline>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+              <polyline points="7 23 3 19 7 15"></polyline>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiAdjTotal">0</div>
+        <div class="metric-sub" id="subAdjCount">နှုတ် 0 · ပေါင်း 0 · ပြန်ထုပ် 0</div>
+      </article>
+
+      <article class="metric-card metric-peach admin-only-row">
+        <div class="metric-top">
+          <span class="metric-label">အလေအလွင့် / နှုတ်တန်ဖိုး</span>
+          <span class="metric-badge-icon badge-peach">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiAdjWasteVal">MMK 0.00</div>
+        <div class="metric-sub" id="subAdjWasteCount">နှုတ်ခြင်း 0 ကြိမ် (ဝယ်ဈေးဖြင့်)</div>
+      </article>
+
+      <article class="metric-card metric-mint">
+        <div class="metric-top">
+          <span class="metric-label">အထုပ်ခွဲ / ပြန်ထုပ်</span>
+          <span class="metric-badge-icon badge-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiAdjRepack">0</div>
+        <div class="metric-sub">အလုံးလိုက် → အထုပ်ခွဲ ပြောင်းပြီး</div>
+      </article>
+
+      <article class="metric-card metric-white">
+        <div class="metric-top">
+          <span class="metric-label">စာရင်းကိုက် ပေါင်းထည့်</span>
+          <span class="metric-badge-icon badge-soft">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </span>
+        </div>
+        <div class="metric-value" id="kpiAdjAddCount">0</div>
+        <div class="metric-sub">ပြန်တွေ့ / စာရင်းကိုက်ပေါင်း</div>
+      </article>
+    </section>
+
+    <!-- Filter Toolbar -->
+    <section class="card toolbar-card orders-filter-card" id="adjFilterCard">
+      <button type="button" class="orders-filter-toggle" id="btnToggleAdjFilter" aria-expanded="false">
+        <div class="orders-filter-toggle-left">
+          <span class="orders-filter-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <div class="orders-filter-toggle-text">
+            <span class="orders-filter-toggle-title">ရှာဖွေ / စစ်ထုတ်ရန်</span>
+            <span class="orders-filter-summary" id="adjFilterSummary">အားလုံး</span>
+          </div>
+        </div>
+        <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+
+      <div class="orders-filter-stack" id="adjFilterBody">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="adjSearchInput" class="pill-input" placeholder="ပစ္စည်းအမည်၊ အကြောင်းရင်း သို့မဟုတ် မှတ်ချက် ရှာရန်..." />
+        </div>
+
+        <div class="deli-chip-row" id="adjQuickFilters">
+          <button type="button" class="deli-chip active" data-qfilter="all">အားလုံး</button>
+          <button type="button" class="deli-chip chip-danger" data-qfilter="deduct">− နှုတ် / အလေအလွင့်</button>
+          <button type="button" class="deli-chip" data-qfilter="add">+ ပေါင်းထည့်</button>
+          <button type="button" class="deli-chip" data-qfilter="repack">⇄ အထုပ်ခွဲ / ပြန်ထုပ်</button>
+        </div>
+
+        <div class="orders-select-row staff-filter-row" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+          <div class="select-wrap order-filter-select">
+            <select id="adjDatePreset" class="pill-select full-width">
+              <option value="ALL">ရက်စွဲ- အားလုံး</option>
+              <option value="TODAY">ယနေ့</option>
+              <option value="7DAYS">လွန်ခဲ့သော ၇ ရက်</option>
+              <option value="30DAYS">လွန်ခဲ့သော ၃၀ ရက်</option>
+            </select>
+          </div>
+
+          <button class="pill-btn order-csv-btn" id="btnExportAdjCsv" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>CSV ထုတ်ယူရန်</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Adjustment & Repack History Table -->
+    <section class="card table-card">
+      <div class="table-scroll">
+        <table class="po-table">
+          <thead>
+            <tr>
+              <th>ရက်စွဲ / နံပါတ်</th>
+              <th>အမျိုးအစား &amp; အကြောင်းရင်း</th>
+              <th>ကုန်ပစ္စည်း နှင့် လက်ကျန်ပြောင်းလဲမှု</th>
+              <th class="text-right admin-only-col">တန်ဖိုးသက်ရောက်မှု</th>
+              <th class="text-right">လုပ်ဆောင်ချက်များ</th>
+            </tr>
+          </thead>
+          <tbody id="adjTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-footer">
+        <div class="footer-count" id="adjCountText">0 မှတ်တမ်း</div>
+        <div class="pagination-controls">
+          <button class="pill-btn pill-btn-sm" id="btnPrevAdjPage" type="button">ယခင်</button>
+          <span class="page-info" id="adjPageInfoText">စာမျက်နှာ 1 / 1</span>
+          <button class="pill-btn pill-btn-sm" id="btnNextAdjPage" type="button">နောက်</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal 1: Stock Adjust (Deduct / Waste OR Add) -->
+  <div class="modal-backdrop" id="adjustModal">
+    <div class="modal-box modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title">Stock စာရင်းညှိ / အလေအလွင့်</h2>
+        <button class="modal-close" type="button" data-close="adjustModal">&times;</button>
+      </div>
+      <form id="adjustForm">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>လုပ်ဆောင်မှု အမျိုးအစား</label>
+              <div class="segment-control" id="adjTypeSegment">
+                <button type="button" class="segment-btn active" data-adj-type="deduct">− Stock နှုတ်မည်</button>
+                <button type="button" class="segment-btn" data-adj-type="add">+ Stock ပေါင်းမည်</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fAdjProduct">ကုန်ပစ္စည်း / အထုပ်ခွဲ ရွေးပါ *</label>
+              <div class="select-wrap full-width">
+                <select id="fAdjProduct" class="form-control exp-select" required>
+                  <option value="">ကုန်ပစ္စည်း ရွေးပါ...</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fAdjQty">အရေအတွက် *</label>
+                <input type="number" id="fAdjQty" class="form-control" min="0.1" step="any" value="1" required />
+              </div>
+              <div class="form-group">
+                <label for="fAdjDate">ရက်စွဲ *</label>
+                <input type="date" id="fAdjDate" class="form-control" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fAdjReason">အကြောင်းရင်း *</label>
+              <div class="select-wrap full-width">
+                <select id="fAdjReason" class="form-control exp-select" required></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fAdjNote">မှတ်ချက် (ရွေးချယ်ရန်)</label>
+              <input type="text" id="fAdjNote" class="form-control" placeholder="အသေးစိတ်မှတ်ချက်..." />
+            </div>
+
+            <!-- Live Stock & Cost Preview -->
+            <div class="net-preview-box is-zero" id="adjPreviewBox">
+              <span id="adjPreviewLabel">လက်ကျန်ပြောင်းလဲမှု</span>
+              <strong id="adjPreviewVal">-</strong>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" data-close="adjustModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save">အတည်ပြု သိမ်းဆည်းမည်</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Repack / Split Bulk into Smaller Packs -->
+  <div class="modal-backdrop" id="repackModal">
+    <div class="modal-box po-modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title">အထုပ်ခွဲ / ပြန်ထုပ်ခြင်း (Repack)</h2>
+        <button class="modal-close" type="button" data-close="repackModal">&times;</button>
+      </div>
+      <form id="repackForm">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="fRepackDate">ရက်စွဲ *</label>
+                <input type="date" id="fRepackDate" class="form-control" required />
+              </div>
+              <div class="form-group">
+                <label for="fRepackNote">မှတ်ချက်</label>
+                <input type="text" id="fRepackNote" class="form-control" placeholder="ဥပမာ- အထုပ်ကြီးဖောက်ပြီး အထုပ်သေးခွဲထုပ်" />
+              </div>
+            </div>
+
+            <!-- SOURCE ITEM (Deduct) -->
+            <div class="form-section-box">
+              <div class="section-box-title">၁။ ဖောက်ယူမည့် မူရင်းပစ္စည်း (Stock နှုတ်မည်)</div>
+              <div class="po-picker-grid">
+                <div class="select-wrap full-width">
+                  <select id="fRepackSource" class="form-control exp-select" required>
+                    <option value="">မူရင်းပစ္စည်း ရွေးပါ...</option>
+                  </select>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="fRepackSourceQty">ဖောက်ယူမည့် အရေအတွက် *</label>
+                    <input type="number" id="fRepackSourceQty" class="form-control" min="0.1" step="any" value="1" required />
+                  </div>
+                  <div class="form-group">
+                    <label>လက်ကျန် ကျန်မည်</label>
+                    <div class="repack-stock-pill" id="txtRepackSourceAfter">-</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TARGET ITEMS (Add) -->
+            <div class="form-section-box">
+              <div class="section-box-title">၂။ ပြန်ထုပ်ရရှိမည့် အထုပ်များ (Stock ပေါင်းမည်)</div>
+              <div class="po-picker-grid">
+                <div class="select-wrap full-width">
+                  <select id="fRepackTargetSelect" class="form-control exp-select">
+                    <option value="">ရရှိမည့် အထုပ်ခွဲ / ပစ္စည်း ရွေးပါ...</option>
+                  </select>
+                </div>
+                <div class="po-picker-nums" style="grid-template-columns: 1fr auto;">
+                  <div class="form-group">
+                    <label for="fRepackTargetQty">ရရှိမည့် အရေအတွက် (ထုပ်/ခု)</label>
+                    <input type="number" id="fRepackTargetQty" class="form-control" min="0.1" step="any" value="10" />
+                  </div>
+                  <button type="button" class="btn-primary po-add-item-btn" id="btnAddRepackTarget">+ ထည့်</button>
+                </div>
+              </div>
+
+              <div class="po-items-list mt-12" id="repackTargetsList"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="pill-btn" data-close="repackModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save">အထုပ်ခွဲပြီး Stock ပြောင်းမည်</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>

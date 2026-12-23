@@ -1,0 +1,571 @@
+/**
+ * =========================================================
+ * FINANCIAL REPORTS (P&L) CONTROLLER (reports.js)
+ * - Monthly / Weekly / Yearly / Custom Date Range P&L Statement
+ * - Revenue, COGS (using sale-time buyPrice snapshot), Gross Profit, Operating Expenses, Stock Waste & Net Profit
+ * - Payment Method Reconciliation (splits Cash + Digital & Online Paid + COD accurately)
+ * - Expense Category Breakdown, Top 10 Products & Supplier Payable Summary
+ * =========================================================
+ */
+(function () {
+  'use strict';
+
+  let orders = [];
+  let products = [];
+  let expenses = [];
+  let purchases = [];
+  let stockAdjusts = [];
+  let period = 'month'; // 'today' | 'week' | 'month' | 'prev_month' | 'year' | 'custom'
+  let channel = 'ALL';  // 'ALL' | 'shop' | 'online'
+  let topSort = 'revenue'; // 'revenue' | 'profit' | 'qty'
+  let lastSummary = null;
+  let toastTimer = null;
+
+  const els = {
+    lockedCard: document.getElementById('reportsLockedCard'),
+    btnUnlock: document.getElementById('btnUnlockReports'),
+    content: document.getElementById('reportsContent'),
+    subtitle: document.getElementById('rptPeriodSubtitle'),
+    btnExportCsv: document.getElementById('btnExportRptCsv'),
+    btnPrint: document.getElementById('btnPrintReport'),
+
+    periodBar: document.getElementById('rptPeriodBar'),
+    channelTabs: document.getElementById('rptChannelTabs'),
+    customRange: document.getElementById('rptCustomRange'),
+    startDate: document.getElementById('rptStartDate'),
+    endDate: document.getElementById('rptEndDate'),
+
+    printShopName: document.getElementById('rptPrintShopName'),
+    printMeta: document.getElementById('rptPrintMeta'),
+
+    kpiRevenue: document.getElementById('kpiRptRevenue'),
+    subOrders: document.getElementById('subRptOrders'),
+    kpiGrossProfit: document.getElementById('kpiRptGrossProfit'),
+    subGrossMargin: document.getElementById('subRptGrossMargin'),
+    kpiExpenses: document.getElementById('kpiRptExpenses'),
+    subExpenseCount: document.getElementById('subRptExpenseCount'),
+    kpiNetProfit: document.getElementById('kpiRptNetProfit'),
+    subNetMargin: document.getElementById('subRptNetMargin'),
+
+    pnlList: document.getElementById('rptPnlList'),
+    paymentList: document.getElementById('rptPaymentList'),
+    expenseBars: document.getElementById('rptExpenseBars'),
+    supStockSummary: document.getElementById('rptSupStockSummary'),
+    topSortTabs: document.getElementById('rptTopSortTabs'),
+    topProductsBody: document.getElementById('rptTopProductsBody'),
+
+    toast: document.getElementById('toast')
+  };
+
+  function toIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function getPeriodRange() {
+    const now = new Date();
+    const todayIso = toIso(now);
+    if (period === 'today') {
+      return { start: todayIso, end: todayIso, label: `ယနေ့ (${todayIso})` };
+    }
+    if (period === 'week') {
+      const start = new Date(now);
+      const day = start.getDay();
+      const diff = (day === 0 ? 6 : day - 1);
+      start.setDate(start.getDate() - diff);
+      return { start: toIso(start), end: todayIso, label: `ဤအပတ် (${toIso(start)} – ${todayIso})` };
+    }
+    if (period === 'month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      return { start: toIso(start), end: todayIso, label: `ဤလ (${toIso(start)} – ${todayIso})` };
+    }
+    if (period === 'prev_month') {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0);
+      return { start: toIso(start), end: toIso(end), label: `ယခင်လ (${toIso(start)} – ${toIso(end)})` };
+    }
+    if (period === 'year') {
+      const start = new Date(now.getFullYear(), 0, 1);
+      return { start: toIso(start), end: todayIso, label: `ဤနှစ် (${now.getFullYear()})` };
+    }
+    const s = els.startDate.value || todayIso;
+    const e = els.endDate.value || todayIso;
+    return { start: s <= e ? s : e, end: s <= e ? e : s, label: `${s} – ${e}` };
+  }
+
+  function formatMMK(val) {
+    const num = Number(val) || 0;
+    const sign = num < 0 ? '-' : '';
+    return `${sign}MMK ${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function formatShortMMK(val) {
+    const num = Number(val) || 0;
+    const sign = num < 0 ? '-' : '';
+    return `${sign}${Math.abs(num).toLocaleString('en-US')}`;
+  }
+
+  function escapeHtml(str = '') {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2300);
+  }
+
+  function syncAccessLock() {
+    const isStaff = window.AppSession && window.AppSession.getRole() === 'staff';
+    els.lockedCard?.classList.toggle('hidden', !isStaff);
+    els.content?.classList.toggle('hidden', isStaff);
+    els.btnExportCsv?.classList.toggle('hidden', isStaff);
+    els.btnPrint?.classList.toggle('hidden', isStaff);
+  }
+
+  function getOrderDateIso(o) {
+    if (o.saleDate) return o.saleDate;
+    if (o.createdAt) return toIso(new Date(o.createdAt));
+    return '';
+  }
+
+  function getItemBuyPrice(item) {
+    if (item && item.buyPrice !== undefined && item.buyPrice !== null && item.buyPrice !== '') {
+      return Number(item.buyPrice) || 0;
+    }
+    const prod = products.find(p => p.id === item.productId);
+    if (!prod) return 0;
+    if (item.variantId && prod.productType === 'variant' && Array.isArray(prod.variants)) {
+      const v = prod.variants.find(vx => vx.id === item.variantId);
+      if (v) return Number(v.buyPrice) || 0;
+    }
+    return Number(prod.buyPrice) || 0;
+  }
+
+  /* =======================================================
+     CALCULATE FULL P&L, PAYMENT RECONCILIATION & TOP PRODUCTS
+     ======================================================= */
+  function computeReport() {
+    const range = getPeriodRange();
+    const inRange = (iso) => Boolean(iso && iso >= range.start && iso <= range.end);
+
+    const periodOrders = orders.filter(o => {
+      if (!inRange(getOrderDateIso(o))) return false;
+      if (channel === 'shop' && o.channel === 'online') return false;
+      if (channel === 'online' && o.channel !== 'online') return false;
+      return true;
+    });
+
+    const completedOrders = periodOrders.filter(o => o.status === 'completed');
+    const pendingOrders = periodOrders.filter(o => o.status === 'pending');
+    const refundedOrders = periodOrders.filter(o => o.status === 'refunded');
+
+    let grossItemsSales = 0;
+    let totalDiscount = 0;
+    let totalExtraCharges = 0;
+    let totalDeliveryCharged = 0;
+    let totalGrandTotal = 0;
+    let totalCogs = 0;
+
+    // Payment method reconciliation buckets
+    const payMap = new Map();
+    const addPayBucket = (label, amt, countInc = 1) => {
+      if (amt <= 0) return;
+      const cur = payMap.get(label) || { label, amount: 0, count: 0 };
+      cur.amount += amt;
+      cur.count += countInc;
+      payMap.set(label, cur);
+    };
+
+    // Product performance map
+    const prodMap = new Map();
+
+    completedOrders.forEach(o => {
+      const sub = Number(o.subtotal) || 0;
+      const disc = Number(o.discountAmount) || 0;
+      const extra = (o.extraCharges || []).reduce((s, c) => s + Math.max(0, Number(c.amount) || 0), 0);
+      const deli = Number(o.delivery) || 0;
+      const grand = Number(o.grandTotal) || 0;
+
+      grossItemsSales += sub;
+      totalDiscount += disc;
+      totalExtraCharges += extra;
+      totalDeliveryCharged += deli;
+      totalGrandTotal += grand;
+
+      // COGS & Per-Product breakdown
+      (o.items || []).forEach(it => {
+        const qty = Number(it.qty) || 0;
+        const unitBuy = getItemBuyPrice(it);
+        const itemCost = unitBuy * qty;
+        const itemRev = Number(it.total) || 0;
+        totalCogs += itemCost;
+
+        const key = it.name || it.productId || 'ပစ္စည်း';
+        const entry = prodMap.get(key) || { name: key, qty: 0, revenue: 0, cost: 0, profit: 0 };
+        entry.qty += qty;
+        entry.revenue += itemRev;
+        entry.cost += itemCost;
+        entry.profit += (itemRev - itemCost);
+        prodMap.set(key, entry);
+      });
+
+      // Payment breakdown attribution
+      if (o.paymentBreakdown && (o.paymentBreakdown.cash > 0 || o.paymentBreakdown.digital > 0)) {
+        if (o.paymentBreakdown.cash > 0) addPayBucket('Cash', o.paymentBreakdown.cash, 1);
+        if (o.paymentBreakdown.digital > 0) {
+          addPayBucket(o.paymentBreakdown.digitalMethod || 'Online Pay', o.paymentBreakdown.digital, 1);
+        }
+      } else if ((Number(o.codAmount) || 0) > 0) {
+        if ((Number(o.paidNow) || 0) > 0) {
+          addPayBucket(o.paidMethod || 'Online Pay', Number(o.paidNow), 1);
+        }
+        addPayBucket('COD (Deli ကောက်ရန်)', Number(o.codAmount), 1);
+      } else if (o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid') {
+        addPayBucket('Credit (အကြွေးကျန်)', grand, 1);
+      } else {
+        const cleanMethod = String(o.paymentMethod || 'Cash').replace(/\s*\(Paid\)$/i, '').trim() || 'Cash';
+        addPayBucket(cleanMethod, grand, 1);
+      }
+    });
+
+    // Include pending/credit orders in payment reconciliation separately as Credit Pending
+    const pendingCreditTotal = pendingOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0);
+    if (pendingCreditTotal > 0) {
+      addPayBucket('Pending / Credit (မရှင်းသေး)', pendingCreditTotal, pendingOrders.length);
+    }
+
+    const netProductRevenue = Math.max(0, grossItemsSales - totalDiscount + totalExtraCharges);
+    const grossProfit = netProductRevenue - totalCogs;
+    const grossMargin = netProductRevenue > 0 ? (grossProfit / netProductRevenue) * 100 : 0;
+
+    // Operating Expenses in period
+    const periodExpenses = expenses.filter(e => inRange(e.date));
+    const totalExpenses = periodExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const expCatMap = new Map();
+    periodExpenses.forEach(e => {
+      const cat = e.category || 'အထွေထွေ';
+      const cur = expCatMap.get(cat) || { category: cat, amount: 0, count: 0 };
+      cur.amount += Number(e.amount) || 0;
+      cur.count += 1;
+      expCatMap.set(cat, cur);
+    });
+
+    // Stock Waste / Deduct losses in period
+    const periodAdjusts = stockAdjusts.filter(a => inRange(a.date));
+    const wasteAdjusts = periodAdjusts.filter(a => a.type === 'deduct');
+    const totalWasteLoss = wasteAdjusts.reduce((s, a) => s + (Number(a.costImpact) || 0), 0);
+
+    // Net Profit = Gross Profit - Operating Expenses - Stock Waste
+    const netProfit = grossProfit - totalExpenses - totalWasteLoss;
+    const netMargin = netProductRevenue > 0 ? (netProfit / netProductRevenue) * 100 : 0;
+
+    // Purchases & Supplier Payable Summary
+    const periodPurchases = purchases.filter(p => inRange(p.purchaseDate));
+    const periodPurchaseTotal = periodPurchases.reduce((s, p) => s + (Number(p.grandTotal) || 0), 0);
+    const periodPurchasePaid = periodPurchases.reduce((s, p) => s + (Number(p.paidAmount) || 0), 0);
+    const allTimeSupplierDue = purchases.reduce((s, p) => s + (Number(p.dueAmount) || 0), 0);
+
+    return {
+      range,
+      completedCount: completedOrders.length,
+      pendingCount: pendingOrders.length,
+      refundedCount: refundedOrders.length,
+      refundedTotal: refundedOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0),
+      grossItemsSales,
+      totalDiscount,
+      totalExtraCharges,
+      totalDeliveryCharged,
+      totalGrandTotal,
+      netProductRevenue,
+      totalCogs,
+      grossProfit,
+      grossMargin,
+      totalExpenses,
+      expenseCount: periodExpenses.length,
+      expenseCats: [...expCatMap.values()].sort((a, b) => b.amount - a.amount),
+      totalWasteLoss,
+      wasteCount: wasteAdjusts.length,
+      repackCount: periodAdjusts.filter(a => a.type === 'repack').length,
+      netProfit,
+      netMargin,
+      paymentBuckets: [...payMap.values()].sort((a, b) => b.amount - a.amount),
+      topProducts: [...prodMap.values()],
+      periodPurchaseCount: periodPurchases.length,
+      periodPurchaseTotal,
+      periodPurchasePaid,
+      allTimeSupplierDue
+    };
+  }
+
+  function renderReport() {
+    const s = computeReport();
+    lastSummary = s;
+
+    const chLabel = channel === 'shop' ? 'ဆိုင်အရောင်း' : (channel === 'online' ? 'Online အရောင်း' : 'အရောင်းအားလုံး');
+    const shopName = window.SettingsStore ? SettingsStore.getSync().shopName : 'စုံစုံမာမီ စားသောက်ကုန်';
+    if (els.subtitle) els.subtitle.textContent = `${s.range.label} · ${chLabel}`;
+    if (els.printShopName) els.printShopName.textContent = shopName;
+    if (els.printMeta) els.printMeta.textContent = `အရှုံးအမြတ် အစီရင်ခံစာ (P&L) · ${s.range.label} · ${chLabel}`;
+
+    // 4 Hero KPIs
+    els.kpiRevenue.textContent = formatMMK(s.netProductRevenue);
+    els.subOrders.textContent = `ပြီးဆုံး ${s.completedCount} · Pending ${s.pendingCount} · Refund ${s.refundedCount}`;
+
+    els.kpiGrossProfit.textContent = formatMMK(s.grossProfit);
+    els.subGrossMargin.textContent = `Margin ${s.grossMargin.toFixed(1)}% · အရင်း ${formatShortMMK(s.totalCogs)}`;
+
+    els.kpiExpenses.textContent = formatMMK(s.totalExpenses);
+    els.subExpenseCount.textContent = `${s.expenseCount} ကြိမ်${s.totalWasteLoss > 0 ? ' · အလေအလွင့် ' + formatShortMMK(s.totalWasteLoss) : ''}`;
+
+    els.kpiNetProfit.textContent = formatMMK(s.netProfit);
+    els.kpiNetProfit.classList.toggle('net-neg', s.netProfit < 0);
+    els.kpiNetProfit.classList.toggle('net-pos', s.netProfit > 0);
+    els.subNetMargin.textContent = `Net Margin ${s.netMargin.toFixed(1)}%`;
+
+    // 1. P&L Statement
+    els.pnlList.innerHTML = `
+      <div class="rpt-pnl-row">
+        <span>ပစ္စည်းအရောင်း စုစုပေါင်း (Gross Sales)</span>
+        <strong>${formatMMK(s.grossItemsSales)}</strong>
+      </div>
+      <div class="rpt-pnl-row is-sub">
+        <span>(−) လျှော့ဈေး (Discounts)</span>
+        <span class="${s.totalDiscount > 0 ? 'net-neg' : ''}">- ${formatMMK(s.totalDiscount)}</span>
+      </div>
+      ${s.totalExtraCharges > 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>(+) အခြားကောက်ခံငွေ (Extra Charges)</span>
+        <span>+ ${formatMMK(s.totalExtraCharges)}</span>
+      </div>` : ''}
+      <div class="rpt-pnl-row is-divider">
+        <span>အသားတင် အရောင်း (Net Product Revenue)</span>
+        <strong>${formatMMK(s.netProductRevenue)}</strong>
+      </div>
+      <div class="rpt-pnl-row is-sub">
+        <span>(−) ရောင်းချကုန်ပစ္စည်း အရင်း (COGS)</span>
+        <span class="net-neg">- ${formatMMK(s.totalCogs)}</span>
+      </div>
+      <div class="rpt-pnl-row is-highlight">
+        <span>အကြမ်းအမြတ် (Gross Profit · ${s.grossMargin.toFixed(1)}%)</span>
+        <strong class="${s.grossProfit >= 0 ? 'net-pos' : 'net-neg'}">${formatMMK(s.grossProfit)}</strong>
+      </div>
+      <div class="rpt-pnl-row is-sub">
+        <span>(−) လုပ်ငန်းအသုံးစရိတ် (Operating Expenses)</span>
+        <span class="${s.totalExpenses > 0 ? 'net-neg' : ''}">- ${formatMMK(s.totalExpenses)}</span>
+      </div>
+      ${s.totalWasteLoss > 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>(−) ပျက်စီး / အလေအလွင့် (Stock Loss)</span>
+        <span class="net-neg">- ${formatMMK(s.totalWasteLoss)}</span>
+      </div>` : ''}
+      <div class="rpt-pnl-row is-grand">
+        <span>အသားတင်အမြတ် (Net Profit · ${s.netMargin.toFixed(1)}%)</span>
+        <strong class="${s.netProfit >= 0 ? 'net-pos' : 'net-neg'}">${formatMMK(s.netProfit)}</strong>
+      </div>
+      <div class="rpt-pnl-footnote">
+        ပို့ဆောင်ခ ကောက်ခံမှု: ${formatMMK(s.totalDeliveryCharged)} · Refund စုစုပေါင်း: ${formatMMK(s.refundedTotal)}
+      </div>
+    `;
+
+    // 2. Payment Method Reconciliation
+    if (!s.paymentBuckets.length) {
+      els.paymentList.innerHTML = '<div class="empty-state" style="padding:28px 16px;">ရွေးထားသော ကာလအတွင်း အရောင်းငွေဝင် မရှိသေးပါ။</div>';
+    } else {
+      const payTotal = s.paymentBuckets.reduce((acc, b) => acc + b.amount, 0);
+      els.paymentList.innerHTML = s.paymentBuckets.map(b => {
+        const pct = payTotal > 0 ? Math.round((b.amount / payTotal) * 100) : 0;
+        const isPending = b.label.includes('COD') || b.label.includes('Credit') || b.label.includes('Pending');
+        return `
+          <div class="rpt-pay-item">
+            <div class="rpt-pay-top">
+              <div>
+                <strong class="rpt-pay-name">${escapeHtml(b.label)}</strong>
+                <span class="product-sku">(${b.count} ကြိမ် · ${pct}%)</span>
+              </div>
+              <strong class="${isPending ? 'kpi-warn' : 'price-sell'}">${formatMMK(b.amount)}</strong>
+            </div>
+            <div class="rpt-bar-track">
+              <div class="rpt-bar-fill ${isPending ? 'is-warn' : ''}" style="width: ${Math.max(2, pct)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('') + `
+        <div class="rpt-pnl-row is-divider" style="margin-top:8px;">
+          <span>စုစုပေါင်း (ပို့ဆောင်ခ အပါအဝင်)</span>
+          <strong>${formatMMK(payTotal)}</strong>
+        </div>
+      `;
+    }
+
+    // 3. Expense Breakdown by Category
+    if (!s.expenseCats.length) {
+      els.expenseBars.innerHTML = '<div class="empty-state" style="padding:28px 16px;">ရွေးထားသော ကာလအတွင်း အသုံးစရိတ် မရှိသေးပါ။</div>';
+    } else {
+      els.expenseBars.innerHTML = s.expenseCats.map(c => {
+        const pct = s.totalExpenses > 0 ? Math.round((c.amount / s.totalExpenses) * 100) : 0;
+        return `
+          <div class="rpt-pay-item">
+            <div class="rpt-pay-top">
+              <div>
+                <strong class="rpt-pay-name">${escapeHtml(c.category)}</strong>
+                <span class="product-sku">(${c.count} ကြိမ် · ${pct}%)</span>
+              </div>
+              <strong class="price-sell">${formatMMK(c.amount)}</strong>
+            </div>
+            <div class="rpt-bar-track">
+              <div class="rpt-bar-fill is-expense" style="width: ${Math.max(2, pct)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 4. Purchases, Supplier Debt & Stock Adjust Summary
+    els.supStockSummary.innerHTML = `
+      <div class="rpt-pnl-row">
+        <span>ကာလအတွင်း ကုန်ဝယ်ယူမှု (${s.periodPurchaseCount} ဘောင်ချာ)</span>
+        <strong>${formatMMK(s.periodPurchaseTotal)}</strong>
+      </div>
+      <div class="rpt-pnl-row is-sub">
+        <span>ဝယ်ယူမှု ပေးချေပြီးငွေ</span>
+        <span class="net-pos">${formatMMK(s.periodPurchasePaid)}</span>
+      </div>
+      <div class="rpt-pnl-row is-divider">
+        <span>လက်ရှိ Supplier အကြွေးကျန် (စုစုပေါင်း)</span>
+        <strong class="${s.allTimeSupplierDue > 0 ? 'net-neg' : 'net-pos'}">${formatMMK(s.allTimeSupplierDue)}</strong>
+      </div>
+      <div class="rpt-pnl-row">
+        <span>ပျက်စီး / အလေအလွင့် (${s.wasteCount} ကြိမ်)</span>
+        <strong class="${s.totalWasteLoss > 0 ? 'net-neg' : ''}">${formatMMK(s.totalWasteLoss)}</strong>
+      </div>
+      <div class="rpt-pnl-row is-sub">
+        <span>အထုပ်ခွဲ / ပြန်ထုပ် မှတ်တမ်း</span>
+        <span>${s.repackCount} ကြိမ်</span>
+      </div>
+    `;
+
+    // 5. Top 10 Products
+    renderTopProducts(s.topProducts);
+  }
+
+  function renderTopProducts(list) {
+    const sorted = [...list].sort((a, b) => {
+      if (topSort === 'profit') return b.profit - a.profit;
+      if (topSort === 'qty') return b.qty - a.qty;
+      return b.revenue - a.revenue;
+    }).slice(0, 10);
+
+    if (!sorted.length) {
+      els.topProductsBody.innerHTML = '<tr><td colspan="7" class="empty-state dash-empty-cell">ရွေးထားသော ကာလအတွင်း အရောင်းမရှိသေးပါ။</td></tr>';
+      return;
+    }
+
+    els.topProductsBody.innerHTML = sorted.map((p, idx) => {
+      const margin = p.revenue > 0 ? (p.profit / p.revenue) * 100 : 0;
+      return `
+        <tr>
+          <td><span class="cashier-pill">${idx + 1}</span></td>
+          <td><div class="dash-item-name">${escapeHtml(p.name)}</div></td>
+          <td class="text-right">${Number(p.qty.toFixed(2))}</td>
+          <td class="text-right price-sell">${formatMMK(p.revenue)}</td>
+          <td class="text-right price-buy">${formatMMK(p.cost)}</td>
+          <td class="text-right ${p.profit >= 0 ? 'net-pos' : 'net-neg'}" style="font-weight:700;">${formatMMK(p.profit)}</td>
+          <td class="text-right"><span class="cat-badge badge-sm">${margin.toFixed(1)}%</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function exportCsv() {
+    if (!lastSummary) return;
+    const s = lastSummary;
+    const rows = [
+      ['Section', 'Item', 'Amount_MMK', 'Meta'],
+      ['P&L', 'Gross Product Sales', s.grossItemsSales, `${s.completedCount} orders`],
+      ['P&L', 'Discounts', -s.totalDiscount, ''],
+      ['P&L', 'Extra Charges', s.totalExtraCharges, ''],
+      ['P&L', 'Net Product Revenue', s.netProductRevenue, ''],
+      ['P&L', 'Cost of Goods Sold (COGS)', -s.totalCogs, ''],
+      ['P&L', 'Gross Profit', s.grossProfit, `${s.grossMargin.toFixed(1)}%`],
+      ['P&L', 'Operating Expenses', -s.totalExpenses, `${s.expenseCount} records`],
+      ['P&L', 'Stock Waste / Loss', -s.totalWasteLoss, `${s.wasteCount} records`],
+      ['P&L', 'Net Profit', s.netProfit, `${s.netMargin.toFixed(1)}%`],
+      ['P&L', 'Delivery Fees Collected', s.totalDeliveryCharged, ''],
+      ...s.paymentBuckets.map(b => ['Payment', b.label, b.amount, `${b.count} txns`]),
+      ...s.expenseCats.map(c => ['Expense', c.category, c.amount, `${c.count} records`]),
+      ...s.topProducts.slice(0, 20).map(p => ['TopProduct', p.name, p.revenue, `Qty:${p.qty} Profit:${p.profit}`])
+    ];
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pnl_report_${s.range.start}_to_${s.range.end}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('အစီရင်ခံစာ CSV ထုတ်ယူပြီးပါပြီ');
+  }
+
+  function bindEvents() {
+    els.btnUnlock?.addEventListener('click', () => {
+      window.AppSession?.requestAdminUnlock(syncAccessLock);
+    });
+    document.addEventListener('app:rolechange', syncAccessLock);
+
+    els.periodBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.exp-period-btn');
+      if (!btn) return;
+      period = btn.dataset.period;
+      els.periodBar.querySelectorAll('.exp-period-btn').forEach(b => b.classList.toggle('active', b === btn));
+      els.customRange.classList.toggle('hidden', period !== 'custom');
+      renderReport();
+    });
+
+    els.channelTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.dash-ch-tab');
+      if (!btn) return;
+      channel = btn.dataset.ch;
+      els.channelTabs.querySelectorAll('.dash-ch-tab').forEach(b => b.classList.toggle('active', b === btn));
+      renderReport();
+    });
+
+    [els.startDate, els.endDate].forEach(el => el.addEventListener('change', renderReport));
+
+    els.topSortTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('.dash-ch-tab');
+      if (!btn) return;
+      topSort = btn.dataset.tsort;
+      els.topSortTabs.querySelectorAll('.dash-ch-tab').forEach(b => b.classList.toggle('active', b === btn));
+      if (lastSummary) renderTopProducts(lastSummary.topProducts);
+    });
+
+    els.btnExportCsv.addEventListener('click', exportCsv);
+    els.btnPrint.addEventListener('click', () => window.print());
+  }
+
+  async function init() {
+    const now = new Date();
+    els.startDate.value = toIso(new Date(now.getFullYear(), now.getMonth(), 1));
+    els.endDate.value = toIso(now);
+
+    bindEvents();
+    syncAccessLock();
+
+    [orders, products, expenses, purchases, stockAdjusts] = await Promise.all([
+      OrderStore.getAll(),
+      ProductStore.getAll(),
+      ExpenseStore.getAll(),
+      PurchaseStore.getAll(),
+      StockAdjustStore.getAll()
+    ]);
+
+    renderReport();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

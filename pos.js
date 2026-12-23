@@ -635,7 +635,11 @@
       };
     }).filter(Boolean);
 
-    const rawDiscount = Math.max(0, Number(els.inputDiscount.value) || 0);
+    const canGiveDiscount = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canDiscount');
+    if (!canGiveDiscount && (Number(els.inputDiscount.value) || 0) > 0) {
+      els.inputDiscount.value = 0;
+    }
+    const rawDiscount = canGiveDiscount ? Math.max(0, Number(els.inputDiscount.value) || 0) : 0;
     const discountAmount = discountType === 'percent'
       ? Math.round(subtotal * (Math.min(100, rawDiscount) / 100))
       : Math.min(subtotal, rawDiscount);
@@ -1214,6 +1218,7 @@
         <div class="receipt-row"><span>ဘောင်ချာနံပါတ်</span><strong>${escapeHtml(order.id)}</strong></div>
         <div class="receipt-row"><span>ရက်စွဲ</span><span>${escapeHtml(formatDisplayDate(order.saleDate))}</span></div>
         <div class="receipt-row"><span>အရောင်းလမ်းကြောင်း</span><span>${order.channel === 'online' ? 'Online အရောင်း' : 'ဆိုင်အရောင်း'}</span></div>
+        <div class="receipt-row"><span>ငွေကိုင်</span><span>${escapeHtml(order.soldByName || (order.soldByRole === 'staff' ? 'Staff' : 'Owner'))}</span></div>
         ${order.deliveryCity ? `<div class="receipt-row"><span>ပို့ရန်မြို့</span><span>${escapeHtml(order.deliveryCity)}</span></div>` : ''}
         ${deliveryRec ? `<div class="receipt-row"><span>Delivery</span><span>${escapeHtml(deliveryRec.carrier)}</span></div>` : ''}
         <div class="receipt-row"><span>ငွေပေးချေမှု</span><span>${escapeHtml(order.paymentMethod)}${order.txRef ? ' (#' + escapeHtml(order.txRef) + ')' : ''}</span></div>
@@ -1225,6 +1230,7 @@
         <div class="receipt-row"><span>ပစ္စည်းဖိုး</span><span>${formatMMK(order.subtotal)}</span></div>
         ${order.discountAmount > 0 ? `<div class="receipt-row"><span>လျှော့ဈေး</span><span>- ${formatMMK(order.discountAmount)}</span></div>` : ''}
         ${order.delivery > 0 ? `<div class="receipt-row"><span>ပို့ဆောင်ခ</span><span>${formatMMK(order.delivery)}</span></div>` : ''}
+        ${(order.extraCharges || []).filter(c => Number(c.amount) > 0).map(c => `<div class="receipt-row"><span>${escapeHtml(c.label || 'အခြားကောက်ခံငွေ')}</span><span>${formatMMK(c.amount)}</span></div>`).join('')}
         <div class="receipt-row receipt-grand-row">
           <span>စုစုပေါင်း</span>
           <span>${formatMMK(order.grandTotal)}</span>
@@ -1427,6 +1433,10 @@
 
     // Discount, Delivery, Received
     els.discountTypeToggle.addEventListener('click', (e) => {
+      if (window.AppSession && typeof window.AppSession.can === 'function' && !window.AppSession.can('canDiscount')) {
+        showToast('လက်ရှိဝန်ထမ်းအကောင့်တွင် လျှော့ဈေးပေးခွင့် ပိတ်ထားပါသည်');
+        return;
+      }
       const btn = e.target.closest('.mini-toggle-btn');
       if (!btn) return;
       discountType = btn.dataset.dtype;
@@ -1530,6 +1540,21 @@
       const isCurrentlyOpen = els.customerCard.classList.contains('is-open');
       setCustomerCardOpen(!isCurrentlyOpen);
     });
+
+    function syncPosPermissionsUI() {
+      const canDisc = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canDiscount');
+      if (els.inputDiscount) {
+        els.inputDiscount.disabled = !canDisc;
+        els.inputDiscount.title = canDisc ? '' : 'လျှော့ဈေးပေးခွင့် ပိတ်ထားသည်';
+        if (!canDisc) els.inputDiscount.value = 0;
+      }
+      if (els.discountTypeToggle) {
+        els.discountTypeToggle.classList.toggle('is-disabled', !canDisc);
+      }
+      renderTotalsOnly();
+    }
+
+    document.addEventListener('app:rolechange', syncPosPermissionsUI);
 
     document.addEventListener('app:channelchange', (e) => {
       applyChannelLayout(e.detail?.channel || 'shop', true);
@@ -1762,6 +1787,7 @@
     renderCart();
     applyChannelLayout(getActiveChannel(), true);
     setMobileTab('catalog', { skipScroll: true });
+    document.dispatchEvent(new CustomEvent('app:rolechange', { detail: { role: window.AppSession ? window.AppSession.getRole() : 'admin' } }));
   }
 
   document.addEventListener('DOMContentLoaded', init);

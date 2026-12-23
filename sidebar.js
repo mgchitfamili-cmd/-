@@ -57,6 +57,8 @@
     staff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
     purchase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
     supplier: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>',
+    report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>',
+    adjust: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
     activity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><polyline points="8 15 10.5 12.5 13 15 16 12"></polyline></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
   };
@@ -85,6 +87,7 @@
       items: [
         { id: 'products', label: 'ကုန်ပစ္စည်းများ', href: 'index.html', icon: 'box' },
         { id: 'purchases', label: 'ဝယ်ယူမှုများ', href: 'purchases.html', icon: 'purchase' },
+        { id: 'stock-adjust', label: 'Stock ညှိ / ပြန်ထုပ်', href: 'stock-adjust.html', icon: 'adjust' },
         { id: 'suppliers', label: 'Supplier များ', href: 'suppliers.html', icon: 'supplier' },
         { id: 'barcodes', label: 'Barcode များ', href: 'barcodes.html', icon: 'barcode' }
       ]
@@ -93,6 +96,7 @@
       id: 'finance',
       title: 'ငွေစာရင်း',
       items: [
+        { id: 'reports', label: 'အစီရင်ခံစာများ (P&L)', href: 'reports.html', icon: 'report' },
         { id: 'expenses', label: 'အသုံးစရိတ်များ', href: 'expenses.html', icon: 'wallet' }
       ]
     },
@@ -192,6 +196,38 @@
       if (this.getRole() === 'admin') return 'Owner';
       const st = this.getActiveStaff();
       return (st && st.name) ? st.name : 'Staff';
+    },
+    getPermissions() {
+      if (this.getRole() !== 'staff') {
+        return {
+          canDiscount: true,
+          canRefund: true,
+          canEditOrder: true,
+          canViewExpense: true
+        };
+      }
+      const active = this.getActiveStaff();
+      if (active && active.id && global.StaffStore && typeof global.StaffStore.getAllSync === 'function') {
+        const found = global.StaffStore.getAllSync().find(x => x.id === active.id);
+        if (found && found.permissions) {
+          return {
+            canDiscount: Boolean(found.permissions.canDiscount),
+            canRefund: Boolean(found.permissions.canRefund),
+            canEditOrder: Boolean(found.permissions.canEditOrder),
+            canViewExpense: Boolean(found.permissions.canViewExpense)
+          };
+        }
+      }
+      return {
+        canDiscount: true,
+        canRefund: false,
+        canEditOrder: false,
+        canViewExpense: false
+      };
+    },
+    can(permKey) {
+      const perms = this.getPermissions();
+      return Boolean(perms[permKey]);
     },
     setRole(role, staffObj = null) {
       const next = role === 'staff' ? 'staff' : 'admin';
@@ -312,9 +348,54 @@
   // Apply theme immediately on script load to avoid flash
   AppSession.applyTheme(readSettingsSync().theme);
 
+  function syncPagePermissionGuard() {
+    const pageId = getActivePageId();
+    const canViewExp = AppSession.can('canViewExpense');
+    document.querySelectorAll('.sb-item[href="expenses.html"]').forEach(el => {
+      el.classList.toggle('sb-item-locked', !canViewExp);
+    });
+
+    if (pageId === 'expenses') {
+      const mainEl = document.querySelector('main.container');
+      if (!mainEl) return;
+      let lockCard = document.getElementById('expensePermLockCard');
+      if (!canViewExp) {
+        if (!lockCard) {
+          lockCard = document.createElement('section');
+          lockCard.id = 'expensePermLockCard';
+          lockCard.className = 'card settings-lock-card';
+          lockCard.innerHTML = `
+            <div class="settings-lock-icon">${ICONS.lock}</div>
+            <h2 class="settings-lock-title">အသုံးစရိတ် ကြည့်ခွင့် မရှိပါ</h2>
+            <p class="settings-lock-desc">လက်ရှိဝန်ထမ်းအကောင့်တွင် အသုံးစရိတ်ကြည့်ခွင့် ပိတ်ထားပါသည်။ Owner အကောင့်ဖြင့် ဝင်ရောက်ပါ။</p>
+            <button type="button" class="btn-primary" id="btnUnlockExpensePerm">Owner အဖြစ် ဝင်ရောက်မည်</button>
+          `;
+          mainEl.appendChild(lockCard);
+          lockCard.querySelector('#btnUnlockExpensePerm')?.addEventListener('click', () => {
+            AppSession.requestAdminUnlock(() => syncPagePermissionGuard());
+          });
+        }
+        [...mainEl.children].forEach(ch => {
+          if (ch !== lockCard && !ch.classList.contains('page-header')) {
+            ch.classList.add('perm-hidden');
+          }
+        });
+        const addBtn = document.getElementById('btnAddExpense');
+        if (addBtn) addBtn.classList.add('perm-hidden');
+        lockCard.classList.remove('hidden');
+      } else {
+        [...mainEl.children].forEach(ch => ch.classList.remove('perm-hidden'));
+        const addBtn = document.getElementById('btnAddExpense');
+        if (addBtn) addBtn.classList.remove('perm-hidden');
+        if (lockCard) lockCard.classList.add('hidden');
+      }
+    }
+  }
+
   function applyRoleClass(role) {
     document.body.classList.toggle('role-staff', role === 'staff');
     document.body.classList.toggle('role-admin', role !== 'staff');
+    syncPagePermissionGuard();
   }
 
   function updateSidebarUserMeta() {
@@ -400,6 +481,8 @@
     if (path.endsWith('barcodes.html')) return 'barcodes';
     if (path.endsWith('purchases.html')) return 'purchases';
     if (path.endsWith('suppliers.html')) return 'suppliers';
+    if (path.endsWith('reports.html')) return 'reports';
+    if (path.endsWith('stock-adjust.html')) return 'stock-adjust';
     return 'products';
   }
 
@@ -954,6 +1037,7 @@
     renderRolePopoverOptions();
     AppSession.applySettings(readSettingsSync());
     bindEvents();
+    syncPagePermissionGuard();
     loadNotifications();
     initPWA();
   });
