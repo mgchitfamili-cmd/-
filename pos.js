@@ -42,12 +42,6 @@
     mobBarCartSub: document.getElementById('mobBarCartSub'),
     mobBarCartTotal: document.getElementById('mobBarCartTotal'),
 
-    posStripShopName: document.getElementById('posStripShopName'),
-    posDeliveryNudge: document.getElementById('posDeliveryNudge'),
-    posBriefCashier: document.getElementById('posBriefCashier'),
-    posBriefOrders: document.getElementById('posBriefOrders'),
-    posBriefSales: document.getElementById('posBriefSales'),
-
     searchInput: document.getElementById('posSearchInput'),
     categoryFilter: document.getElementById('posCategoryFilter'),
     productGrid: document.getElementById('posProductGrid'),
@@ -453,34 +447,6 @@
     renderTotalsOnly();
   }
 
-  async function refreshBriefPill() {
-    if (els.posStripShopName && window.SettingsStore) {
-      els.posStripShopName.textContent = SettingsStore.getSync().shopName || 'စုံစုံမာမီ စားသောက်ကုန်';
-    }
-    if (els.posDeliveryNudge) {
-      els.posDeliveryNudge.classList.toggle('is-online-active', isOnlineMode());
-    }
-    if (els.posBriefCashier) {
-      const actor = window.AppSession && window.AppSession.getActorName ? window.AppSession.getActorName() : 'Owner';
-      els.posBriefCashier.textContent = actor;
-    }
-    if (!window.OrderStore || (!els.posBriefOrders && !els.posBriefSales)) return;
-    try {
-      const allOrders = await OrderStore.getAll();
-      const todayIso = getLocalTodayIso();
-      let count = 0;
-      let total = 0;
-      allOrders.forEach(o => {
-        if (o.saleDate === todayIso && o.status !== 'refunded') {
-          count += 1;
-          if (o.status === 'completed') total += (Number(o.grandTotal) || 0);
-        }
-      });
-      if (els.posBriefOrders) els.posBriefOrders.textContent = `${count} ဘောင်ချာ`;
-      if (els.posBriefSales) els.posBriefSales.textContent = `MMK ${formatShortMMK(total)}`;
-    } catch {}
-  }
-
   /* =======================================================
      CATALOG RENDERING
      ======================================================= */
@@ -548,15 +514,12 @@
 
       const stockText = isVariant ? `${p.stock} ထုပ် ကျန်` : `${p.stock} ခု ကျန်`;
 
-      const stockShort = p.stock <= 0 ? 'ကုန်' : (isVariant ? `${p.stock} ထုပ်` : `${p.stock} ကျန်`);
       return `
         <button type="button" class="pos-prod-card ${p.stock <= 0 ? 'out-of-stock' : ''}" data-prod-id="${escapeHtml(p.id)}">
           <div class="pos-prod-img">
             ${imgHtml}
             <span class="pos-incart-badge ${inCartQty > 0 ? '' : 'hidden'}" data-badge-prod="${escapeHtml(p.id)}">${inCartQty}</span>
-            ${isVariant
-              ? `<span class="pos-weight-pill">အထုပ်ခွဲ (${p.variants.length})</span>`
-              : `<span class="pos-stock-pill ${p.stock <= 0 ? 'is-zero' : ''}">${escapeHtml(stockShort)}</span>`}
+            ${isVariant ? `<span class="pos-weight-pill">အထုပ်ခွဲ (${p.variants.length})</span>` : ''}
           </div>
           <div class="pos-prod-info">
             <div class="pos-prod-name">${escapeHtml(p.name)}</div>
@@ -565,10 +528,7 @@
               <span class="pos-prod-stock">${escapeHtml(stockText)}</span>
             </div>
           </div>
-          <div class="pos-prod-foot">
-            <div class="pos-prod-price">${escapeHtml(priceText)}</div>
-            <span class="pos-prod-plus" aria-hidden="true">+</span>
-          </div>
+          <div class="pos-prod-price">${escapeHtml(priceText)}</div>
         </button>
       `;
     }).join('');
@@ -999,7 +959,6 @@
     renderExtraCharges();
     renderCart();
     applyChannelLayout(getActiveChannel(), true);
-    refreshBriefPill();
     savedCatalogScrollY = 0;
     setMobileTab('catalog', { resetScroll: true });
   }
@@ -1197,7 +1156,6 @@
     showReceiptModal(savedOrder, savedDelivery);
     resetPosForm();
     renderCatalog();
-    refreshBriefPill();
     showToast(savedDelivery ? 'ငွေရှင်းပြီး Delivery စာရင်းထဲ ထည့်ပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
 
     const prnSettings = window.SettingsStore ? SettingsStore.getSync() : {};
@@ -1597,11 +1555,10 @@
       renderTotalsOnly();
     }
 
-    document.addEventListener('app:rolechange', () => { syncPosPermissionsUI(); refreshBriefPill(); });
+    document.addEventListener('app:rolechange', syncPosPermissionsUI);
 
     document.addEventListener('app:channelchange', (e) => {
       applyChannelLayout(e.detail?.channel || 'shop', true);
-      refreshBriefPill();
     });
 
     document.addEventListener('app:settingschange', (e) => {

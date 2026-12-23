@@ -98,7 +98,7 @@
     deliOverdueDays: 7,
     expiryWarnDays: 30,
     posItemLayout: 'normal',
-    theme: 'dark'
+    theme: 'light'
   };
 
   const DEFAULT_PRODUCTS = [

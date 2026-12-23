@@ -5,47 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="theme-color" content="#0b1118" />
+  <meta name="theme-color" content="#0c3d26" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <title>အရောင်း (POS)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=37" />
-  <script src="sidebar.js?v=37" defer></script>
-  <script src="store.js?v=37" defer></script>
-  <script src="printer.js?v=37" defer></script>
-  <script src="pos.js?v=37" defer></script>
+  <link rel="stylesheet" href="style.css?v=36" />
+  <script src="sidebar.js?v=36" defer></script>
+  <script src="store.js?v=36" defer></script>
+  <script src="printer.js?v=36" defer></script>
+  <script src="pos.js?v=36" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
   <header class="top-nav" id="appTopNav"></header>
 
   <main class="container pos-layout">
-    <!-- One UI 9 Contextual Header Strip (Now Nudge + Now Brief) -->
-    <div class="pos-oneui-strip">
-      <div class="pos-strip-left">
-        <span class="pos-strip-brand" id="posStripShopName">စုံစုံမာမီ စားသောက်ကုန်</span>
-        <a href="delivery.html" class="oneui-nudge-pill" id="posDeliveryNudge" title="Delivery Sticker (Printer B) ထုတ်ရန်">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="1" y="3" width="15" height="13"></rect>
-            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
-            <circle cx="5.5" cy="18.5" r="2.5"></circle>
-            <circle cx="18.5" cy="18.5" r="2.5"></circle>
-          </svg>
-          <span>Delivery · Sticker</span>
-        </a>
-      </div>
-      <div class="pos-brief-pill" id="posBriefPill">
-        <span class="pos-brief-item" id="posBriefCashier">Owner</span>
-        <span class="pos-brief-sep">·</span>
-        <span class="pos-brief-item" id="posBriefOrders">0 ဘောင်ချာ</span>
-        <span class="pos-brief-sep admin-only-row">·</span>
-        <strong class="pos-brief-sales admin-only-row" id="posBriefSales">MMK 0</strong>
-      </div>
-    </div>
-
     <!-- MOBILE-ONLY 2-TAB SWITCHER (Hidden on iPad Landscape & Desktop >= 1024px) -->
     <div class="pos-mobile-tabs" id="posMobileTabs" role="tablist" aria-label="အရောင်း နှင့် ဈေးခြင်း">
       <button type="button" class="pos-mob-tab active" data-mob-tab="catalog" role="tab" aria-selected="true">
