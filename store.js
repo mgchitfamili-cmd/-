@@ -221,6 +221,33 @@
     localStorage.setItem(key, JSON.stringify(value));
   }
 
+  function getCompactDateStamp(dateObj = new Date()) {
+    const yy = String(dateObj.getFullYear()).slice(-2);
+    const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const dd = String(dateObj.getDate()).padStart(2, '0');
+    return `${yy}${mm}${dd}`;
+  }
+
+  function generateUniqueCode(prefix, existingList) {
+    const stamp = getCompactDateStamp();
+    const base = `${prefix}-${stamp}-`;
+    const existingIds = new Set((existingList || []).map(x => String(x?.id || '')));
+    let maxSeq = 0;
+    existingIds.forEach(id => {
+      if (id.startsWith(base)) {
+        const tail = Number(id.slice(base.length));
+        if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
+      }
+    });
+    let seq = maxSeq + 1;
+    let candidate = `${base}${String(seq).padStart(3, '0')}`;
+    while (existingIds.has(candidate)) {
+      seq += 1;
+      candidate = `${base}${String(seq).padStart(3, '0')}`;
+    }
+    return candidate;
+  }
+
   function getCurrentActorInfo() {
     try {
       const role = localStorage.getItem('pos_role_v1') === 'staff' ? 'staff' : 'admin';
@@ -825,6 +852,7 @@
         digital: Math.max(0, Number(o.paymentBreakdown.digital) || 0),
         digitalMethod: String(o.paymentBreakdown.digitalMethod || '').trim()
       } : null,
+      stockRestored: Boolean(o.stockRestored),
       customer: o.customer || { name: '', phone: '', note: '' },
       items: Array.isArray(o.items) ? o.items : []
     };
@@ -839,7 +867,7 @@
       const list = await this.getAll();
       const status = order.status || (order.isPending ? 'pending' : 'completed');
       const newOrder = normalizeOrder({
-        id: 'INV-' + Date.now().toString().slice(-6),
+        id: order.id || generateUniqueCode('INV', list),
         createdAt: Date.now(),
         ...order,
         status,
@@ -864,13 +892,27 @@
       });
       return newOrder;
     },
-    async updateStatus(id, nextStatus) {
+    async updateStatus(id, nextStatus, extraPatch = {}) {
       const list = await this.getAll();
       const idx = list.findIndex(o => o.id === id);
       if (idx === -1) return null;
-      const prevStatus = list[idx].status;
+      const prev = list[idx];
+      const prevStatus = prev.status;
+      const autoPatch = {};
+      if (nextStatus === 'completed' && (prevStatus === 'pending' || prev.paymentMethod === 'Credit')) {
+        if ((Number(prev.codAmount) || 0) <= 0) {
+          autoPatch.paidNow = prev.grandTotal;
+          autoPatch.paymentStatus = 'paid';
+          if (prev.paymentMethod === 'Credit') {
+            autoPatch.paymentMethod = 'Credit (Paid)';
+            autoPatch.paidMethod = prev.paidMethod || 'Cash';
+          }
+        }
+      }
       list[idx] = normalizeOrder({
-        ...list[idx],
+        ...prev,
+        ...autoPatch,
+        ...(extraPatch || {}),
         status: nextStatus,
         isPending: nextStatus === 'pending',
         updatedAt: Date.now()
@@ -1136,7 +1178,7 @@
       const list = await this.getAll();
       const record = normalizeDelivery({
         ...payload,
-        id: payload.id || ('DEL-' + Date.now().toString().slice(-6)),
+        id: payload.id || generateUniqueCode('DEL', list),
         createdAt: Date.now(),
         updatedAt: Date.now()
       });
@@ -1278,7 +1320,7 @@
       const list = await this.getAll();
       const record = normalizeExpense({
         ...payload,
-        id: payload.id || ('EXP-' + Date.now().toString().slice(-6)),
+        id: payload.id || generateUniqueCode('EXP', list),
         createdAt: Date.now(),
         updatedAt: Date.now()
       });

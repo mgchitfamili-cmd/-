@@ -530,11 +530,22 @@
 
   async function maybeRestoreStockOnReturn(delivery) {
     if (!delivery || delivery.stockRestored || !delivery.items || !delivery.items.length) return false;
+
+    // Check linked Order first to guarantee stock is NEVER restored twice
+    if (delivery.orderId && window.OrderStore) {
+      const allOrders = await OrderStore.getAll();
+      const linkedOrder = allOrders.find(o => o.id === delivery.orderId);
+      if (linkedOrder && (linkedOrder.stockRestored || linkedOrder.status === 'refunded')) {
+        showToast('အော်ဒါ Refund လုပ်စဉ်က လက်ကျန်ပြန်ပေါင်းပြီးသား ဖြစ်ပါသည်');
+        return true; // Mark stockRestored on Delivery without double-adding
+      }
+    }
+
     const yes = confirm(`"${delivery.orderId || delivery.id}" ကို Return ဖြစ်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?`);
     if (yes) {
       await ProductStore.restoreStock(delivery.items);
-      if (delivery.orderId) {
-        await OrderStore.updateStatus(delivery.orderId, 'refunded');
+      if (delivery.orderId && window.OrderStore) {
+        await OrderStore.updateStatus(delivery.orderId, 'refunded', { stockRestored: true });
       }
       return true;
     }

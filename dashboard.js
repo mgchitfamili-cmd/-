@@ -149,6 +149,11 @@
   }
 
   function getItemBuyPrice(item) {
+    // Prefer buyPrice snapshot captured at sale time (Bug 8 fix)
+    if (item && item.buyPrice !== undefined && item.buyPrice !== null && item.buyPrice !== '') {
+      return Number(item.buyPrice) || 0;
+    }
+    // Fallback to current product buyPrice only for legacy orders without snapshot
     const prod = products.find(p => p.id === item.productId);
     if (!prod) return 0;
     if (item.variantId && prod.productType === 'variant' && Array.isArray(prod.variants)) {
@@ -163,8 +168,9 @@
     (order.items || []).forEach(it => {
       orderCost += getItemBuyPrice(it) * (Number(it.qty) || 0);
     });
-    const netProductRevenue = Math.max(0, (Number(order.subtotal) || 0) - (Number(order.discountAmount) || 0));
-    return netProductRevenue - orderCost;
+    const extraTotal = (order.extraCharges || []).reduce((s, c) => s + Math.max(0, Number(c.amount) || 0), 0);
+    const netRevenue = Math.max(0, (Number(order.subtotal) || 0) - (Number(order.discountAmount) || 0) + extraTotal);
+    return netRevenue - orderCost;
   }
 
   function summarizeChannelOrders(list) {
@@ -336,7 +342,7 @@
     // 9. Outstanding Credit / Pending Orders (Filtered by activeChannel if selected)
     const unpaidOrders = orders.filter(o => {
       const matchCh = activeChannel === 'ALL' || (activeChannel === 'online' ? o.channel === 'online' : o.channel !== 'online');
-      return matchCh && (o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit'));
+      return matchCh && (o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid'));
     });
     const creditTotal = unpaidOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0);
     const uniqueCreditCustomers = new Set(

@@ -256,7 +256,9 @@
     filtered.forEach(o => {
       const amt = Number(o.grandTotal) || 0;
       if (o.status === 'completed') totalSales += amt;
-      if (o.status === 'pending') pendingAmount += amt;
+      if (o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid')) {
+        pendingAmount += amt;
+      }
     });
 
     els.kpiTotalSales.textContent = formatMMK(totalSales);
@@ -306,7 +308,8 @@
         `
         : `<span class="product-sku">${o.deliveryCity ? escapeHtml(o.deliveryCity) : 'ဆိုင်ယူ'}</span>`;
 
-      const markPaidBtn = o.status === 'pending'
+      const isUnpaidCredit = o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid');
+      const markPaidBtn = isUnpaidCredit
         ? `<button class="icon-btn btn-ok" type="button" title="ငွေရှင်းပြီးဟုမှတ်ရန်" data-order-action="complete">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="20 6 9 17 4 12"></polyline>
@@ -524,10 +527,15 @@
     else if (codAmount > 0) paymentStatus = 'cod';
     else if (nextStatus === 'pending' || nextPayMethod === 'Credit') paymentStatus = 'unpaid';
 
-    // If status changed to refunded from non-refunded, offer stock restore
-    if (nextStatus === 'refunded' && prevOrder.status !== 'refunded' && (prevOrder.items || []).length) {
+    const existingDeliveries = window.DeliveryStore ? await DeliveryStore.getAll() : [];
+    const linkedDelivery = existingDeliveries.find(d => d.orderId === id) || null;
+    let stockRestoredFlag = Boolean(prevOrder.stockRestored || (linkedDelivery && linkedDelivery.stockRestored));
+
+    // If status changed to refunded from non-refunded, offer stock restore only if not already restored
+    if (nextStatus === 'refunded' && prevOrder.status !== 'refunded' && !stockRestoredFlag && (prevOrder.items || []).length) {
       if (confirm('ငွေပြန်အမ်း (Refunded) ပြောင်းလိုက်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?')) {
         await ProductStore.restoreStock(prevOrder.items);
+        stockRestoredFlag = true;
       }
     }
 
@@ -535,6 +543,7 @@
       saleDate: els.editDate.value || getLocalTodayIso(),
       channel: els.editChannel.value === 'online' ? 'online' : 'shop',
       status: nextStatus,
+      stockRestored: stockRestoredFlag,
       soldByRole: els.editCashier.value === 'staff' ? 'staff' : 'admin',
       customer: {
         name: els.editCustName.value.trim(),
@@ -555,21 +564,48 @@
 
     const updated = await OrderStore.update(id, patch);
 
-    // Sync linked Delivery record if one exists
+    // Sync linked Delivery record (or create if carrier newly added)
     if (updated && window.DeliveryStore) {
-      const deliveries = await DeliveryStore.getAll();
-      const linked = deliveries.find(d => d.orderId === id);
-      if (linked) {
-        await DeliveryStore.update(linked.id, {
+      if (linkedDelivery) {
+        const deliPatch = {
           handedDate: updated.saleDate,
-          carrier: updated.deliveryCarrier || linked.carrier,
+          carrier: updated.deliveryCarrier || linkedDelivery.carrier,
           deliveryCity: updated.deliveryCity,
           customerName: updated.customer?.name || 'လက်လီဝယ်သူ',
           customerPhone: updated.customer?.phone || '',
           customerAddress: updated.customer?.note || '',
           codAmount: updated.codAmount,
           paidNow: updated.paidNow,
-          customerDeliFee: updated.delivery
+          customerDeliFee: updated.delivery,
+          stockRestored: stockRestoredFlag
+        };
+        if (nextStatus === 'refunded' && linkedDelivery.status !== 'returned') {
+          deliPatch.status = 'returned';
+          deliPatch.settled = (Number(linkedDelivery.deliFee) || 0) === 0;
+        }
+        await DeliveryStore.update(linkedDelivery.id, deliPatch);
+      } else if (updated.deliveryCarrier && nextStatus !== 'refunded') {
+        const isOwnCar = updated.deliveryCarrier.includes('ကိုယ်ပိုင်');
+        const actualFee = isOwnCar ? 0 : (Number(updated.delivery) || 0);
+        const itemsSummary = (updated.items || []).map(i => `${i.name} × ${i.qty}`).join(', ');
+        await DeliveryStore.add({
+          orderId: updated.id,
+          trackingNo: '',
+          carrier: updated.deliveryCarrier,
+          deliveryCity: updated.deliveryCity,
+          handedDate: updated.saleDate,
+          customerName: updated.customer?.name || 'လက်လီဝယ်သူ',
+          customerPhone: updated.customer?.phone || '',
+          customerAddress: updated.customer?.note || '',
+          itemsSummary,
+          items: updated.items || [],
+          paidNow: updated.paidNow,
+          paidMethod: updated.paidMethod || '',
+          codAmount: updated.codAmount,
+          customerDeliFee: updated.delivery,
+          deliFee: actualFee,
+          settled: (updated.codAmount - actualFee) === 0,
+          status: 'handed'
         });
       }
     }
@@ -583,8 +619,9 @@
 
   async function markOrderCompleted(id) {
     const order = orders.find(o => o.id === id);
-    if (!order || order.status !== 'pending') return;
-    if (!confirm(`${order.id} ကို ငွေရှင်းပြီး (Completed) အဖြစ် ပြောင်းမလား?`)) return;
+    const canMarkPaid = order && (order.status === 'pending' || (order.status === 'completed' && order.paymentMethod === 'Credit' && order.paymentStatus !== 'paid'));
+    if (!canMarkPaid) return;
+    if (!confirm(`${order.id} ကို အကြွေးဆပ် / ငွေရှင်းပြီး (Completed) အဖြစ် မှတ်သားမလား?`)) return;
     await OrderStore.updateStatus(id, 'completed');
     orders = await OrderStore.getAll();
     renderTable();
@@ -594,12 +631,33 @@
   async function refundOrder(id) {
     const order = orders.find(o => o.id === id);
     if (!order || order.status === 'refunded') return;
-    if (!confirm(`${order.id} ကို ငွေပြန်အမ်းပြီး ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မှာ သေချာပါသလား?`)) return;
-    await ProductStore.restoreStock(order.items);
-    await OrderStore.updateStatus(id, 'refunded');
+
+    const deliveries = window.DeliveryStore ? await DeliveryStore.getAll() : [];
+    const linked = deliveries.find(d => d.orderId === id) || null;
+    const alreadyRestored = Boolean(order.stockRestored || (linked && linked.stockRestored));
+
+    const promptMsg = alreadyRestored
+      ? `${order.id} ကို ငွေပြန်အမ်း (Refunded) ပြောင်းမလား? (လက်ကျန်ကို ပြန်ပေါင်းပြီးသားဖြစ်ပါသည်)`
+      : `${order.id} ကို ငွေပြန်အမ်းပြီး ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မှာ သေချာပါသလား?`;
+    if (!confirm(promptMsg)) return;
+
+    if (!alreadyRestored) {
+      await ProductStore.restoreStock(order.items);
+    }
+    await OrderStore.updateStatus(id, 'refunded', { stockRestored: true });
+
+    // Sync linked Delivery so COD does not remain active and stock cannot be restored twice
+    if (linked && window.DeliveryStore) {
+      await DeliveryStore.update(linked.id, {
+        status: 'returned',
+        stockRestored: true,
+        settled: (Number(linked.deliFee) || 0) === 0
+      });
+    }
+
     orders = await OrderStore.getAll();
     renderTable();
-    showToast('ငွေပြန်အမ်းပြီး လက်ကျန်ပြန်ပေါင်းထည့်ပြီးပါပြီ');
+    showToast(linked ? 'ငွေပြန်အမ်းပြီး Delivery ကိုလည်း Return ပြောင်းပြီးပါပြီ' : 'ငွေပြန်အမ်းပြီး လက်ကျန်ပြန်ပေါင်းထည့်ပြီးပါပြီ');
   }
 
   async function deleteOrder(id) {
@@ -608,19 +666,28 @@
     const label = `${order.id}${order.customer?.name ? ' (' + order.customer.name + ')' : ''}`;
     if (!confirm(`"${label}" ဘောင်ချာကို အပြီးဖျက်မှာ သေချာပါသလား?`)) return;
 
-    if (order.status !== 'refunded' && Array.isArray(order.items) && order.items.length) {
+    const deliveries = window.DeliveryStore ? await DeliveryStore.getAll() : [];
+    const linked = deliveries.find(d => d.orderId === id) || null;
+    const alreadyRestored = Boolean(order.stockRestored || (linked && linked.stockRestored));
+    let didRestoreStock = alreadyRestored;
+
+    if (!alreadyRestored && order.status !== 'refunded' && Array.isArray(order.items) && order.items.length) {
       if (confirm('ဖျက်လိုက်တဲ့ ဘောင်ချာထဲက ပစ္စည်းလက်ကျန်တွေကို ပြန်ပေါင်းထည့်မလား?')) {
         await ProductStore.restoreStock(order.items);
+        didRestoreStock = true;
       }
     }
 
-    if (window.DeliveryStore) {
-      const deliveries = await DeliveryStore.getAll();
-      const linked = deliveries.find(d => d.orderId === id);
-      if (linked) {
-        if (confirm(`ချိတ်ဆက်ထားတဲ့ Delivery မှတ်တမ်း (${linked.carrier}) ကိုပါ ဖျက်မလား?`)) {
-          await DeliveryStore.remove(linked.id);
-        }
+    if (linked && window.DeliveryStore) {
+      if (confirm(`ချိတ်ဆက်ထားတဲ့ Delivery မှတ်တမ်း (${linked.carrier}) ကိုပါ ဖျက်မလား?\n(Cancel နှိပ်ပါက Delivery ကို Return အဖြစ်ပြောင်းပြီး COD ဖျက်ပေးမည်)`)) {
+        await DeliveryStore.remove(linked.id);
+      } else {
+        await DeliveryStore.update(linked.id, {
+          status: 'returned',
+          codAmount: 0,
+          stockRestored: didRestoreStock,
+          settled: (Number(linked.deliFee) || 0) === 0
+        });
       }
     }
 

@@ -6999,3 +6999,9 @@ body.theme-dark .settings-qlink-card {
     page-break-inside: avoid;
   }
 }
+
+/* Cart Over-Stock Inline Warning */
+.cart-stock-warn {
+  color: var(--status-out-text);
+  font-weight: 700;
+}

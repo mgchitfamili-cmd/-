@@ -619,12 +619,17 @@
       const calc = ProductStore.calculateItemPrice(priceTarget, ci.qty, isWholesale);
       subtotal += calc.total;
 
+      const unitBuyPrice = Number(priceTarget.buyPrice) || 0;
+      const availStock = Number(priceTarget.stock) || 0;
+
       return {
         ...ci,
         product,
         variant,
         displayName: variant ? `${product.name} (${variant.label})` : product.name,
         rate: calc.rate,
+        buyPrice: unitBuyPrice,
+        availStock,
         total: calc.total,
         priceSource: calc.source
       };
@@ -828,7 +833,7 @@
             <div class="cart-item-top">
               <div>
                 <div class="cart-item-name">${escapeHtml(item.displayName)}</div>
-                <div class="cart-item-rate">${formatMMK(item.rate)}${badgeText}</div>
+                <div class="cart-item-rate">${formatMMK(item.rate)}${badgeText}${item.qty > item.availStock ? ` <span class="cart-stock-warn">• လက်ကျန် ${item.availStock} ပဲရှိ</span>` : ''}</div>
               </div>
               <button type="button" class="cart-item-remove" data-cart-action="remove" title="ဖယ်ရန်">&times;</button>
             </div>
@@ -908,9 +913,17 @@
     `).join('');
   }
 
+  function setDiscountTypeUI(nextType) {
+    discountType = nextType === 'percent' ? 'percent' : 'mmk';
+    els.discountTypeToggle?.querySelectorAll('.mini-toggle-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.dtype === discountType);
+    });
+  }
+
   function resetPosForm() {
     cart = [];
     extraCharges = [];
+    setDiscountTypeUI('mmk');
     els.inputDiscount.value = 0;
     els.inputDelivery.value = 0;
     receivedManuallyEdited = false;
@@ -957,11 +970,54 @@
 
     const chosenCity = getSelectedDeliveryCity();
     const chosenCarrier = getSelectedDeliveryCarrier();
+    const custNameVal = els.custName.value.trim();
+    const custPhoneVal = els.custPhone.value.trim();
 
     if (els.deliCarrierSelect.value === CUSTOM_VAL && !chosenCarrier) {
       showToast('Delivery အမည် ရိုက်ထည့်ပါ');
+      setCustomerCardOpen(true);
       els.deliCarrierCustom.focus();
       return;
+    }
+
+    const isCreditSale = !t.onlineMode && !t.shopSplit && paymentMethod === 'Credit';
+
+    // Validation 1 (Bug 6): Credit sale requires customer name or phone
+    if (isCreditSale && !custNameVal && !custPhoneVal) {
+      showToast('အကြွေး (Credit) ရောင်းရန် ဖောက်သည်အမည် သို့မဟုတ် ဖုန်းနံပါတ် ထည့်ပါ');
+      setCustomerCardOpen(true);
+      els.custName.focus();
+      return;
+    }
+
+    // Validation 2 (Bug 4): Online COD > 0 requires selecting Delivery carrier so COD is never lost
+    if (t.onlineMode && t.codAmount > 0 && !chosenCarrier) {
+      showToast('COD အော်ဒါအတွက် Delivery ကုမ္ပဏီ (သို့) ကိုယ်ပိုင်ကား ရွေးပေးပါ');
+      setCustomerCardOpen(true);
+      els.deliCarrierSelect.focus();
+      return;
+    }
+
+    // Validation 3 (Bug 6): Shop cash/single payment must cover grand total
+    if (!t.onlineMode && !t.shopSplit && !isCreditSale && t.received < t.grandTotal) {
+      showToast(`လက်ခံရရှိငွေ မလောက်ပါ (လိုငွေ ${formatShortMMK(t.grandTotal - t.received)} MMK)`);
+      els.inputReceived.focus();
+      els.inputReceived.select();
+      return;
+    }
+
+    if (t.shopSplit && (t.splitCash + t.splitDigital) < t.grandTotal) {
+      showToast('ခွဲရှင်းငွေ စုစုပေါင်း မပြည့်သေးပါ');
+      els.inputSplitCash.focus();
+      return;
+    }
+
+    // Validation 4 (Bug 6): Warn & confirm if any item qty exceeds current stock
+    const overStockItems = t.detailedItems.filter(it => it.qty > it.availStock);
+    if (overStockItems.length > 0) {
+      const lines = overStockItems.map(it => `• ${it.displayName}: ရောင်း ${it.qty} / လက်ကျန် ${it.availStock}`).join('\n');
+      const proceed = confirm(`⚠️ လက်ကျန်ထက် ပိုနေသော ပစ္စည်းများ ရှိနေပါသည်:\n${lines}\n\nလက်ကျန်ထက်ပိုပြီး ဆက်ရောင်းမှာ သေချာပါသလား?`);
+      if (!proceed) return;
     }
 
     const activeChannel = getActiveChannel();
@@ -970,7 +1026,7 @@
     const activeActorName = window.AppSession && window.AppSession.getActorName ? window.AppSession.getActorName() : (activeRole === 'staff' ? 'Staff' : 'Owner');
 
     let finalPaymentMethod = paymentMethod;
-    let paymentStatus = paymentMethod === 'Credit' ? 'unpaid' : 'paid';
+    let paymentStatus = isCreditSale ? 'unpaid' : 'paid';
     let paidMethod = t.paidNow > 0 ? paymentMethod : '';
     let paymentBreakdown = null;
 
@@ -1014,8 +1070,8 @@
       soldByName: activeActorName,
       soldByStaffId: (activeStaff && activeStaff.id) || '',
       isWholesale: els.toggleWholesale.checked,
-      isPending: false,
-      status: 'completed',
+      isPending: isCreditSale,
+      status: isCreditSale ? 'pending' : 'completed',
       paymentMethod: finalPaymentMethod,
       paidMethod,
       paymentStatus,
@@ -1036,6 +1092,7 @@
         name: i.displayName,
         qty: i.qty,
         rate: i.rate,
+        buyPrice: i.buyPrice,
         total: i.total,
         note: (i.note || '').trim()
       })),
@@ -1552,6 +1609,19 @@
           qty: c.qty,
           note: c.note || ''
         })),
+        discountType,
+        discountValue: Number(els.inputDiscount.value) || 0,
+        extraCharges: extraCharges.map(ec => ({
+          id: ec.id,
+          label: ec.label || '',
+          amount: Number(ec.amount) || 0
+        })),
+        paymentMethod,
+        txRef: els.inputTxRef.value.trim(),
+        shopSplit: Boolean(els.toggleShopSplit?.checked),
+        splitCash: Number(els.inputSplitCash?.value) || 0,
+        splitDigital: Number(els.inputSplitDigital?.value) || 0,
+        splitDigitalMethod,
         customerName: els.custName.value.trim(),
         customerPhone: els.custPhone.value.trim(),
         customerNote: els.custNote.value.trim(),
@@ -1588,6 +1658,22 @@
         els.custName.value = h.customerName || '';
         els.custPhone.value = h.customerPhone || '';
         els.custNote.value = h.customerNote || '';
+        setDiscountTypeUI(h.discountType || 'mmk');
+        els.inputDiscount.value = h.discountValue || 0;
+        extraCharges = Array.isArray(h.extraCharges)
+          ? h.extraCharges.map((ec, idx) => ({
+              id: ec.id || ('ec_' + Date.now() + '_' + idx),
+              label: ec.label || '',
+              amount: Number(ec.amount) || 0
+            }))
+          : [];
+        renderExtraCharges();
+        if (h.paymentMethod) selectPaymentMethod(h.paymentMethod);
+        els.inputTxRef.value = h.txRef || '';
+        if (els.toggleShopSplit) els.toggleShopSplit.checked = Boolean(h.shopSplit);
+        if (els.inputSplitCash) els.inputSplitCash.value = h.splitCash || 0;
+        if (els.inputSplitDigital) els.inputSplitDigital.value = h.splitDigital || 0;
+        if (h.splitDigitalMethod) selectSplitDigitalMethod(h.splitDigitalMethod);
         els.inputDelivery.value = h.delivery || 0;
         els.toggleWholesale.checked = Boolean(h.isWholesale);
         onlinePayPreset = h.onlinePayPreset || 'cod_full';
@@ -1619,6 +1705,7 @@
 
         heldCarts = await HoldStore.remove(id);
         updateHeldBadge();
+        setCustomerCardOpen(hasCustomerOrDeliveryData() || isOnlineMode());
         renderCatalog();
         receivedManuallyEdited = false;
         renderCart();
