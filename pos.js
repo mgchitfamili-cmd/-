@@ -114,6 +114,7 @@
 
     receiptModal: document.getElementById('receiptModal'),
     receiptModalBody: document.getElementById('receiptModalBody'),
+    btnPickPrintReceipt: document.getElementById('btnPickPrintReceipt'),
     btnPrintReceipt: document.getElementById('btnPrintReceipt'),
     toast: document.getElementById('toast')
   };
@@ -1744,12 +1745,13 @@
       }
     });
 
-    els.btnPrintReceipt.addEventListener('click', async () => {
+    async function doReceiptPrint(forcePrompt) {
       if (window.PosPrinter && lastReceiptOrder) {
         try {
-          const res = await PosPrinter.printReceipt(lastReceiptOrder, lastReceiptDelivery, { allowPrompt: true });
+          const res = await PosPrinter.printReceipt(lastReceiptOrder, lastReceiptDelivery, { allowPrompt: true, forcePrompt: Boolean(forcePrompt) });
+          if (res && res.mode === 'canceled') return;
           if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
-            showToast('Print ထုတ်ပြီးပါပြီ');
+            showToast(`ဘောင်ချာ Print ထုတ်ပြီးပါပြီ${res.deviceName ? ' (' + res.deviceName + ')' : ''}`);
           }
         } catch (err) {
           showToast(err?.message || 'Print ထုတ်မရပါ');
@@ -1757,7 +1759,9 @@
       } else {
         window.print();
       }
-    });
+    }
+    els.btnPickPrintReceipt?.addEventListener('click', () => doReceiptPrint(true));
+    els.btnPrintReceipt.addEventListener('click', () => doReceiptPrint(false));
 
     // Close Modals
     document.querySelectorAll('[data-close]').forEach(btn => {

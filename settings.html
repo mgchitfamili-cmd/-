@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=35" />
-  <script src="sidebar.js?v=35" defer></script>
-  <script src="store.js?v=35" defer></script>
-  <script src="printer.js?v=35" defer></script>
-  <script src="settings.js?v=35" defer></script>
+  <link rel="stylesheet" href="style.css?v=36" />
+  <script src="sidebar.js?v=36" defer></script>
+  <script src="store.js?v=36" defer></script>
+  <script src="printer.js?v=36" defer></script>
+  <script src="settings.js?v=36" defer></script>
 </head>
 <body data-page="settings">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -269,6 +269,86 @@
               <input type="checkbox" id="toggleAutoPrint" />
               <span class="slider"></span>
             </label>
+          </div>
+
+          <!-- Prompt Printer A Toggle -->
+          <div class="setting-toggle-row">
+            <div>
+              <div class="setting-toggle-title">ဘောင်ချာ Print နှိပ်တိုင်း Printer A ပြန်ရွေးမည်</div>
+              <div class="setting-toggle-sub">ဖွင့်ထားပါက POS / အော်ဒါ Print နှိပ်တိုင်း Bluetooth/USB စက်ရွေးရန် ပေါ်လာမည်</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleReceiptPrompt" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <!-- PRINTER B: DELIVERY STICKER (ESC/POS AUTO-HEIGHT) -->
+          <div class="form-section-box mt-4">
+            <div class="settings-card-head" style="margin-bottom: 10px;">
+              <div>
+                <div class="section-box-title" style="margin-bottom: 2px;">Printer B — Delivery Sticker (ESC/POS Auto-Height)</div>
+                <div class="field-hint" style="margin-top: 0;">နာမည် / ဖုန်း / လိပ်စာ အတိုအရှည်အလိုက် အလိုအလျောက် ဆွဲချထုတ်ပေးမည်</div>
+              </div>
+              <span class="status-pill status-ok" id="deliPrinterStatusPill">
+                <span class="dot"></span>
+                <span id="deliPrinterStatusText">A အတိုင်း</span>
+              </span>
+            </div>
+
+            <div class="form-group">
+              <label>ချိတ်ဆက်မှု အမျိုးအစား (Printer B)</label>
+              <div class="segment-control segment-4" id="deliPrinterTypeSegment">
+                <button type="button" class="segment-btn active" data-dptype="">A အတိုင်း</button>
+                <button type="button" class="segment-btn" data-dptype="bluetooth">Bluetooth</button>
+                <button type="button" class="segment-btn" data-dptype="usb">USB</button>
+                <button type="button" class="segment-btn" data-dptype="browser">System</button>
+              </div>
+            </div>
+
+            <div class="form-row-2 mt-10">
+              <div class="form-group">
+                <label>Sticker စက္ကူဆိုဒ်</label>
+                <div class="segment-control" id="deliPaperSizeSegment">
+                  <button type="button" class="segment-btn" data-dpaper="58mm">58mm</button>
+                  <button type="button" class="segment-btn active" data-dpaper="80mm">80mm</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Sticker စောင်ရေ</label>
+                <div class="segment-control" id="deliCopiesSegment">
+                  <button type="button" class="segment-btn active" data-dcopies="1">1 စောင်</button>
+                  <button type="button" class="segment-btn" data-dcopies="2">2 စောင်</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-toggle-row mt-10">
+              <div>
+                <div class="setting-toggle-title">Sticker Print နှိပ်တိုင်း Printer B ပြန်ရွေးမည်</div>
+                <div class="setting-toggle-sub">Delivery စာမျက်နှာမှ ထုတ်တိုင်း Bluetooth/USB စက်ရွေးရန် ပေါ်လာမည်</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggleDeliPrompt" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="staff-perm-grid mt-10">
+              <label class="inline-check">
+                <input type="checkbox" id="chkDeliShowShop" checked />
+                <span>ဆိုင်အမည် / ဖုန်း ပြမည်</span>
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="chkDeliShowItems" />
+                <span>ပစ္စည်းစာရင်း ပြမည်</span>
+              </label>
+            </div>
+
+            <div class="printer-action-row mt-10">
+              <span class="product-sku" id="txtDeliPrinterName" style="flex:1;">လက်ရှိ: Printer A အတိုင်း</span>
+              <button type="button" class="pill-btn" id="btnTestDeliSticker">စမ်းသပ် Sticker Print</button>
+            </div>
           </div>
         </div>
       </section>

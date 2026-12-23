@@ -104,6 +104,17 @@
     paperSizeSegment: document.getElementById('paperSizeSegment'),
     printCopiesSegment: document.getElementById('printCopiesSegment'),
     toggleAutoPrint: document.getElementById('toggleAutoPrint'),
+    toggleReceiptPrompt: document.getElementById('toggleReceiptPrompt'),
+    deliPrinterStatusPill: document.getElementById('deliPrinterStatusPill'),
+    deliPrinterStatusText: document.getElementById('deliPrinterStatusText'),
+    deliPrinterTypeSegment: document.getElementById('deliPrinterTypeSegment'),
+    deliPaperSizeSegment: document.getElementById('deliPaperSizeSegment'),
+    deliCopiesSegment: document.getElementById('deliCopiesSegment'),
+    toggleDeliPrompt: document.getElementById('toggleDeliPrompt'),
+    chkDeliShowShop: document.getElementById('chkDeliShowShop'),
+    chkDeliShowItems: document.getElementById('chkDeliShowItems'),
+    txtDeliPrinterName: document.getElementById('txtDeliPrinterName'),
+    btnTestDeliSticker: document.getElementById('btnTestDeliSticker'),
 
     // PIN
     pinForm: document.getElementById('pinSettingsForm'),
@@ -367,6 +378,33 @@
     });
     if (els.toggleAutoPrint) {
       els.toggleAutoPrint.checked = Boolean(currentSettings.autoPrint);
+    }
+    if (els.toggleReceiptPrompt) {
+      els.toggleReceiptPrompt.checked = currentSettings.receiptPromptEveryTime !== false;
+    }
+
+    // Printer B (Delivery Sticker ESC/POS) UI
+    const dType = currentSettings.deliPrinterType || '';
+    const dPaper = currentSettings.deliPaperSize === '58mm' ? '58mm' : '80mm';
+    const dCopies = Number(currentSettings.deliStickerCopies) === 2 ? 2 : 1;
+    els.deliPrinterTypeSegment?.querySelectorAll('.segment-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.dptype === dType);
+    });
+    els.deliPaperSizeSegment?.querySelectorAll('.segment-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.dpaper === dPaper);
+    });
+    els.deliCopiesSegment?.querySelectorAll('.segment-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.dcopies) === dCopies);
+    });
+    if (els.toggleDeliPrompt) els.toggleDeliPrompt.checked = currentSettings.deliPromptEveryTime !== false;
+    if (els.chkDeliShowShop) els.chkDeliShowShop.checked = currentSettings.deliStickerShowShop !== false;
+    if (els.chkDeliShowItems) els.chkDeliShowItems.checked = Boolean(currentSettings.deliStickerShowItems);
+    if (els.deliPrinterStatusText) {
+      els.deliPrinterStatusText.textContent = dType === 'bluetooth' ? 'Bluetooth' : dType === 'usb' ? 'USB' : dType === 'browser' ? 'System' : 'A အတိုင်း';
+    }
+    if (els.txtDeliPrinterName) {
+      const effectiveName = currentSettings.deliPrinterName || (dType ? `${dType} (Print နှိပ်မှရွေးမည်)` : 'Printer A အတိုင်း');
+      els.txtDeliPrinterName.textContent = `လက်ရှိ: ${effectiveName}`;
     }
   }
 
@@ -740,6 +778,64 @@
       const next = Boolean(els.toggleAutoPrint.checked);
       currentSettings = await SettingsStore.save({ autoPrint: next });
       showToast(next ? 'Auto Print ဖွင့်ထားပြီးပါပြီ' : 'Auto Print ပိတ်ထားပြီးပါပြီ');
+    });
+
+    els.toggleReceiptPrompt?.addEventListener('change', async () => {
+      const next = Boolean(els.toggleReceiptPrompt.checked);
+      currentSettings = await SettingsStore.save({ receiptPromptEveryTime: next });
+      showToast(next ? 'ဘောင်ချာ Print နှိပ်တိုင်း Printer A ရွေးခိုင်းပါမည်' : 'Printer A ကို ချိတ်ထားသည့်အတိုင်း ဆက်သုံးပါမည်');
+    });
+
+    els.deliPrinterTypeSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      currentSettings = await SettingsStore.save({ deliPrinterType: btn.dataset.dptype });
+      syncPrinterUI();
+    });
+
+    els.deliPaperSizeSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      currentSettings = await SettingsStore.save({ deliPaperSize: btn.dataset.dpaper === '58mm' ? '58mm' : '80mm' });
+      syncPrinterUI();
+      showToast(`Delivery Sticker ဆိုဒ် ${currentSettings.deliPaperSize} သတ်မှတ်ပြီးပါပြီ`);
+    });
+
+    els.deliCopiesSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      currentSettings = await SettingsStore.save({ deliStickerCopies: Number(btn.dataset.dcopies) === 2 ? 2 : 1 });
+      syncPrinterUI();
+    });
+
+    els.toggleDeliPrompt?.addEventListener('change', async () => {
+      const next = Boolean(els.toggleDeliPrompt.checked);
+      currentSettings = await SettingsStore.save({ deliPromptEveryTime: next });
+      showToast(next ? 'Sticker Print နှိပ်တိုင်း Printer B ရွေးခိုင်းပါမည်' : 'Printer B ကို ချိတ်ထားသည့်အတိုင်း ဆက်သုံးပါမည်');
+    });
+
+    [els.chkDeliShowShop, els.chkDeliShowItems].forEach(chk => {
+      chk?.addEventListener('change', async () => {
+        currentSettings = await SettingsStore.save({
+          deliStickerShowShop: Boolean(els.chkDeliShowShop?.checked),
+          deliStickerShowItems: Boolean(els.chkDeliShowItems?.checked)
+        });
+      });
+    });
+
+    els.btnTestDeliSticker?.addEventListener('click', async () => {
+      if (!window.PosPrinter) return;
+      try {
+        const res = await PosPrinter.testDeliveryStickerPrint();
+        if (res && res.mode === 'canceled') return;
+        if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
+          currentSettings = await SettingsStore.get();
+          syncPrinterUI();
+          showToast('စမ်းသပ် Delivery Sticker Print ထုတ်ပြီးပါပြီ');
+        }
+      } catch (err) {
+        showToast(err?.message || 'စမ်းသပ် Sticker Print မအောင်မြင်ပါ');
+      }
     });
 
     // 3. Owner PIN submit + remove

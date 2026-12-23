@@ -52,6 +52,7 @@
     detailModal: document.getElementById('orderDetailModal'),
     detailTitle: document.getElementById('orderDetailTitle'),
     detailBody: document.getElementById('orderDetailBody'),
+    btnPickPrintOrder: document.getElementById('btnPickPrintOrder'),
     btnPrintOrder: document.getElementById('btnPrintOrder'),
 
     editModal: document.getElementById('orderEditModal'),
@@ -854,12 +855,13 @@
 
     // CSV Export & Print
     els.btnExportCsv.addEventListener('click', exportOrdersCsv);
-    els.btnPrintOrder.addEventListener('click', async () => {
+    async function doOrderReceiptPrint(forcePrompt) {
       if (window.PosPrinter && activeDetailOrder) {
         try {
-          const res = await PosPrinter.printReceipt(activeDetailOrder, null, { allowPrompt: true });
+          const res = await PosPrinter.printReceipt(activeDetailOrder, null, { allowPrompt: true, forcePrompt: Boolean(forcePrompt) });
+          if (res && res.mode === 'canceled') return;
           if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
-            showToast('Print ထုတ်ပြီးပါပြီ');
+            showToast(`ဘောင်ချာ Print ထုတ်ပြီးပါပြီ${res.deviceName ? ' (' + res.deviceName + ')' : ''}`);
           }
         } catch (err) {
           showToast(err?.message || 'Print ထုတ်မရပါ');
@@ -867,7 +869,9 @@
       } else {
         window.print();
       }
-    });
+    }
+    els.btnPickPrintOrder?.addEventListener('click', () => doOrderReceiptPrint(true));
+    els.btnPrintOrder.addEventListener('click', () => doOrderReceiptPrint(false));
 
     // Close Modals
     document.querySelectorAll('[data-close]').forEach(btn => {

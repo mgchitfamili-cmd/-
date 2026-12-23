@@ -18,6 +18,9 @@
   let cities = [];
   let quickFilter = 'all'; // 'all' | 'unsettled' | 'receivable' | 'payable' | 'overdue' | 'complaint'
   let currentPage = 1;
+  let activeStickerRec = null;
+  let stkPaperSize = '80mm';
+  let stkCopies = 1;
   let toastTimer = null;
 
   const STATUS_META = {
@@ -92,6 +95,18 @@
     fNetPreviewVal: document.getElementById('fNetPreviewVal'),
     fSettled: document.getElementById('fDeliSettled'),
     fComplaint: document.getElementById('fDeliComplaint'),
+
+    btnDeliModalPrint: document.getElementById('btnDeliModalPrint'),
+    stickerModal: document.getElementById('deliStickerModal'),
+    stkPaperSegment: document.getElementById('stkPaperSegment'),
+    stkCopiesSegment: document.getElementById('stkCopiesSegment'),
+    chkStkShowShop: document.getElementById('chkStkShowShop'),
+    chkStkShowItems: document.getElementById('chkStkShowItems'),
+    stkPreviewBadge: document.getElementById('stkPreviewBadge'),
+    stkPreviewWrap: document.getElementById('stkPreviewWrap'),
+    stkPrinterHint: document.getElementById('stkPrinterHint'),
+    btnPickPrintSticker: document.getElementById('btnPickPrintSticker'),
+    btnPrintSticker: document.getElementById('btnPrintSticker'),
 
     toast: document.getElementById('toast')
   };
@@ -451,6 +466,13 @@
           </td>
           <td class="text-right">
             <div class="action-group">
+              <button class="icon-btn" type="button" title="Delivery Sticker Print" data-deli-action="print">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                  <rect x="6" y="14" width="12" height="8"></rect>
+                </svg>
+              </button>
               <button class="icon-btn" type="button" title="ပြင်ဆင် / Complaint" data-deli-action="edit">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
@@ -667,6 +689,86 @@
   /* =======================================================
      EVENTS
      ======================================================= */
+  /* =======================================================
+     DELIVERY STICKER PREVIEW & PRINT (Printer B — ESC/POS)
+     ======================================================= */
+  async function renderStickerPreview() {
+    if (!activeStickerRec || !window.PosPrinter || !els.stkPreviewWrap) return;
+    const showShop = Boolean(els.chkStkShowShop?.checked);
+    const showItems = Boolean(els.chkStkShowItems?.checked);
+
+    const canvas = await PosPrinter.renderDeliveryStickerCanvas(activeStickerRec, undefined, {
+      paperSize: stkPaperSize,
+      showShop,
+      showItems
+    });
+    canvas.className = 'sticker-preview-canvas';
+    els.stkPreviewWrap.innerHTML = '';
+    els.stkPreviewWrap.appendChild(canvas);
+    els.stkPreviewWrap.classList.toggle('is-58', stkPaperSize === '58mm');
+
+    if (els.stkPreviewBadge) {
+      els.stkPreviewBadge.textContent = `Live Preview · ${stkPaperSize} ESC/POS (${canvas.width}×${canvas.height}px)`;
+    }
+
+    const cfg = PosPrinter.getSlotConfig('delivery', { paperSize: stkPaperSize });
+    if (els.stkPrinterHint) {
+      if (cfg.type === 'bluetooth') {
+        els.stkPrinterHint.textContent = cfg.promptEveryTime
+          ? 'Print နှိပ်တိုင်း Bluetooth Picker ပွင့်ပြီး Printer B ရွေးထုတ်ပေးပါမည်'
+          : `Bluetooth Printer B: ${cfg.name || 'မရွေးရသေး'} (ပြောင်းရန် ဘယ်ဘက်ခလုတ်နှိပ်ပါ)`;
+      } else if (cfg.type === 'usb') {
+        els.stkPrinterHint.textContent = `USB Printer B: ${cfg.name || 'မရွေးရသေး'}`;
+      } else {
+        els.stkPrinterHint.textContent = 'System / AirPrint ဖြင့် Sticker စာရွက်သီးသန့် ထုတ်ပေးပါမည်';
+      }
+    }
+  }
+
+  async function openStickerModal(id) {
+    const rec = deliveries.find(x => x.id === id);
+    if (!rec) return;
+    activeStickerRec = rec;
+
+    const s = window.SettingsStore ? SettingsStore.getSync() : {};
+    stkPaperSize = s.deliPaperSize === '58mm' ? '58mm' : '80mm';
+    stkCopies = Number(s.deliStickerCopies) === 2 ? 2 : 1;
+
+    els.stkPaperSegment?.querySelectorAll('.segment-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.stkPaper === stkPaperSize);
+    });
+    els.stkCopiesSegment?.querySelectorAll('.segment-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.stkCopies) === stkCopies);
+    });
+    if (els.chkStkShowShop) els.chkStkShowShop.checked = s.deliStickerShowShop !== false;
+    if (els.chkStkShowItems) els.chkStkShowItems.checked = Boolean(s.deliStickerShowItems);
+
+    await renderStickerPreview();
+    els.stickerModal?.classList.add('open');
+  }
+
+  async function executeStickerPrint(forcePrompt) {
+    if (!activeStickerRec || !window.PosPrinter) return;
+    const opts = {
+      paperSize: stkPaperSize,
+      copies: stkCopies,
+      showShop: Boolean(els.chkStkShowShop?.checked),
+      showItems: Boolean(els.chkStkShowItems?.checked),
+      allowPrompt: true,
+      forcePrompt: Boolean(forcePrompt)
+    };
+    try {
+      const res = await PosPrinter.printDeliverySticker(activeStickerRec, opts);
+      if (res && res.mode === 'canceled') return;
+      if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
+        showToast(`Delivery Sticker Print ထုတ်ပြီးပါပြီ${res.deviceName ? ' (' + res.deviceName + ')' : ''}`);
+      }
+      renderStickerPreview();
+    } catch (err) {
+      showToast(err?.message || 'Sticker Print ထုတ်မရပါ');
+    }
+  }
+
   function bindEvents() {
     // Mobile Filter Toggle
     els.btnToggleFilter?.addEventListener('click', () => {
@@ -702,6 +804,49 @@
       renderTable();
     });
 
+    // Delivery Sticker Modal Events
+    els.btnDeliModalPrint?.addEventListener('click', () => {
+      const id = els.editId.value;
+      if (!id) return;
+      els.modal.classList.remove('open');
+      openStickerModal(id);
+    });
+
+    els.stkPaperSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      stkPaperSize = btn.dataset.stkPaper === '58mm' ? '58mm' : '80mm';
+      els.stkPaperSegment.querySelectorAll('.segment-btn').forEach(b => b.classList.toggle('active', b === btn));
+      if (window.SettingsStore) await SettingsStore.save({ deliPaperSize: stkPaperSize });
+      renderStickerPreview();
+    });
+
+    els.stkCopiesSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      stkCopies = Number(btn.dataset.stkCopies) === 2 ? 2 : 1;
+      els.stkCopiesSegment.querySelectorAll('.segment-btn').forEach(b => b.classList.toggle('active', b === btn));
+      if (window.SettingsStore) await SettingsStore.save({ deliStickerCopies: stkCopies });
+    });
+
+    [els.chkStkShowShop, els.chkStkShowItems].forEach(chk => {
+      chk?.addEventListener('change', async () => {
+        if (window.SettingsStore) {
+          await SettingsStore.save({
+            deliStickerShowShop: Boolean(els.chkStkShowShop?.checked),
+            deliStickerShowItems: Boolean(els.chkStkShowItems?.checked)
+          });
+        }
+        renderStickerPreview();
+      });
+    });
+
+    els.btnPickPrintSticker?.addEventListener('click', () => executeStickerPrint(true));
+    els.btnPrintSticker?.addEventListener('click', () => executeStickerPrint(false));
+    els.stickerModal?.addEventListener('click', (e) => {
+      if (e.target === els.stickerModal) els.stickerModal.classList.remove('open');
+    });
+
     // Pagination
     els.btnPrevPage.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
     els.btnNextPage.addEventListener('click', () => { currentPage++; renderTable(); });
@@ -718,6 +863,7 @@
       if (action === 'toggle-settled') toggleSettled(id);
       else if (action === 'tracking') openEditModal(id, 'tracking');
       else if (action === 'edit-fee') openEditModal(id, 'fee');
+      else if (action === 'print') openStickerModal(id);
       else if (action === 'edit') openEditModal(id, '');
       else if (action === 'delete') deleteDelivery(id);
     });

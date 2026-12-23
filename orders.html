@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=35" />
-  <script src="sidebar.js?v=35" defer></script>
-  <script src="store.js?v=35" defer></script>
-  <script src="printer.js?v=35" defer></script>
-  <script src="orders.js?v=35" defer></script>
+  <link rel="stylesheet" href="style.css?v=36" />
+  <script src="sidebar.js?v=36" defer></script>
+  <script src="store.js?v=36" defer></script>
+  <script src="printer.js?v=36" defer></script>
+  <script src="orders.js?v=36" defer></script>
 </head>
 <body data-page="orders">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -197,9 +197,12 @@
         <button class="modal-close" type="button" data-close="orderDetailModal">&times;</button>
       </div>
       <div class="modal-body" id="orderDetailBody"></div>
-      <div class="modal-footer" id="orderDetailFooter">
+      <div class="modal-footer sticker-modal-footer" id="orderDetailFooter">
         <button type="button" class="pill-btn" data-close="orderDetailModal">ပိတ်မည်</button>
-        <button type="button" class="btn-primary btn-save" id="btnPrintOrder">Print ထုတ်မည်</button>
+        <div class="deli-footer-right">
+          <button type="button" class="pill-btn" id="btnPickPrintOrder">Printer ရွေး</button>
+          <button type="button" class="btn-primary btn-save" id="btnPrintOrder">Print ထုတ်မည်</button>
+        </div>
       </div>
     </div>
   </div>

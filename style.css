@@ -7370,3 +7370,71 @@ body.theme-dark .repack-stock-pill {
     color: #000000 !important;
   }
 }
+
+
+/* =========================================================
+   32. DUAL ESC/POS PRINTERS & DELIVERY STICKER PREVIEW
+   ========================================================= */
+.segment-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.segment-4 .segment-btn {
+  font-size: 12px;
+  padding: 0 3px;
+}
+
+.sticker-ctrl-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sticker-canvas-frame {
+  width: 100%;
+  max-width: 288px;
+  background: #ffffff;
+  border: 1px solid #d9d4c6;
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.sticker-canvas-frame.is-58 {
+  max-width: 214px;
+}
+
+.sticker-preview-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.deli-modal-footer,
+.sticker-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.deli-footer-right {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 460px) {
+  .sticker-ctrl-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .segment-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

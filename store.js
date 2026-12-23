@@ -86,6 +86,14 @@
     savedPrinters: [],
     autoPrint: false,
     printCopies: 1,
+    receiptPromptEveryTime: true,
+    deliPrinterType: '',
+    deliPrinterName: '',
+    deliPaperSize: '80mm',
+    deliPromptEveryTime: true,
+    deliStickerShowShop: true,
+    deliStickerShowItems: false,
+    deliStickerCopies: 1,
     ownerPin: '',
     deliOverdueDays: 7,
     expiryWarnDays: 30,
@@ -371,6 +379,8 @@
     const rawPin = String(s.ownerPin || '').replace(/\D/g, '').slice(0, 6);
     const printerType = ['bluetooth', 'usb', 'browser'].includes(s.printerType) ? s.printerType : 'browser';
     const printCopies = Number(s.printCopies) === 2 ? 2 : 1;
+    const deliPrinterType = ['bluetooth', 'usb', 'browser'].includes(s.deliPrinterType) ? s.deliPrinterType : '';
+    const deliStickerCopies = Number(s.deliStickerCopies) === 2 ? 2 : 1;
     const posItemLayout = ['normal', 'compact', 'list'].includes(s.posItemLayout) ? s.posItemLayout : 'normal';
     return {
       shopName: String(s.shopName || '').trim() || DEFAULT_SETTINGS.shopName,
@@ -395,6 +405,14 @@
       savedPrinters: normalizeSavedPrinters(s.savedPrinters),
       autoPrint: Boolean(s.autoPrint),
       printCopies,
+      receiptPromptEveryTime: s.receiptPromptEveryTime !== undefined ? Boolean(s.receiptPromptEveryTime) : DEFAULT_SETTINGS.receiptPromptEveryTime,
+      deliPrinterType,
+      deliPrinterName: String(s.deliPrinterName || '').trim(),
+      deliPaperSize: s.deliPaperSize === '58mm' ? '58mm' : '80mm',
+      deliPromptEveryTime: s.deliPromptEveryTime !== undefined ? Boolean(s.deliPromptEveryTime) : DEFAULT_SETTINGS.deliPromptEveryTime,
+      deliStickerShowShop: s.deliStickerShowShop !== undefined ? Boolean(s.deliStickerShowShop) : DEFAULT_SETTINGS.deliStickerShowShop,
+      deliStickerShowItems: s.deliStickerShowItems !== undefined ? Boolean(s.deliStickerShowItems) : DEFAULT_SETTINGS.deliStickerShowItems,
+      deliStickerCopies,
       ownerPin: rawPin,
       deliOverdueDays: overdue,
       expiryWarnDays: expiryWarn,
@@ -437,7 +455,7 @@
             title: 'ဆိုင်အချက်အလက် / Logo ပြင်ဆင်ခဲ့သည်',
             detail: next.shopName
           });
-        } else if (keys.some(k => ['printerType', 'printerName', 'autoPrint', 'paperSize', 'printCopies'].includes(k))) {
+        } else if (keys.some(k => ['printerType', 'printerName', 'autoPrint', 'paperSize', 'printCopies', 'receiptPromptEveryTime', 'deliPrinterType', 'deliPrinterName', 'deliPaperSize', 'deliPromptEveryTime', 'deliStickerShowShop', 'deliStickerShowItems', 'deliStickerCopies'].includes(k))) {
           ActivityStore.log({
             module: 'system',
             action: 'update',
