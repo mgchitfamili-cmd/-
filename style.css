@@ -8115,3 +8115,192 @@ body.theme-dark .toast {
     color: #000000 !important;
   }
 }
+
+/* =========================================================
+   34. APPLE iOS 26 LIQUID GLASS THEME (.liquid-glass)
+   - Works on top of Soft Green & Soft Blue (Light & Dark)
+   - Translucent refraction layers, crisp specular top/edge highlights,
+     floating pill/capsule chrome & tactile press feedback
+   - Strictly disabled in @media print for clean B&W receipts/stickers
+   ========================================================= */
+
+html.liquid-glass body,
+body.liquid-glass {
+  background-image:
+    radial-gradient(circle at 12% 4%, rgba(213, 232, 165, 0.28) 0%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(188, 230, 235, 0.26) 0%, transparent 44%),
+    linear-gradient(180deg, var(--bg-page) 0%, var(--bg-page) 100%);
+  background-attachment: fixed;
+}
+
+html[data-color-theme="blue"].liquid-glass body,
+html[data-color-theme="blue"] body.liquid-glass {
+  background-image:
+    radial-gradient(circle at 14% 4%, rgba(188, 230, 235, 0.30) 0%, transparent 42%),
+    radial-gradient(circle at 88% 14%, rgba(35, 103, 128, 0.14) 0%, transparent 45%),
+    linear-gradient(180deg, var(--bg-page) 0%, var(--bg-page) 100%);
+}
+
+html.liquid-glass.theme-dark body,
+body.liquid-glass.theme-dark {
+  background-image:
+    radial-gradient(circle at 15% 6%, rgba(40, 95, 75, 0.26) 0%, transparent 44%),
+    radial-gradient(circle at 86% 14%, rgba(35, 103, 128, 0.20) 0%, transparent 46%),
+    linear-gradient(180deg, var(--bg-page) 0%, var(--bg-page) 100%);
+}
+
+/* Specular Glass Cards & Surfaces */
+html.liquid-glass .card,
+html.liquid-glass .modal-box,
+html.liquid-glass .top-popover {
+  background: color-mix(in srgb, var(--bg-card) 74%, transparent);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 12px 32px rgba(15, 28, 24, 0.08);
+}
+
+html.liquid-glass.theme-dark .card,
+html.liquid-glass.theme-dark .modal-box,
+html.liquid-glass.theme-dark .top-popover {
+  background: color-mix(in srgb, var(--bg-card) 68%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 14px 36px rgba(0, 0, 0, 0.40);
+}
+
+/* Floating Glass Top Bar */
+html.liquid-glass .top-nav {
+  background: color-mix(in srgb, var(--bg-card) 66%, transparent);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+}
+
+html.liquid-glass.theme-dark .top-nav {
+  background: color-mix(in srgb, var(--bg-card) 62%, transparent);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Glass Sidebar Drawer */
+html.liquid-glass .sb-drawer {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sb-bg-top) 86%, transparent) 0%,
+    color-mix(in srgb, var(--sb-bg-bottom) 92%, transparent) 100%
+  );
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Glass Pill Controls & Buttons with Specular Rim */
+html.liquid-glass .pill-input,
+html.liquid-glass .pill-select,
+html.liquid-glass .pill-btn,
+html.liquid-glass .channel-select,
+html.liquid-glass .top-icon-btn,
+html.liquid-glass .menu-toggle-btn,
+html.liquid-glass .icon-btn,
+html.liquid-glass .btn-hold,
+html.liquid-glass .btn-generate,
+html.liquid-glass .pay-btn,
+html.liquid-glass .pay-preset-btn,
+html.liquid-glass .deli-chip {
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+html.liquid-glass.theme-dark .pill-input,
+html.liquid-glass.theme-dark .pill-select,
+html.liquid-glass.theme-dark .pill-btn,
+html.liquid-glass.theme-dark .channel-select,
+html.liquid-glass.theme-dark .top-icon-btn,
+html.liquid-glass.theme-dark .menu-toggle-btn,
+html.liquid-glass.theme-dark .icon-btn,
+html.liquid-glass.theme-dark .btn-hold,
+html.liquid-glass.theme-dark .btn-generate,
+html.liquid-glass.theme-dark .pay-btn,
+html.liquid-glass.theme-dark .pay-preset-btn,
+html.liquid-glass.theme-dark .deli-chip {
+  background: color-mix(in srgb, var(--bg-input-soft) 72%, transparent);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Primary Liquid Glass Buttons (Keep crisp white text!) */
+html.liquid-glass .btn-primary,
+html.liquid-glass .btn-checkout,
+html.liquid-glass .exp-save-btn,
+html.liquid-glass .btn-scan {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-btn) 92%, #ffffff 8%) 0%,
+    var(--theme-btn) 100%
+  );
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 10px 24px rgba(15, 28, 24, 0.22);
+}
+
+/* POS Product Cards & Mobile Floating Cart Capsule */
+html.liquid-glass .pos-prod-card {
+  background: color-mix(in srgb, var(--bg-card) 76%, transparent);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.58),
+    0 6px 18px rgba(15, 28, 24, 0.06);
+}
+
+html.liquid-glass.theme-dark .pos-prod-card {
+  background: color-mix(in srgb, var(--bg-card) 70%, transparent);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 22px rgba(0, 0, 0, 0.32);
+}
+
+html.liquid-glass .pos-mob-cart-btn {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--sb-bg-top) 84%, transparent) 0%,
+    color-mix(in srgb, var(--theme-btn) 84%, transparent) 100%
+  );
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 14px 34px rgba(0, 0, 0, 0.34);
+}
+
+/* Print Safety Reset */
+@media print {
+  html.liquid-glass body,
+  body.liquid-glass {
+    background: #FFFFFF !important;
+    background-image: none !important;
+  }
+
+  html.liquid-glass .card,
+  html.liquid-glass .top-nav,
+  html.liquid-glass .sb-drawer,
+  html.liquid-glass .modal-box,
+  html.liquid-glass .pos-prod-card,
+  html.liquid-glass .pill-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+}

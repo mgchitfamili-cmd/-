@@ -99,7 +99,8 @@
     expiryWarnDays: 30,
     posItemLayout: 'normal',
     colorTheme: 'green',
-    theme: 'light'
+    theme: 'light',
+    liquidGlass: false
   };
 
   const DEFAULT_PRODUCTS = [
@@ -419,7 +420,8 @@
       expiryWarnDays: expiryWarn,
       posItemLayout,
       colorTheme: s.colorTheme === 'blue' ? 'blue' : 'green',
-      theme: s.theme === 'dark' ? 'dark' : 'light'
+      theme: s.theme === 'dark' ? 'dark' : 'light',
+      liquidGlass: Boolean(s.liquidGlass)
     };
   }
 
@@ -465,7 +467,7 @@
             title: 'Printer Setting ပြင်ဆင်ခဲ့သည်',
             detail: `${next.printerName || next.printerType} · ${next.paperSize} · Auto Print: ${next.autoPrint ? 'ON' : 'OFF'}`
           });
-        } else if (keys.some(k => ['deliOverdueDays', 'expiryWarnDays', 'posItemLayout', 'colorTheme', 'theme'].includes(k))) {
+        } else if (keys.some(k => ['deliOverdueDays', 'expiryWarnDays', 'posItemLayout', 'colorTheme', 'theme', 'liquidGlass'].includes(k))) {
           ActivityStore.log({
             module: 'system',
             action: 'update',
