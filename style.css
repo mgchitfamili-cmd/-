@@ -7438,3 +7438,657 @@ body.theme-dark .repack-stock-pill {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* =========================================================
+   33. COLOR-ONLY THEME SYSTEM (SOFT GREEN & SOFT BLUE — LIGHT / DARK)
+   Zero UI/Layout Changes — Preserves 100% Original Layout, Radii & Spacing
+   Button Style: Solid Button Colour with Crisp White Text (#FFFFFF) in Light & Dark Modes
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   33A. THEME 1 — SOFT GREEN (LIGHT MODE)
+   BG: #F5F5E9 | Card: #FFFEF7 | Soft: #E7EFDF | Primary: #194B3B
+   Button: #285F4B | Accent: #D5E8A5 | Text: #263B32 | Border: #D9DFD0
+   --------------------------------------------------------- */
+:root,
+html[data-color-theme="green"] {
+  --bg-page: #F5F5E9;
+  --bg-card: #FFFEF7;
+  --bg-input-soft: #F3F6EC;
+  --bg-hover: #E7EFDF;
+  --border-color: #D9DFD0;
+  --border-strong: #C5D0BA;
+  --text-primary: #263B32;
+  --text-body: #263B32;
+  --text-muted: #5A7066;
+
+  --theme-primary: #194B3B;
+  --theme-btn: #285F4B;
+  --theme-btn-hover: #194B3B;
+  --theme-soft: #E7EFDF;
+  --theme-accent: #D5E8A5;
+
+  --green-dark: #194B3B;
+  --green-mid: #285F4B;
+  --green-light: #3D7A63;
+  --cat-bg: #E7EFDF;
+  --cat-text: #194B3B;
+  --weight-bg: #DFEFF1;
+  --weight-text: #173B4D;
+
+  --shadow-card: 0 2px 10px rgba(25, 75, 59, 0.05);
+  --shadow-btn: 0 6px 16px rgba(25, 75, 59, 0.22);
+
+  /* Sidebar */
+  --sb-bg-top: #194B3B;
+  --sb-bg-bottom: #113529;
+  --sb-border: rgba(255, 255, 255, 0.12);
+  --sb-text: #E4EDE5;
+  --sb-muted: #98B8A6;
+  --sb-active-bg: #D5E8A5;
+  --sb-active-text: #194B3B;
+
+  /* Chart colours */
+  --chart-shop-color: #194B3B;
+  --chart-online-color: #236780;
+}
+
+/* ---------------------------------------------------------
+   33B. THEME 1 — SOFT GREEN (DARK MODE)
+   BG: #14251F | Card: #1D332A | Soft: #29483A | Primary: #8DB99A
+   Button: #285F4B (White Text) | Text: #E4EDE5 | Border: #365044
+   --------------------------------------------------------- */
+html.theme-dark,
+body.theme-dark,
+html[data-color-theme="green"].theme-dark,
+html[data-color-theme="green"] body.theme-dark {
+  --bg-page: #14251F;
+  --bg-card: #1D332A;
+  --bg-input-soft: #233C31;
+  --bg-hover: #29483A;
+  --border-color: #365044;
+  --border-strong: #436254;
+  --text-primary: #E4EDE5;
+  --text-body: #D3E0D6;
+  --text-muted: #9AB3A2;
+
+  --theme-primary: #8DB99A;
+  --theme-btn: #285F4B;
+  --theme-btn-hover: #32735B;
+  --theme-soft: #29483A;
+  --theme-accent: #D5E8A5;
+
+  --green-dark: #285F4B;
+  --green-mid: #8DB99A;
+  --green-light: #A4CAAE;
+  --cat-bg: #29483A;
+  --cat-text: #E4EDE5;
+  --weight-bg: #223B47;
+  --weight-text: #A4D3E3;
+
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.34);
+  --shadow-btn: 0 6px 18px rgba(0, 0, 0, 0.42);
+
+  /* Sidebar Dark */
+  --sb-bg-top: #182E25;
+  --sb-bg-bottom: #0F1D18;
+  --sb-border: #365044;
+  --sb-text: #E4EDE5;
+  --sb-muted: #8DB99A;
+  --sb-active-bg: #D5E8A5;
+  --sb-active-text: #14251F;
+
+  --chart-shop-color: #8DB99A;
+  --chart-online-color: #79B8CD;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------
+   33C. THEME 2 — SOFT BLUE (LIGHT MODE)
+   BG: #F1F6F7 | Card: #FFFFFF | Soft: #DFEFF1 | Primary: #173B4D
+   Button: #236780 | Accent: #BCE6EB | Text: #203B48 | Border: #D4E0E3
+   --------------------------------------------------------- */
+html[data-color-theme="blue"],
+html[data-color-theme="blue"] body {
+  --bg-page: #F1F6F7;
+  --bg-card: #FFFFFF;
+  --bg-input-soft: #F3F8F9;
+  --bg-hover: #DFEFF1;
+  --border-color: #D4E0E3;
+  --border-strong: #BFD0D5;
+  --text-primary: #203B48;
+  --text-body: #203B48;
+  --text-muted: #58707C;
+
+  --theme-primary: #173B4D;
+  --theme-btn: #236780;
+  --theme-btn-hover: #173B4D;
+  --theme-soft: #DFEFF1;
+  --theme-accent: #BCE6EB;
+
+  --green-dark: #173B4D;
+  --green-mid: #236780;
+  --green-light: #367F99;
+  --cat-bg: #DFEFF1;
+  --cat-text: #173B4D;
+  --weight-bg: #E7EFDF;
+  --weight-text: #194B3B;
+
+  --shadow-card: 0 2px 10px rgba(23, 59, 77, 0.05);
+  --shadow-btn: 0 6px 16px rgba(23, 59, 77, 0.22);
+
+  /* Sidebar */
+  --sb-bg-top: #173B4D;
+  --sb-bg-bottom: #0E2734;
+  --sb-border: rgba(255, 255, 255, 0.12);
+  --sb-text: #E1EDF2;
+  --sb-muted: #93B4C4;
+  --sb-active-bg: #BCE6EB;
+  --sb-active-text: #173B4D;
+
+  --chart-shop-color: #173B4D;
+  --chart-online-color: #285F4B;
+}
+
+/* ---------------------------------------------------------
+   33D. THEME 2 — SOFT BLUE (DARK MODE)
+   BG: #14232D | Card: #1D3240 | Soft: #294858 | Primary: #79B8CD
+   Button: #236780 (White Text) | Text: #E1EDF2 | Border: #354D5B
+   --------------------------------------------------------- */
+html[data-color-theme="blue"].theme-dark,
+html[data-color-theme="blue"] body.theme-dark {
+  --bg-page: #14232D;
+  --bg-card: #1D3240;
+  --bg-input-soft: #233B4B;
+  --bg-hover: #294858;
+  --border-color: #354D5B;
+  --border-strong: #436071;
+  --text-primary: #E1EDF2;
+  --text-body: #CFE0E8;
+  --text-muted: #93AEBC;
+
+  --theme-primary: #79B8CD;
+  --theme-btn: #236780;
+  --theme-btn-hover: #2C7A96;
+  --theme-soft: #294858;
+  --theme-accent: #BCE6EB;
+
+  --green-dark: #236780;
+  --green-mid: #79B8CD;
+  --green-light: #94CADC;
+  --cat-bg: #294858;
+  --cat-text: #E1EDF2;
+  --weight-bg: #223B32;
+  --weight-text: #A2D3B1;
+
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.36);
+  --shadow-btn: 0 6px 18px rgba(0, 0, 0, 0.44);
+
+  /* Sidebar Dark */
+  --sb-bg-top: #182C38;
+  --sb-bg-bottom: #0E1B24;
+  --sb-border: #354D5B;
+  --sb-text: #E1EDF2;
+  --sb-muted: #79B8CD;
+  --sb-active-bg: #BCE6EB;
+  --sb-active-text: #14232D;
+
+  --chart-shop-color: #79B8CD;
+  --chart-online-color: #8DB99A;
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------
+   33E. UNIFIED COLOUR MAPPINGS (APPLIED TO BOTH THEMES WITHOUT TOUCHING LAYOUT)
+   --------------------------------------------------------- */
+
+/* Primary Action Buttons (Button Colour + White Text in Both Light & Dark) */
+.btn-primary,
+.btn-checkout,
+.exp-save-btn,
+.btn-scan {
+  background: var(--theme-btn);
+  color: #FFFFFF;
+}
+
+.btn-primary:hover,
+.btn-checkout:hover,
+.exp-save-btn:hover,
+.btn-scan:hover {
+  background: var(--theme-btn-hover);
+  filter: none;
+}
+
+/* Active Controls / Tabs / Chips (Button Colour + White Text) */
+.nav-link.active,
+.mini-toggle-btn.active,
+.date-mode-btn.active,
+.deli-chip.active,
+.exp-period-btn.active,
+.pay-preset-btn.active,
+.dash-ch-tab.active,
+.bold-toggle-btn.active,
+.managed-tag-chip.is-active-printer,
+.pos-mob-tab.active {
+  background: var(--theme-btn);
+  border-color: var(--theme-btn);
+  color: #FFFFFF;
+}
+
+/* Soft Surface Containers (Replaced hardcoded #f6f2e8 / #efeae0 / #f0eee6 / #f3efe4) */
+.form-section-box,
+.variant-section,
+.pos-deli-box,
+.pos-online-pay-panel,
+.pos-shop-split-panel,
+.dash-total-row td,
+.pos-prod-img,
+.segment-control {
+  background-color: var(--theme-soft);
+  border-color: var(--border-color);
+}
+
+.expiry-tag,
+.cashier-pill,
+.deli-inline-select.deli-st-handed,
+.net-preview-box.is-zero {
+  background-color: var(--theme-soft);
+  color: var(--text-primary);
+}
+
+.slider {
+  background-color: var(--border-strong);
+}
+
+.switch input:checked + .slider {
+  background-color: var(--theme-btn);
+}
+
+.top-icon-btn.role-btn {
+  background: var(--theme-soft);
+  border-color: var(--border-strong);
+  color: var(--theme-primary);
+}
+
+.pos-prod-price,
+.variant-pick-price {
+  color: var(--theme-primary);
+}
+
+.pay-btn.active {
+  background: var(--theme-soft);
+  border-color: var(--theme-btn);
+  color: var(--theme-primary);
+}
+
+/* Hero & Soft KPI Cards */
+.metric-dark {
+  background: linear-gradient(155deg, var(--sb-bg-top) 0%, var(--sb-bg-bottom) 100%);
+  border-color: var(--sb-bg-top);
+  color: #FFFFFF;
+}
+
+.metric-dark .metric-label {
+  color: var(--sb-text);
+}
+
+.metric-dark .metric-sub {
+  color: var(--sb-muted);
+}
+
+.badge-dark {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--theme-accent);
+}
+
+.metric-mint {
+  background: var(--theme-soft);
+  border-color: var(--border-color);
+}
+
+.badge-mint,
+.badge-soft {
+  background: var(--theme-soft);
+  color: var(--theme-primary);
+}
+
+/* Dashboard Shop vs Online Split & Chart */
+.split-ratio-bar {
+  background: var(--border-color);
+}
+
+.split-bar-shop,
+.dot-shop {
+  background: var(--chart-shop-color);
+}
+
+.split-bar-online,
+.dot-online {
+  background: var(--chart-online-color);
+}
+
+.ratio-lbl-shop {
+  color: var(--chart-shop-color);
+}
+
+.ratio-lbl-online {
+  color: var(--chart-online-color);
+}
+
+.ch-shop-card.is-selected {
+  border-color: var(--theme-btn);
+  background: var(--theme-soft);
+}
+
+.ch-online-card.is-selected {
+  border-color: var(--chart-online-color);
+  background: var(--weight-bg);
+}
+
+.ch-online-card .ch-amount {
+  color: var(--chart-online-color);
+}
+
+.chart-grid-line {
+  stroke: var(--border-color);
+}
+
+.chart-axis-text {
+  fill: var(--text-muted);
+}
+
+.chart-line {
+  stroke: var(--chart-shop-color);
+}
+
+.chart-dot {
+  fill: var(--chart-shop-color);
+  stroke: var(--bg-card);
+}
+
+.chart-line-online {
+  stroke: var(--chart-online-color);
+}
+
+.chart-dot-online {
+  fill: var(--chart-online-color);
+  stroke: var(--bg-card);
+}
+
+.rpt-bar-track {
+  background: var(--theme-soft);
+}
+
+.rpt-bar-fill {
+  background: linear-gradient(90deg, var(--theme-btn) 0%, var(--green-light) 100%);
+}
+
+/* In-Cart Badge & Mobile Floating Cart Bar */
+.pos-incart-badge {
+  background: var(--theme-btn);
+  color: #FFFFFF;
+}
+
+.pos-mob-tab.active .pos-mob-tab-badge {
+  background: var(--theme-accent);
+  color: var(--sb-active-text);
+}
+
+.pos-mob-cart-btn {
+  background: linear-gradient(135deg, var(--sb-bg-top) 0%, var(--theme-btn) 100%);
+  color: #FFFFFF;
+}
+
+.pos-mob-cart-sub {
+  color: var(--sb-text);
+}
+
+.pos-mob-cart-count {
+  background: var(--theme-accent);
+  color: var(--sb-active-text);
+  border-color: var(--sb-bg-top);
+}
+
+.pos-mob-cart-cta {
+  background: var(--theme-accent);
+  color: var(--sb-active-text);
+}
+
+/* Table Row Dividers */
+tbody tr {
+  border-bottom-color: var(--border-color);
+}
+
+/* ---------------------------------------------------------
+   33F. DARK MODE COMPONENT POLISH (Overrides Section 23 Hardcoded Green Hexes)
+   Applies cleanly to BOTH Soft Green Dark (#14251F/#1D332A/#29483A)
+   AND Soft Blue Dark (#14232D/#1D3240/#294858)
+   --------------------------------------------------------- */
+body.theme-dark .pill-input,
+body.theme-dark .pill-select,
+body.theme-dark .pill-btn,
+body.theme-dark .channel-select,
+body.theme-dark .top-icon-btn,
+body.theme-dark .menu-toggle-btn,
+body.theme-dark .icon-btn,
+body.theme-dark .modal-close,
+body.theme-dark .date-mode-toggle,
+body.theme-dark .day-nav-box,
+body.theme-dark .range-date-input,
+body.theme-dark .dash-channel-tabs,
+body.theme-dark .compact-num-input,
+body.theme-dark .tier-input,
+body.theme-dark .mini-toggle,
+body.theme-dark .pay-btn,
+body.theme-dark .pay-preset-btn,
+body.theme-dark .deli-chip,
+body.theme-dark .deli-inline-select,
+body.theme-dark .btn-hold,
+body.theme-dark .btn-generate,
+body.theme-dark .variant-card,
+body.theme-dark .variant-pick-btn,
+body.theme-dark .weight-chip,
+body.theme-dark .cart-item-row,
+body.theme-dark .held-item,
+body.theme-dark .detail-item,
+body.theme-dark .detail-variant-card,
+body.theme-dark .noti-item,
+body.theme-dark .role-opt-btn,
+body.theme-dark .dash-delivery-row,
+body.theme-dark .chart-tooltip,
+body.theme-dark .product-thumb,
+body.theme-dark .image-preview,
+body.theme-dark .order-edit-totals,
+body.theme-dark .net-preview-box,
+body.theme-dark .logo-preview-circle,
+body.theme-dark .font-stepper,
+body.theme-dark .bold-toggle-btn,
+body.theme-dark .bc-q-row,
+body.theme-dark .po-draft-row,
+body.theme-dark .repack-stock-pill {
+  background-color: var(--bg-input-soft);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+body.theme-dark .form-control,
+body.theme-dark .form-textarea,
+body.theme-dark .barcode-input,
+body.theme-dark .date-picker-box {
+  background-color: var(--bg-input-soft);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+body.theme-dark .form-control:focus,
+body.theme-dark .form-textarea:focus,
+body.theme-dark .barcode-input:focus,
+body.theme-dark .cart-note-input:focus,
+body.theme-dark .date-picker-box:focus-within,
+body.theme-dark .pill-input:focus,
+body.theme-dark .pill-select:focus {
+  background-color: var(--bg-hover);
+  border-color: var(--theme-primary);
+}
+
+body.theme-dark .form-section-box,
+body.theme-dark .variant-section,
+body.theme-dark .pos-deli-box,
+body.theme-dark .pos-online-pay-panel,
+body.theme-dark .pos-shop-split-panel,
+body.theme-dark .dash-total-row td,
+body.theme-dark .printer-conn-box,
+body.theme-dark .setting-toggle-row,
+body.theme-dark .logo-upload-box,
+body.theme-dark .rcpt-style-box,
+body.theme-dark .settings-qlink-card {
+  background-color: var(--bg-input-soft);
+  border-color: var(--border-color);
+}
+
+body.theme-dark .segment-control {
+  background-color: var(--bg-page);
+  border-color: var(--border-color);
+}
+
+body.theme-dark .segment-btn.active {
+  background-color: var(--theme-btn);
+  color: #FFFFFF;
+}
+
+body.theme-dark tbody tr {
+  border-bottom-color: var(--border-color);
+}
+
+body.theme-dark .pos-prod-img {
+  background-color: var(--bg-hover);
+}
+
+body.theme-dark .cashier-pill,
+body.theme-dark .expiry-tag,
+body.theme-dark .deli-inline-select.deli-st-handed,
+body.theme-dark .net-preview-box.is-zero {
+  background-color: var(--theme-soft);
+  color: var(--text-body);
+}
+
+body.theme-dark .metric-mint {
+  background: var(--theme-soft);
+  border-color: var(--border-color);
+}
+
+body.theme-dark .badge-mint,
+body.theme-dark .badge-peach,
+body.theme-dark .badge-soft {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--theme-primary);
+}
+
+body.theme-dark .ch-shop-card.is-selected {
+  border-color: var(--theme-primary);
+  background: var(--theme-soft);
+}
+
+body.theme-dark .ch-online-card.is-selected {
+  border-color: var(--chart-online-color);
+  background: var(--weight-bg);
+}
+
+body.theme-dark .ch-online-card .ch-amount,
+body.theme-dark .ratio-lbl-online {
+  color: var(--chart-online-color);
+}
+
+body.theme-dark .ratio-lbl-shop {
+  color: var(--chart-shop-color);
+}
+
+body.theme-dark .split-ratio-bar,
+body.theme-dark .rpt-bar-track {
+  background: var(--bg-page);
+}
+
+body.theme-dark .chart-grid-line {
+  stroke: var(--border-color);
+}
+
+body.theme-dark .chart-line {
+  stroke: var(--chart-shop-color);
+}
+
+body.theme-dark .chart-dot {
+  fill: var(--chart-shop-color);
+  stroke: var(--bg-card);
+}
+
+body.theme-dark .chart-line-online {
+  stroke: var(--chart-online-color);
+}
+
+body.theme-dark .chart-dot-online {
+  fill: var(--chart-online-color);
+  stroke: var(--bg-card);
+}
+
+body.theme-dark .pay-btn.active {
+  background: var(--theme-btn);
+  border-color: var(--theme-primary);
+  color: #FFFFFF;
+}
+
+body.theme-dark .pay-preset-btn.active,
+body.theme-dark .dash-ch-tab.active,
+body.theme-dark .date-mode-btn.active,
+body.theme-dark .deli-chip.active,
+body.theme-dark .exp-period-btn.active,
+body.theme-dark .mini-toggle-btn.active,
+body.theme-dark .bold-toggle-btn.active {
+  background: var(--theme-btn);
+  border-color: var(--theme-btn);
+  color: #FFFFFF;
+}
+
+body.theme-dark .top-icon-btn.role-btn {
+  background: var(--theme-soft);
+  border-color: var(--border-strong);
+  color: var(--theme-primary);
+}
+
+body.theme-dark .pos-mob-back-btn {
+  background: var(--theme-soft);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+body.theme-dark .pos-mob-tab-badge {
+  background: var(--theme-soft);
+  color: var(--text-primary);
+}
+
+body.theme-dark .pos-mob-tab.active .pos-mob-tab-badge {
+  background: var(--theme-accent);
+  color: var(--sb-active-text);
+}
+
+body.theme-dark .pos-mob-cart-btn {
+  background: linear-gradient(135deg, var(--bg-card) 0%, var(--theme-btn) 100%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+body.theme-dark .toast {
+  background: var(--text-primary);
+  color: var(--bg-page);
+}
+
+/* Print Safety Reset (Keep Thermal Receipts, Stickers, Barcodes & A4 Reports 100% Crisp B&W) */
+@media print {
+  html,
+  body,
+  html[data-color-theme="green"],
+  html[data-color-theme="blue"],
+  html.theme-dark,
+  body.theme-dark {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+}

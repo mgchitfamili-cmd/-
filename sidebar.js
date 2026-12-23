@@ -134,6 +134,7 @@
         ownerPin: String(raw.ownerPin || '').replace(/\D/g, ''),
         deliOverdueDays: Math.max(1, Number(raw.deliOverdueDays) || 7),
         expiryWarnDays: Math.max(1, Number(raw.expiryWarnDays) || 30),
+        colorTheme: raw.colorTheme === 'blue' ? 'blue' : 'green',
         theme: raw.theme === 'dark' ? 'dark' : 'light'
       };
     } catch {
@@ -154,6 +155,7 @@
         ownerPin: '',
         deliOverdueDays: 7,
         expiryWarnDays: 30,
+        colorTheme: 'green',
         theme: 'light'
       };
     }
@@ -260,16 +262,23 @@
     hasOwnerPin() {
       return Boolean(readSettingsSync().ownerPin);
     },
-    applyTheme(theme) {
+    applyTheme(theme, colorTheme) {
       const isDark = theme === 'dark';
+      const palette = (colorTheme || readSettingsSync().colorTheme) === 'blue' ? 'blue' : 'green';
+      document.documentElement.setAttribute('data-color-theme', palette);
       document.documentElement.classList.toggle('theme-dark', isDark);
       document.body?.classList.toggle('theme-dark', isDark);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0f1512' : '#0c3d26');
+      if (metaTheme) {
+        const barColor = palette === 'blue'
+          ? (isDark ? '#14232D' : '#173B4D')
+          : (isDark ? '#14251F' : '#194B3B');
+        metaTheme.setAttribute('content', barColor);
+      }
     },
     applySettings(settings) {
       const s = settings || readSettingsSync();
-      this.applyTheme(s.theme);
+      this.applyTheme(s.theme, s.colorTheme);
       if (document.body) {
         document.body.dataset.paperSize = s.paperSize === '58mm' ? '58mm' : '80mm';
       }
@@ -346,7 +355,8 @@
   global.AppSession = AppSession;
 
   // Apply theme immediately on script load to avoid flash
-  AppSession.applyTheme(readSettingsSync().theme);
+  const _initSet = readSettingsSync();
+  AppSession.applyTheme(_initSet.theme, _initSet.colorTheme);
 
   function syncPagePermissionGuard() {
     const pageId = getActivePageId();

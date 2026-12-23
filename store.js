@@ -98,6 +98,7 @@
     deliOverdueDays: 7,
     expiryWarnDays: 30,
     posItemLayout: 'normal',
+    colorTheme: 'green',
     theme: 'light'
   };
 
@@ -417,6 +418,7 @@
       deliOverdueDays: overdue,
       expiryWarnDays: expiryWarn,
       posItemLayout,
+      colorTheme: s.colorTheme === 'blue' ? 'blue' : 'green',
       theme: s.theme === 'dark' ? 'dark' : 'light'
     };
   }
@@ -463,13 +465,13 @@
             title: 'Printer Setting ပြင်ဆင်ခဲ့သည်',
             detail: `${next.printerName || next.printerType} · ${next.paperSize} · Auto Print: ${next.autoPrint ? 'ON' : 'OFF'}`
           });
-        } else if (keys.some(k => ['deliOverdueDays', 'expiryWarnDays', 'posItemLayout', 'theme'].includes(k))) {
+        } else if (keys.some(k => ['deliOverdueDays', 'expiryWarnDays', 'posItemLayout', 'colorTheme', 'theme'].includes(k))) {
           ActivityStore.log({
             module: 'system',
             action: 'update',
             unusual: false,
             title: 'မျက်နှာပြင် / သတိပေးချက် Setting ပြင်ဆင်ခဲ့သည်',
-            detail: `Theme: ${next.theme} · POS: ${next.posItemLayout} · Deli ≥ ${next.deliOverdueDays}ရက်`
+            detail: `Theme: ${next.colorTheme}/${next.theme} · POS: ${next.posItemLayout} · Deli ≥ ${next.deliOverdueDays}ရက်`
           });
         }
       }

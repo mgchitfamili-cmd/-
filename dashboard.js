@@ -530,15 +530,19 @@
       `<rect x="${(p.x - colW / 2).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${plotH}" class="chart-hit" data-pt-idx="${idx}" />`
     ).join('');
 
+    const cs = getComputedStyle(document.documentElement);
+    const shopGradColor = (cs.getPropertyValue('--chart-shop-color') || '#194B3B').trim();
+    const onlineGradColor = (cs.getPropertyValue('--chart-online-color') || '#236780').trim();
+
     els.salesChartSvg.innerHTML = `
       <defs>
         <linearGradient id="salesAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1f4f2b" stop-opacity="0.20"></stop>
-          <stop offset="100%" stop-color="#1f4f2b" stop-opacity="0.01"></stop>
+          <stop offset="0%" stop-color="${shopGradColor}" stop-opacity="0.22"></stop>
+          <stop offset="100%" stop-color="${shopGradColor}" stop-opacity="0.01"></stop>
         </linearGradient>
         <linearGradient id="onlineAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1e659e" stop-opacity="0.20"></stop>
-          <stop offset="100%" stop-color="#1e659e" stop-opacity="0.01"></stop>
+          <stop offset="0%" stop-color="${onlineGradColor}" stop-opacity="0.22"></stop>
+          <stop offset="100%" stop-color="${onlineGradColor}" stop-opacity="0.01"></stop>
         </linearGradient>
       </defs>
       ${gridHtml}

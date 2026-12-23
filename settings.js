@@ -17,6 +17,7 @@
     let activePaperSize = '80mm';
   let activePrintCopies = 1;
   let activePosLayout = 'normal';
+  let activeColorTheme = 'green';
   let activeTheme = 'light';
   let activeListTab = 'carriers'; // 'carriers' | 'cities' | 'expCats'
   let rcptStyle = {
@@ -130,6 +131,7 @@
     // Alerts & Display
     alertsDisplayForm: document.getElementById('alertsDisplayForm'),
     posLayoutSegment: document.getElementById('posLayoutSegment'),
+    colorThemeSegment: document.getElementById('colorThemeSegment'),
     themeSegment: document.getElementById('themeSegment'),
     setDeliOverdueDays: document.getElementById('setDeliOverdueDays'),
     setExpiryWarnDays: document.getElementById('setExpiryWarnDays'),
@@ -429,6 +431,12 @@
   /* =======================================================
      4. ALERTS & DISPLAY UI
      ======================================================= */
+  function syncColorThemeSegmentUI() {
+    els.colorThemeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.colorTheme === activeColorTheme);
+    });
+  }
+
   function syncThemeSegmentUI() {
     els.themeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.theme === activeTheme);
@@ -443,10 +451,12 @@
 
   function populateAlertsForm() {
     activePosLayout = currentSettings.posItemLayout || 'normal';
+    activeColorTheme = currentSettings.colorTheme || 'green';
     activeTheme = currentSettings.theme || 'light';
     els.setDeliOverdueDays.value = currentSettings.deliOverdueDays || 7;
     els.setExpiryWarnDays.value = currentSettings.expiryWarnDays || 30;
     syncPosLayoutSegmentUI();
+    syncColorThemeSegmentUI();
     syncThemeSegmentUI();
   }
 
@@ -893,6 +903,15 @@
       showToast(`POS ပစ္စည်းပြပုံစံ "${lblMap[activePosLayout] || activePosLayout}" ပြောင်းပြီးပါပြီ`);
     });
 
+    els.colorThemeSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      activeColorTheme = btn.dataset.colorTheme === 'blue' ? 'blue' : 'green';
+      syncColorThemeSegmentUI();
+      currentSettings = await SettingsStore.save({ colorTheme: activeColorTheme });
+      showToast(activeColorTheme === 'blue' ? 'Soft Blue Theme ပြောင်းပြီးပါပြီ' : 'Soft Green Theme ပြောင်းပြီးပါပြီ');
+    });
+
     els.themeSegment?.addEventListener('click', async (e) => {
       const btn = e.target.closest('.segment-btn');
       if (!btn) return;
@@ -909,6 +928,7 @@
       currentSettings = await SettingsStore.save({
         deliOverdueDays: overdue,
         expiryWarnDays: expiryWarn,
+        colorTheme: activeColorTheme,
         theme: activeTheme
       });
       populateAlertsForm();
