@@ -7502,41 +7502,45 @@ html.theme-dark,
 body.theme-dark,
 html[data-color-theme="green"].theme-dark,
 html[data-color-theme="green"] body.theme-dark {
-  --bg-page: #14251F;
-  --bg-card: #1D332A;
-  --bg-input-soft: #233C31;
-  --bg-hover: #29483A;
-  --border-color: #365044;
-  --border-strong: #436254;
+  --bg-page: #0E1613;
+  --bg-card: #141E1A;
+  --bg-input-soft: #192520;
+  --bg-hover: #1E2C27;
+  --border-color: #23332C;
+  --border-strong: #2D4139;
   --text-primary: #E4EDE5;
-  --text-body: #D3E0D6;
-  --text-muted: #9AB3A2;
+  --text-body: #CAD6CD;
+  --text-muted: #8B9E92;
 
   --theme-primary: #8DB99A;
   --theme-btn: #285F4B;
   --theme-btn-hover: #32735B;
-  --theme-soft: #29483A;
+  --theme-soft: #1A2923;
   --theme-accent: #D5E8A5;
+  --metric-dark-top: #193027;
+  --metric-dark-bot: #12231D;
+  --metric-peach-bg: #221A18;
+  --metric-peach-border: #352723;
 
   --green-dark: #285F4B;
   --green-mid: #8DB99A;
   --green-light: #A4CAAE;
-  --cat-bg: #29483A;
-  --cat-text: #E4EDE5;
-  --weight-bg: #223B47;
-  --weight-text: #A4D3E3;
+  --cat-bg: #1B2C25;
+  --cat-text: #D7E7DC;
+  --weight-bg: #182931;
+  --weight-text: #9CCAD9;
 
-  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.34);
-  --shadow-btn: 0 6px 18px rgba(0, 0, 0, 0.42);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.24);
+  --shadow-btn: 0 5px 14px rgba(0, 0, 0, 0.36);
 
   /* Sidebar Dark */
-  --sb-bg-top: #182E25;
-  --sb-bg-bottom: #0F1D18;
-  --sb-border: #365044;
-  --sb-text: #E4EDE5;
-  --sb-muted: #8DB99A;
+  --sb-bg-top: #14211C;
+  --sb-bg-bottom: #0D1613;
+  --sb-border: #23332C;
+  --sb-text: #D9E5DC;
+  --sb-muted: #85A893;
   --sb-active-bg: #D5E8A5;
-  --sb-active-text: #14251F;
+  --sb-active-text: #0E1613;
 
   --chart-shop-color: #8DB99A;
   --chart-online-color: #79B8CD;
@@ -7597,41 +7601,45 @@ html[data-color-theme="blue"] body {
    --------------------------------------------------------- */
 html[data-color-theme="blue"].theme-dark,
 html[data-color-theme="blue"] body.theme-dark {
-  --bg-page: #14232D;
-  --bg-card: #1D3240;
-  --bg-input-soft: #233B4B;
-  --bg-hover: #294858;
-  --border-color: #354D5B;
-  --border-strong: #436071;
+  --bg-page: #0E151B;
+  --bg-card: #141E26;
+  --bg-input-soft: #19252F;
+  --bg-hover: #1E2D38;
+  --border-color: #22323E;
+  --border-strong: #2D4150;
   --text-primary: #E1EDF2;
-  --text-body: #CFE0E8;
-  --text-muted: #93AEBC;
+  --text-body: #C6D5DE;
+  --text-muted: #899EAB;
 
   --theme-primary: #79B8CD;
   --theme-btn: #236780;
   --theme-btn-hover: #2C7A96;
-  --theme-soft: #294858;
+  --theme-soft: #1A2833;
   --theme-accent: #BCE6EB;
+  --metric-dark-top: #182E3B;
+  --metric-dark-bot: #11212B;
+  --metric-peach-bg: #231A1B;
+  --metric-peach-border: #362728;
 
   --green-dark: #236780;
   --green-mid: #79B8CD;
   --green-light: #94CADC;
-  --cat-bg: #294858;
-  --cat-text: #E1EDF2;
-  --weight-bg: #223B32;
-  --weight-text: #A2D3B1;
+  --cat-bg: #1B2A35;
+  --cat-text: #D6E7EF;
+  --weight-bg: #192B24;
+  --weight-text: #9CCAAA;
 
-  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.36);
-  --shadow-btn: 0 6px 18px rgba(0, 0, 0, 0.44);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.24);
+  --shadow-btn: 0 5px 14px rgba(0, 0, 0, 0.36);
 
   /* Sidebar Dark */
-  --sb-bg-top: #182C38;
-  --sb-bg-bottom: #0E1B24;
-  --sb-border: #354D5B;
-  --sb-text: #E1EDF2;
-  --sb-muted: #79B8CD;
+  --sb-bg-top: #142029;
+  --sb-bg-bottom: #0D151B;
+  --sb-border: #22323E;
+  --sb-text: #D5E4EC;
+  --sb-muted: #7CA7BC;
   --sb-active-bg: #BCE6EB;
-  --sb-active-text: #14232D;
+  --sb-active-text: #0E151B;
 
   --chart-shop-color: #79B8CD;
   --chart-online-color: #8DB99A;
@@ -7961,7 +7969,7 @@ body.theme-dark tbody tr {
 }
 
 body.theme-dark .pos-prod-img {
-  background-color: var(--bg-hover);
+  background-color: var(--bg-input-soft);
 }
 
 body.theme-dark .cashier-pill,
@@ -7972,8 +7980,23 @@ body.theme-dark .net-preview-box.is-zero {
   color: var(--text-body);
 }
 
+body.theme-dark .metric-dark {
+  background: linear-gradient(155deg, var(--metric-dark-top) 0%, var(--metric-dark-bot) 100%);
+  border-color: var(--border-strong);
+}
+
 body.theme-dark .metric-mint {
   background: var(--theme-soft);
+  border-color: var(--border-color);
+}
+
+body.theme-dark .metric-peach {
+  background: var(--metric-peach-bg);
+  border-color: var(--metric-peach-border);
+}
+
+body.theme-dark .metric-white {
+  background: var(--bg-card);
   border-color: var(--border-color);
 }
 

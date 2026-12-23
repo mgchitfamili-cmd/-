@@ -271,8 +271,8 @@
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) {
         const barColor = palette === 'blue'
-          ? (isDark ? '#14232D' : '#173B4D')
-          : (isDark ? '#14251F' : '#194B3B');
+          ? (isDark ? '#0E151B' : '#173B4D')
+          : (isDark ? '#0E1613' : '#194B3B');
         metaTheme.setAttribute('content', barColor);
       }
     },
