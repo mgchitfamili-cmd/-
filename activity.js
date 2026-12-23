@@ -16,6 +16,8 @@
   const MODULE_META = {
     order: { label: 'အရောင်း', cls: 'cat-badge badge-sm' },
     product: { label: 'ကုန်ပစ္စည်း', cls: 'type-badge' },
+    purchase: { label: 'ဝယ်ယူမှု', cls: 'cat-badge badge-sm' },
+    supplier: { label: 'Supplier', cls: 'type-badge' },
     delivery: { label: 'Delivery', cls: 'type-badge' },
     customer: { label: 'ဖောက်သည်', cls: 'cat-badge badge-sm' },
     expense: { label: 'အသုံးစရိတ်', cls: 'expiry-tag soon' },

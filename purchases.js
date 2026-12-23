@@ -1,0 +1,938 @@
+/**
+ * =========================================================
+ * PURCHASES / STOCK-IN CONTROLLER (purchases.js)
+ * - Record Wholesale Purchases from Suppliers (Simple & Variant Products)
+ * - Automatically Increases Inventory Stock (+ optional Buy Price Update)
+ * - Tracks Paid / Partial / Credit Supplier Debt with Payment History
+ * - Reverses Stock safely (with confirmation) when a Purchase is deleted
+ * =========================================================
+ */
+(function () {
+  'use strict';
+
+  const NEW_SUP_VAL = '__NEW_SUPPLIER__';
+  const ITEMS_PER_PAGE = 10;
+
+  let purchases = [];
+  let suppliers = [];
+  let products = [];
+  let flatCatalog = []; // { key, productId, variantId, displayName, currentStock, buyPrice }
+  let draftItems = [];  // { key, productId, variantId, name, currentStock, qty, unitCost }
+  let payPreset = 'paid'; // 'paid' | 'partial' | 'unpaid' | 'custom'
+  let quickFilter = 'all';
+  let currentPage = 1;
+  let activeDetailPo = null;
+  let activePayPo = null;
+  let toastTimer = null;
+
+  const els = {
+    lockedCard: document.getElementById('purchasesLockedCard'),
+    btnUnlock: document.getElementById('btnUnlockPurchases'),
+    content: document.getElementById('purchasesContent'),
+    btnNewPurchase: document.getElementById('btnNewPurchase'),
+
+    kpiTotal: document.getElementById('kpiPoTotal'),
+    subPaid: document.getElementById('subPoPaid'),
+    kpiDue: document.getElementById('kpiPoDue'),
+    subUnpaidCount: document.getElementById('subPoUnpaidCount'),
+    kpiCount: document.getElementById('kpiPoCount'),
+    kpiUnits: document.getElementById('kpiPoUnits'),
+
+    filterCard: document.getElementById('poFilterCard'),
+    btnToggleFilter: document.getElementById('btnTogglePoFilter'),
+    filterSummary: document.getElementById('poFilterSummary'),
+    searchInput: document.getElementById('poSearchInput'),
+    quickFilters: document.getElementById('poQuickFilters'),
+    supplierFilter: document.getElementById('poSupplierFilter'),
+    datePreset: document.getElementById('poDatePreset'),
+    btnExportCsv: document.getElementById('btnExportPoCsv'),
+
+    tableBody: document.getElementById('purchasesTableBody'),
+    countText: document.getElementById('poCountText'),
+    pageInfoText: document.getElementById('poPageInfoText'),
+    btnPrevPage: document.getElementById('btnPrevPoPage'),
+    btnNextPage: document.getElementById('btnNextPoPage'),
+
+    modal: document.getElementById('purchaseModal'),
+    form: document.getElementById('purchaseForm'),
+    fSupplierSelect: document.getElementById('fPoSupplierSelect'),
+    inlineNewSupBox: document.getElementById('inlineNewSupplierBox'),
+    fNewSupName: document.getElementById('fPoNewSupName'),
+    fNewSupPhone: document.getElementById('fPoNewSupPhone'),
+    fDate: document.getElementById('fPoDate'),
+    fInvoiceNo: document.getElementById('fPoInvoiceNo'),
+    fNote: document.getElementById('fPoNote'),
+
+    fProductSelect: document.getElementById('fPoProductSelect'),
+    fItemQty: document.getElementById('fPoItemQty'),
+    fItemCost: document.getElementById('fPoItemCost'),
+    btnAddItem: document.getElementById('btnPoAddItem'),
+    itemsList: document.getElementById('poItemsList'),
+    chkUpdateBuyPrice: document.getElementById('chkPoUpdateBuyPrice'),
+
+    txtSubtotal: document.getElementById('txtPoSubtotal'),
+    fDiscount: document.getElementById('fPoDiscount'),
+    fTransport: document.getElementById('fPoTransport'),
+    txtGrandTotal: document.getElementById('txtPoGrandTotal'),
+    payPresets: document.getElementById('poPayPresets'),
+    fPaidNow: document.getElementById('fPoPaidNow'),
+    payMethodGroup: document.getElementById('poPayMethodGroup'),
+    fPayMethod: document.getElementById('fPoPayMethod'),
+    dueReadoutBox: document.getElementById('poDueReadoutBox'),
+    dueReadoutLabel: document.getElementById('poDueReadoutLabel'),
+    txtDueReadout: document.getElementById('txtPoDueReadout'),
+
+    detailModal: document.getElementById('poDetailModal'),
+    detailTitle: document.getElementById('poDetailTitle'),
+    detailBody: document.getElementById('poDetailBody'),
+    btnDetailPay: document.getElementById('btnPoDetailPay'),
+
+    payModal: document.getElementById('poPayModal'),
+    payModalTitle: document.getElementById('poPayModalTitle'),
+    payForm: document.getElementById('poPayForm'),
+    payTargetId: document.getElementById('poPayTargetId'),
+    paySummary: document.getElementById('poPaySummary'),
+    fPayDate: document.getElementById('fPoPayDate'),
+    fPayMethodModal: document.getElementById('fPoPayMethodModal'),
+    fPayAmountModal: document.getElementById('fPoPayAmountModal'),
+    btnPayFull: document.getElementById('btnPoPayFull'),
+    fPayNoteModal: document.getElementById('fPoPayNoteModal'),
+
+    toast: document.getElementById('toast')
+  };
+
+  function getLocalTodayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  function daysSince(isoDate) {
+    if (!isoDate) return 0;
+    const d = new Date(isoDate + 'T00:00:00');
+    if (isNaN(d.getTime())) return 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.floor((today - d) / (1000 * 60 * 60 * 24)));
+  }
+
+  function formatMMK(val) {
+    const num = Number(val) || 0;
+    return 'MMK ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatShortMMK(val) {
+    return (Number(val) || 0).toLocaleString('en-US');
+  }
+
+  function formatDisplayDate(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso + 'T00:00:00');
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function escapeHtml(str = '') {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2300);
+  }
+
+  function syncAccessLock() {
+    const isStaff = window.AppSession && window.AppSession.getRole() === 'staff';
+    const hasPin = window.AppSession && window.AppSession.hasOwnerPin();
+    const locked = isStaff && hasPin;
+    els.lockedCard?.classList.toggle('hidden', !locked);
+    els.content?.classList.toggle('hidden', locked);
+    els.btnNewPurchase?.classList.toggle('hidden', locked);
+  }
+
+  /* =======================================================
+     CATALOG & SUPPLIER DROPDOWNS
+     ======================================================= */
+  function buildFlatCatalog() {
+    const out = [];
+    products.forEach(p => {
+      if (p.productType === 'variant' && Array.isArray(p.variants) && p.variants.length) {
+        p.variants.forEach(v => {
+          out.push({
+            key: `${p.id}__${v.id}`,
+            productId: p.id,
+            variantId: v.id,
+            displayName: `${p.name} (${v.label})`,
+            currentStock: Number(v.stock) || 0,
+            buyPrice: Number(v.buyPrice) || 0
+          });
+        });
+      } else {
+        out.push({
+          key: p.id,
+          productId: p.id,
+          variantId: null,
+          displayName: p.name,
+          currentStock: Number(p.stock) || 0,
+          buyPrice: Number(p.buyPrice) || 0
+        });
+      }
+    });
+    flatCatalog = out;
+
+    els.fProductSelect.innerHTML = '<option value="">ကုန်ပစ္စည်း / အထုပ်ခွဲ ရွေးပါ...</option>' +
+      flatCatalog.map(it =>
+        `<option value="${escapeHtml(it.key)}">${escapeHtml(it.displayName)} — ကျန် ${it.currentStock} (ဝယ် ${formatShortMMK(it.buyPrice)})</option>`
+      ).join('');
+  }
+
+  function syncSupplierDropdowns() {
+    const prevFilter = els.supplierFilter.value;
+    const supNamesFromHistory = [...new Set(purchases.map(p => p.supplierName).filter(Boolean))];
+    const opts = suppliers.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}${s.phone ? ' (' + escapeHtml(s.phone) + ')' : ''}</option>`).join('');
+
+    els.supplierFilter.innerHTML = '<option value="ALL">Supplier အားလုံး</option>' + opts;
+    if (suppliers.some(s => s.id === prevFilter)) els.supplierFilter.value = prevFilter;
+
+    const prevForm = els.fSupplierSelect.value;
+    els.fSupplierSelect.innerHTML =
+      '<option value="">Supplier ရွေးရန်...</option>' +
+      opts +
+      `<option value="${NEW_SUP_VAL}">+ Supplier အသစ်ထည့်မည်...</option>`;
+    if (prevForm && (suppliers.some(s => s.id === prevForm) || prevForm === NEW_SUP_VAL)) {
+      els.fSupplierSelect.value = prevForm;
+    }
+    void supNamesFromHistory;
+  }
+
+  /* =======================================================
+     FILTERING & TABLE RENDERING
+     ======================================================= */
+  function updateFilterSummary() {
+    if (!els.filterSummary) return;
+    const parts = [];
+    if (quickFilter === 'unpaid_any') parts.push('အကြွေးကျန်ရှိ');
+    else if (quickFilter === 'partial') parts.push('တစ်ဝက်ရှင်း');
+    else if (quickFilter === 'paid') parts.push('အကျေရှင်းပြီး');
+
+    if (els.supplierFilter.value !== 'ALL') {
+      const s = suppliers.find(x => x.id === els.supplierFilter.value);
+      if (s) parts.push(s.name);
+    }
+    if (els.datePreset.value === 'TODAY') parts.push('ယနေ့');
+    else if (els.datePreset.value === '7DAYS') parts.push('၇ ရက်');
+    else if (els.datePreset.value === '30DAYS') parts.push('၃၀ ရက်');
+    else if (els.datePreset.value === 'MONTH') parts.push('ဤလ');
+
+    const q = els.searchInput.value.trim();
+    if (q) parts.push(`"${q}"`);
+    els.filterSummary.textContent = parts.length ? parts.join(' · ') : 'အားလုံး';
+  }
+
+  function getFilteredPurchases() {
+    const q = els.searchInput.value.trim().toLowerCase();
+    const supId = els.supplierFilter.value;
+    const preset = els.datePreset.value;
+    const today = getLocalTodayIso();
+    const thisMonth = today.slice(0, 7);
+
+    return purchases.filter(p => {
+      if (quickFilter === 'unpaid_any' && p.dueAmount <= 0) return false;
+      if (quickFilter === 'partial' && p.paymentStatus !== 'partial') return false;
+      if (quickFilter === 'paid' && p.paymentStatus !== 'paid') return false;
+
+      if (supId !== 'ALL') {
+        const sup = suppliers.find(x => x.id === supId);
+        const matchId = p.supplierId === supId;
+        const matchName = !p.supplierId && sup && p.supplierName.toLowerCase() === sup.name.toLowerCase();
+        if (!matchId && !matchName) return false;
+      }
+
+      if (preset === 'TODAY' && p.purchaseDate !== today) return false;
+      if (preset === '7DAYS' && daysSince(p.purchaseDate) > 7) return false;
+      if (preset === '30DAYS' && daysSince(p.purchaseDate) > 30) return false;
+      if (preset === 'MONTH' && !String(p.purchaseDate || '').startsWith(thisMonth)) return false;
+
+      if (q) {
+        const itemNames = (p.items || []).map(i => i.name).join(' ');
+        const hay = [p.id, p.invoiceNo, p.supplierName, p.supplierPhone, itemNames, p.note].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderKpis(filtered) {
+    let totalBought = 0;
+    let totalPaid = 0;
+    let totalDue = 0;
+    let unpaidCount = 0;
+    let totalUnits = 0;
+
+    filtered.forEach(p => {
+      totalBought += p.grandTotal;
+      totalPaid += p.paidAmount;
+      totalDue += p.dueAmount;
+      if (p.dueAmount > 0) unpaidCount++;
+      (p.items || []).forEach(i => { totalUnits += Number(i.qty) || 0; });
+    });
+
+    els.kpiTotal.textContent = formatMMK(totalBought);
+    els.subPaid.textContent = `ပေးပြီး MMK ${formatShortMMK(totalPaid)}`;
+    els.kpiDue.textContent = formatMMK(totalDue);
+    els.subUnpaidCount.textContent = `မရှင်းသေး ${unpaidCount} ဘောင်ချာ`;
+    els.kpiCount.textContent = String(filtered.length);
+    els.kpiUnits.textContent = String(Number(totalUnits.toFixed(2)));
+  }
+
+  function getStatusMeta(st) {
+    if (st === 'paid') return { cls: 'status-ok', text: 'အကျေ' };
+    if (st === 'partial') return { cls: 'status-low', text: 'တစ်ဝက်' };
+    return { cls: 'status-out', text: 'အကြွေး' };
+  }
+
+  function renderTable() {
+    updateFilterSummary();
+    const filtered = getFilteredPurchases();
+    renderKpis(filtered);
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    const pageItems = filtered.slice(start, start + ITEMS_PER_PAGE);
+
+    els.countText.textContent = `${total} ဘောင်ချာ`;
+    els.pageInfoText.textContent = `စာမျက်နှာ ${currentPage} / ${totalPages}`;
+    els.btnPrevPage.disabled = currentPage <= 1;
+    els.btnNextPage.disabled = currentPage >= totalPages;
+
+    if (!pageItems.length) {
+      els.tableBody.innerHTML = '<tr><td colspan="6" class="empty-state">ဝယ်ယူမှုမှတ်တမ်း မရှိသေးပါ။ "+ ဝယ်ယူမှုအသစ် ထည့်မည်" ကိုနှိပ်ပြီး ကုန်အဝင်ထည့်ပါ။</td></tr>';
+      return;
+    }
+
+    els.tableBody.innerHTML = pageItems.map(p => {
+      const st = getStatusMeta(p.paymentStatus);
+      const qtySum = (p.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+      const summaryLine = (p.items || []).map(i => `${i.name} × ${i.qty}`).join(', ');
+
+      const payBtn = p.dueAmount > 0
+        ? `<button class="icon-btn btn-ok" type="button" title="Supplier အကြွေးဆပ်ရန်" data-po-action="pay">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+          </button>`
+        : '';
+
+      return `
+        <tr data-po-id="${escapeHtml(p.id)}" class="${p.dueAmount > 0 ? 'row-overdue' : ''}">
+          <td>
+            <div class="order-date-main">${escapeHtml(formatDisplayDate(p.purchaseDate))}</div>
+            <div class="product-sku">${escapeHtml(p.id)}${p.invoiceNo ? ' · #' + escapeHtml(p.invoiceNo) : ''}</div>
+          </td>
+          <td>
+            <div class="order-cust-name">${escapeHtml(p.supplierName)}</div>
+            ${p.supplierPhone ? `<div class="product-sku">${escapeHtml(p.supplierPhone)}</div>` : ''}
+          </td>
+          <td>
+            <div class="deli-items-sub" title="${escapeHtml(summaryLine)}">${escapeHtml(summaryLine || '-')}</div>
+            <div class="product-sku mt-4">${p.items.length} မျိုး · စုစုပေါင်း ${qtySum} ခု ${p.stockAdded ? '<span class="expiry-tag paid-tag">Stock +ပြီး</span>' : ''}</div>
+          </td>
+          <td class="text-right">
+            <div class="price-sell">MMK ${formatShortMMK(p.grandTotal)}</div>
+            ${p.transportFee > 0 ? `<div class="product-sku">ကားခ ${formatShortMMK(p.transportFee)} ပါ</div>` : ''}
+          </td>
+          <td class="text-right">
+            <div class="product-name-row" style="justify-content:flex-end;">
+              <span class="status-pill ${st.cls}"><span class="dot"></span><span>${st.text}</span></span>
+            </div>
+            ${p.dueAmount > 0
+              ? `<div class="price-sell net-neg mt-4">ကျန် ${formatShortMMK(p.dueAmount)}</div><div class="product-sku">ပေးပြီး ${formatShortMMK(p.paidAmount)}</div>`
+              : `<div class="product-sku mt-4">ပေးပြီး ${formatShortMMK(p.paidAmount)}</div>`}
+          </td>
+          <td class="text-right">
+            <div class="action-group">
+              <button class="icon-btn" type="button" title="အသေးစိတ်ကြည့်ရန်" data-po-action="view">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+              ${payBtn}
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-po-action="delete">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path>
+                  <path d="M14 11v6"></path>
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  /* =======================================================
+     NEW PURCHASE MODAL LOGIC
+     ======================================================= */
+  function calcDraftTotals() {
+    const subtotal = draftItems.reduce((sum, it) => sum + Math.round((Number(it.qty) || 0) * (Number(it.unitCost) || 0)), 0);
+    const discount = Math.max(0, Number(els.fDiscount.value) || 0);
+    const transport = Math.max(0, Number(els.fTransport.value) || 0);
+    const grandTotal = Math.max(0, subtotal - discount + transport);
+
+    let paidNow = 0;
+    if (payPreset === 'paid') {
+      paidNow = grandTotal;
+      if (document.activeElement !== els.fPaidNow) els.fPaidNow.value = grandTotal;
+    } else if (payPreset === 'unpaid') {
+      paidNow = 0;
+      if (document.activeElement !== els.fPaidNow) els.fPaidNow.value = 0;
+    } else {
+      paidNow = Math.min(grandTotal, Math.max(0, Number(els.fPaidNow.value) || 0));
+    }
+    const due = Math.max(0, grandTotal - paidNow);
+    return { subtotal, discount, transport, grandTotal, paidNow, due };
+  }
+
+  function renderDraftTotals() {
+    const t = calcDraftTotals();
+    els.txtSubtotal.textContent = formatMMK(t.subtotal);
+    els.txtGrandTotal.textContent = formatMMK(t.grandTotal);
+    els.txtDueReadout.textContent = formatMMK(t.due);
+
+    els.dueReadoutBox.classList.toggle('is-cod', t.due > 0);
+    els.dueReadoutBox.classList.toggle('is-paid', t.due <= 0);
+    els.dueReadoutLabel.textContent = t.due > 0
+      ? 'ပေးရန်ကျန် (Supplier အကြွေး)'
+      : 'အကြွေးကျန် မရှိပါ (အကျေ)';
+
+    els.payMethodGroup.classList.toggle('hidden', t.paidNow <= 0);
+    els.payPresets.querySelectorAll('.pay-preset-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.preset === payPreset);
+    });
+  }
+
+  function renderDraftItems() {
+    if (!draftItems.length) {
+      els.itemsList.innerHTML = '<div class="cart-empty-box">ဝယ်ယူမည့် ကုန်ပစ္စည်း မထည့်ရသေးပါ။ အပေါ်ကနေ ရွေးပြီး "+ ထည့်" ကို နှိပ်ပါ။</div>';
+      renderDraftTotals();
+      return;
+    }
+
+    els.itemsList.innerHTML = draftItems.map(it => {
+      const lineTotal = Math.round((Number(it.qty) || 0) * (Number(it.unitCost) || 0));
+      const nextStock = Number((it.currentStock + (Number(it.qty) || 0)).toFixed(2));
+      return `
+        <div class="po-draft-row" data-draft-key="${escapeHtml(it.key)}">
+          <div class="po-draft-top">
+            <div>
+              <div class="cart-item-name">${escapeHtml(it.name)}</div>
+              <div class="product-sku">လက်ကျန်: ${it.currentStock} → <strong class="net-pos">${nextStock}</strong></div>
+            </div>
+            <button type="button" class="cart-item-remove" data-draft-rm="true" title="ဖယ်ရန်">&times;</button>
+          </div>
+          <div class="po-draft-inputs">
+            <div>
+              <span class="mini-label">အရေအတွက်</span>
+              <input type="number" class="tier-input po-draft-qty" min="0.1" step="any" value="${it.qty}" />
+            </div>
+            <div>
+              <span class="mini-label">ဝယ်ဈေး (MMK)</span>
+              <input type="number" class="tier-input po-draft-cost" min="0" step="any" value="${it.unitCost}" />
+            </div>
+            <div class="po-draft-total">
+              <span class="mini-label">သင့်ငွေ</span>
+              <strong>${formatShortMMK(lineTotal)}</strong>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    renderDraftTotals();
+  }
+
+  function openNewPurchaseModal(preselectSupplierId = '') {
+    buildFlatCatalog();
+    syncSupplierDropdowns();
+
+    draftItems = [];
+    payPreset = 'paid';
+    els.fDate.value = getLocalTodayIso();
+    els.fInvoiceNo.value = '';
+    els.fNote.value = '';
+    els.fDiscount.value = 0;
+    els.fTransport.value = 0;
+    els.fPaidNow.value = 0;
+    els.fPayMethod.value = 'Cash';
+    els.chkUpdateBuyPrice.checked = true;
+    els.fProductSelect.value = '';
+    els.fItemQty.value = 1;
+    els.fItemCost.value = 0;
+    els.fNewSupName.value = '';
+    els.fNewSupPhone.value = '';
+    els.inlineNewSupBox.classList.add('hidden');
+
+    if (preselectSupplierId && suppliers.some(s => s.id === preselectSupplierId)) {
+      els.fSupplierSelect.value = preselectSupplierId;
+    } else if (suppliers.length === 1) {
+      els.fSupplierSelect.value = suppliers[0].id;
+    } else {
+      els.fSupplierSelect.value = '';
+    }
+
+    renderDraftItems();
+    els.modal.classList.add('open');
+  }
+
+  function addDraftItemFromPicker() {
+    const key = els.fProductSelect.value;
+    if (!key) {
+      showToast('ကုန်ပစ္စည်း အရင်ရွေးပါ');
+      els.fProductSelect.focus();
+      return;
+    }
+    const catItem = flatCatalog.find(x => x.key === key);
+    if (!catItem) return;
+
+    const qty = Math.max(0.1, Number(els.fItemQty.value) || 0);
+    const cost = Math.max(0, Number(els.fItemCost.value) || 0);
+
+    const existing = draftItems.find(d => d.key === key);
+    if (existing) {
+      existing.qty = Number((existing.qty + qty).toFixed(2));
+      if (cost > 0) existing.unitCost = cost;
+    } else {
+      draftItems.push({
+        key: catItem.key,
+        productId: catItem.productId,
+        variantId: catItem.variantId,
+        name: catItem.displayName,
+        currentStock: catItem.currentStock,
+        qty,
+        unitCost: cost
+      });
+    }
+
+    els.fProductSelect.value = '';
+    els.fItemQty.value = 1;
+    els.fItemCost.value = 0;
+    renderDraftItems();
+  }
+
+  async function saveNewPurchase(e) {
+    e.preventDefault();
+    if (!draftItems.length) {
+      showToast('ဝယ်ယူမည့် ကုန်ပစ္စည်း အနည်းဆုံး ၁ မျိုး ထည့်ပါ');
+      return;
+    }
+
+    let supplierId = els.fSupplierSelect.value;
+    let supplierName = '';
+    let supplierPhone = '';
+
+    if (supplierId === NEW_SUP_VAL) {
+      const newName = els.fNewSupName.value.trim();
+      const newPhone = els.fNewSupPhone.value.trim();
+      if (!newName) {
+        showToast('Supplier အမည် ရိုက်ထည့်ပါ');
+        els.fNewSupName.focus();
+        return;
+      }
+      const savedSup = await SupplierStore.save({ name: newName, phone: newPhone });
+      suppliers = await SupplierStore.getAll();
+      supplierId = savedSup.id;
+      supplierName = savedSup.name;
+      supplierPhone = savedSup.phone;
+    } else if (supplierId) {
+      const found = suppliers.find(s => s.id === supplierId);
+      supplierName = found ? found.name : '';
+      supplierPhone = found ? found.phone : '';
+    } else {
+      showToast('Supplier ရွေးချယ်ပါ (သို့) အသစ်ထည့်ပါ');
+      els.fSupplierSelect.focus();
+      return;
+    }
+
+    const t = calcDraftTotals();
+    const updateBuyPrice = Boolean(els.chkUpdateBuyPrice.checked);
+
+    const itemsPayload = draftItems.map(it => ({
+      productId: it.productId,
+      variantId: it.variantId || null,
+      name: it.name,
+      qty: Number(it.qty) || 0,
+      unitCost: Number(it.unitCost) || 0,
+      total: Math.round((Number(it.qty) || 0) * (Number(it.unitCost) || 0))
+    }));
+
+    const payload = {
+      purchaseDate: els.fDate.value || getLocalTodayIso(),
+      invoiceNo: els.fInvoiceNo.value.trim(),
+      supplierId,
+      supplierName,
+      supplierPhone,
+      items: itemsPayload,
+      subtotal: t.subtotal,
+      discount: t.discount,
+      transportFee: t.transport,
+      grandTotal: t.grandTotal,
+      paidAmount: t.paidNow,
+      paymentMethod: t.paidNow > 0 ? els.fPayMethod.value : 'Credit',
+      stockAdded: true,
+      updateBuyPrice,
+      note: els.fNote.value.trim()
+    };
+
+    // 1. Save purchase record
+    await PurchaseStore.add(payload);
+
+    // 2. Automatically increase inventory stock (+ update buyPrice if checked)
+    products = await ProductStore.applyPurchaseStock(itemsPayload, {
+      direction: 1,
+      updateBuyPrice
+    });
+
+    purchases = await PurchaseStore.getAll();
+    buildFlatCatalog();
+    syncSupplierDropdowns();
+    renderTable();
+    els.modal.classList.remove('open');
+    showToast(t.due > 0
+      ? `ကုန်အဝင် Stock ပေါင်းထည့်ပြီး Supplier အကြွေး ${formatShortMMK(t.due)} မှတ်ပြီးပါပြီ`
+      : 'ဝယ်ယူမှုသိမ်းပြီး Stock အလိုအလျောက် ပေါင်းထည့်ပြီးပါပြီ');
+  }
+
+  /* =======================================================
+     VIEW DETAIL, SETTLE DEBT & DELETE
+     ======================================================= */
+  function openDetailModal(id) {
+    const p = purchases.find(x => x.id === id);
+    if (!p) return;
+    activeDetailPo = p;
+    const st = getStatusMeta(p.paymentStatus);
+
+    els.detailTitle.textContent = `ဝယ်ယူမှု ${p.id}`;
+    els.btnDetailPay.classList.toggle('hidden', p.dueAmount <= 0);
+
+    const itemsHtml = (p.items || []).map(i => `
+      <div class="receipt-row">
+        <span>${escapeHtml(i.name)} × ${i.qty} (@ ${formatShortMMK(i.unitCost)})</span>
+        <strong>${formatMMK(i.total)}</strong>
+      </div>
+    `).join('');
+
+    const payHistoryHtml = (p.payments || []).length
+      ? `
+        <div class="receipt-divider"></div>
+        <div style="font-weight:700;color:var(--text-primary);">ငွေပေးချေမှု မှတ်တမ်း</div>
+        ${p.payments.map(pay => `
+          <div class="receipt-row">
+            <span>${escapeHtml(formatDisplayDate(pay.date))} · ${escapeHtml(pay.method)}${pay.note ? ' (' + escapeHtml(pay.note) + ')' : ''}</span>
+            <strong class="net-pos">${formatMMK(pay.amount)}</strong>
+          </div>
+        `).join('')}
+      `
+      : '';
+
+    els.detailBody.innerHTML = `
+      <div class="receipt-box">
+        <div class="receipt-row"><span>အခြေအနေ</span><span class="status-pill ${st.cls}"><span class="dot"></span><span>${st.text}</span></span></div>
+        <div class="receipt-row"><span>ဝယ်ယူရက်</span><span>${escapeHtml(formatDisplayDate(p.purchaseDate))}</span></div>
+        <div class="receipt-row"><span>Supplier</span><strong>${escapeHtml(p.supplierName)}</strong></div>
+        ${p.supplierPhone ? `<div class="receipt-row"><span>ဖုန်း</span><span>${escapeHtml(p.supplierPhone)}</span></div>` : ''}
+        ${p.invoiceNo ? `<div class="receipt-row"><span>ဒိုင်ဘောင်ချာ</span><span>#${escapeHtml(p.invoiceNo)}</span></div>` : ''}
+        ${p.note ? `<div class="receipt-row"><span>မှတ်ချက်</span><span>${escapeHtml(p.note)}</span></div>` : ''}
+        <div class="receipt-divider"></div>
+        ${itemsHtml}
+        <div class="receipt-divider"></div>
+        <div class="receipt-row"><span>ပစ္စည်းဖိုး</span><span>${formatMMK(p.subtotal)}</span></div>
+        ${p.discount > 0 ? `<div class="receipt-row"><span>လျှော့ဈေး</span><span>- ${formatMMK(p.discount)}</span></div>` : ''}
+        ${p.transportFee > 0 ? `<div class="receipt-row"><span>ကားခ / ပို့ခ</span><span>${formatMMK(p.transportFee)}</span></div>` : ''}
+        <div class="receipt-row receipt-grand-row">
+          <span>စုစုပေါင်း</span>
+          <span>${formatMMK(p.grandTotal)}</span>
+        </div>
+        <div class="receipt-row"><span>ပေးချေပြီး</span><strong class="net-pos">${formatMMK(p.paidAmount)}</strong></div>
+        <div class="receipt-row"><span>ပေးရန်ကျန် (အကြွေး)</span><strong class="${p.dueAmount > 0 ? 'net-neg' : 'net-pos'}">${formatMMK(p.dueAmount)}</strong></div>
+        ${payHistoryHtml}
+      </div>
+    `;
+    els.detailModal.classList.add('open');
+  }
+
+  function openPayModal(id) {
+    const p = purchases.find(x => x.id === id);
+    if (!p || p.dueAmount <= 0) return;
+    activePayPo = p;
+
+    els.payModalTitle.textContent = `အကြွေးဆပ်ရန် (${p.id})`;
+    els.payTargetId.value = p.id;
+    els.paySummary.innerHTML = `
+      <div><strong>${escapeHtml(p.supplierName)}</strong> (${escapeHtml(p.id)})</div>
+      <div class="mt-4">စုစုပေါင်း: ${formatMMK(p.grandTotal)} · ပေးပြီး: ${formatMMK(p.paidAmount)}</div>
+      <div class="mt-4 net-neg"><strong>ပေးရန်ကျန်: ${formatMMK(p.dueAmount)}</strong></div>
+    `;
+    els.fPayDate.value = getLocalTodayIso();
+    els.fPayMethodModal.value = 'Cash';
+    els.fPayAmountModal.value = p.dueAmount;
+    els.fPayAmountModal.max = p.dueAmount;
+    els.fPayNoteModal.value = '';
+    els.payModal.classList.add('open');
+    setTimeout(() => { els.fPayAmountModal.focus(); els.fPayAmountModal.select(); }, 60);
+  }
+
+  async function deletePurchase(id) {
+    const p = purchases.find(x => x.id === id);
+    if (!p) return;
+    if (!confirm(`"${p.id} (${p.supplierName})" ဝယ်ယူမှုဘောင်ချာကို ဖျက်မှာ သေချာပါသလား?`)) return;
+
+    if (p.stockAdded && Array.isArray(p.items) && p.items.length) {
+      if (confirm('ဒီဝယ်ယူမှုကနေ ပေါင်းတိုးထားတဲ့ ကုန်ပစ္စည်းလက်ကျန် (Stock) တွေကို ပြန်နှုတ်မလား?')) {
+        products = await ProductStore.applyPurchaseStock(p.items, { direction: -1 });
+        buildFlatCatalog();
+      }
+    }
+
+    purchases = await PurchaseStore.remove(id);
+    renderTable();
+    showToast('ဝယ်ယူမှုမှတ်တမ်း ဖျက်လိုက်ပါပြီ');
+  }
+
+  function exportCsv() {
+    const filtered = getFilteredPurchases();
+    if (!filtered.length) {
+      showToast('ထုတ်ယူစရာ ဝယ်ယူမှုမှတ်တမ်း မရှိပါ');
+      return;
+    }
+    const headers = ['PO_ID', 'Date', 'SupplierInvoice', 'Supplier', 'Phone', 'Items', 'Subtotal', 'Discount', 'TransportFee', 'GrandTotal', 'Paid', 'Due', 'Status', 'Note'];
+    const rows = filtered.map(p => [
+      p.id,
+      p.purchaseDate,
+      p.invoiceNo,
+      p.supplierName,
+      p.supplierPhone,
+      (p.items || []).map(i => `${i.name} x${i.qty} @${i.unitCost}`).join('; '),
+      p.subtotal,
+      p.discount,
+      p.transportFee,
+      p.grandTotal,
+      p.paidAmount,
+      p.dueAmount,
+      p.paymentStatus,
+      p.note
+    ]);
+    const csv = '\uFEFF' + [headers, ...rows]
+      .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `purchases_${getLocalTodayIso()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('CSV ထုတ်ယူပြီးပါပြီ');
+  }
+
+  /* =======================================================
+     EVENTS
+     ======================================================= */
+  function bindEvents() {
+    els.btnUnlock?.addEventListener('click', () => {
+      window.AppSession?.requestAdminUnlock(syncAccessLock);
+    });
+    document.addEventListener('app:rolechange', syncAccessLock);
+
+    els.btnNewPurchase?.addEventListener('click', () => openNewPurchaseModal(''));
+
+    els.btnToggleFilter?.addEventListener('click', () => {
+      const open = els.filterCard.classList.toggle('is-open');
+      els.btnToggleFilter.setAttribute('aria-expanded', String(open));
+    });
+
+    els.searchInput.addEventListener('input', () => { currentPage = 1; renderTable(); });
+    els.supplierFilter.addEventListener('change', () => { currentPage = 1; renderTable(); });
+    els.datePreset.addEventListener('change', () => { currentPage = 1; renderTable(); });
+    els.btnExportCsv.addEventListener('click', exportCsv);
+
+    els.quickFilters.addEventListener('click', (e) => {
+      const btn = e.target.closest('.deli-chip');
+      if (!btn) return;
+      quickFilter = btn.dataset.qfilter;
+      els.quickFilters.querySelectorAll('.deli-chip').forEach(b => b.classList.toggle('active', b === btn));
+      currentPage = 1;
+      renderTable();
+    });
+
+    els.btnPrevPage.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
+    els.btnNextPage.addEventListener('click', () => { currentPage++; renderTable(); });
+
+    // Table Row Actions
+    els.tableBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-po-action]');
+      if (!btn) return;
+      const tr = btn.closest('tr[data-po-id]');
+      if (!tr) return;
+      const id = tr.dataset.poId;
+      const act = btn.dataset.poAction;
+      if (act === 'view') openDetailModal(id);
+      else if (act === 'pay') openPayModal(id);
+      else if (act === 'delete') deletePurchase(id);
+    });
+
+    // New Purchase Modal: Inline Supplier toggle
+    els.fSupplierSelect.addEventListener('change', () => {
+      const isNew = els.fSupplierSelect.value === NEW_SUP_VAL;
+      els.inlineNewSupBox.classList.toggle('hidden', !isNew);
+      if (isNew) els.fNewSupName.focus();
+    });
+
+    // Auto-fill current buyPrice when product selected
+    els.fProductSelect.addEventListener('change', () => {
+      const item = flatCatalog.find(x => x.key === els.fProductSelect.value);
+      if (item) {
+        els.fItemCost.value = item.buyPrice || 0;
+        els.fItemQty.focus();
+        els.fItemQty.select();
+      }
+    });
+
+    els.btnAddItem.addEventListener('click', addDraftItemFromPicker);
+
+    // Inline Edit & Remove inside Draft Items List
+    els.itemsList.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-draft-rm]')) return;
+      const row = e.target.closest('.po-draft-row');
+      if (!row) return;
+      draftItems = draftItems.filter(d => d.key !== row.dataset.draftKey);
+      renderDraftItems();
+    });
+
+    els.itemsList.addEventListener('input', (e) => {
+      const row = e.target.closest('.po-draft-row');
+      if (!row) return;
+      const item = draftItems.find(d => d.key === row.dataset.draftKey);
+      if (!item) return;
+      if (e.target.classList.contains('po-draft-qty')) {
+        item.qty = Math.max(0, Number(e.target.value) || 0);
+      } else if (e.target.classList.contains('po-draft-cost')) {
+        item.unitCost = Math.max(0, Number(e.target.value) || 0);
+      }
+      const lineTotal = Math.round(item.qty * item.unitCost);
+      const nextStock = Number((item.currentStock + item.qty).toFixed(2));
+      const totalEl = row.querySelector('.po-draft-total strong');
+      const stockEl = row.querySelector('.product-sku strong');
+      if (totalEl) totalEl.textContent = formatShortMMK(lineTotal);
+      if (stockEl) stockEl.textContent = String(nextStock);
+      renderDraftTotals();
+    });
+
+    // Totals & Payment Presets
+    [els.fDiscount, els.fTransport].forEach(el => {
+      el.addEventListener('focus', () => el.select());
+      el.addEventListener('input', renderDraftTotals);
+    });
+
+    els.payPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pay-preset-btn');
+      if (!btn) return;
+      payPreset = btn.dataset.preset;
+      if (payPreset === 'partial') {
+        const t = calcDraftTotals();
+        els.fPaidNow.value = Math.round(t.grandTotal / 2);
+        renderDraftTotals();
+        setTimeout(() => { els.fPaidNow.focus(); els.fPaidNow.select(); }, 30);
+      } else {
+        renderDraftTotals();
+      }
+    });
+
+    els.fPaidNow.addEventListener('focus', () => els.fPaidNow.select());
+    els.fPaidNow.addEventListener('input', () => {
+      payPreset = 'custom';
+      renderDraftTotals();
+    });
+
+    els.form.addEventListener('submit', saveNewPurchase);
+
+    // Detail Modal -> Pay button
+    els.btnDetailPay.addEventListener('click', () => {
+      if (!activeDetailPo) return;
+      els.detailModal.classList.remove('open');
+      openPayModal(activeDetailPo.id);
+    });
+
+    // Pay Debt Modal
+    els.btnPayFull.addEventListener('click', () => {
+      if (activePayPo) els.fPayAmountModal.value = activePayPo.dueAmount;
+    });
+
+    els.payForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activePayPo) return;
+      const amt = Math.max(0, Number(els.fPayAmountModal.value) || 0);
+      if (amt <= 0) {
+        showToast('ဆပ်မည့်ငွေပမာဏ ထည့်ပါ');
+        return;
+      }
+      if (amt > activePayPo.dueAmount) {
+        showToast(`ပေးရန်ကျန်ငွေ (${formatShortMMK(activePayPo.dueAmount)}) ထက် မပိုရပါ`);
+        return;
+      }
+      await PurchaseStore.recordPayment(activePayPo.id, {
+        date: els.fPayDate.value || getLocalTodayIso(),
+        amount: amt,
+        method: els.fPayMethodModal.value,
+        note: els.fPayNoteModal.value.trim()
+      });
+      purchases = await PurchaseStore.getAll();
+      els.payModal.classList.remove('open');
+      renderTable();
+      showToast('Supplier အကြွေးဆပ်မှတ်သားပြီးပါပြီ');
+    });
+
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.remove('open'));
+    });
+    [els.modal, els.detailModal, els.payModal].forEach(m => {
+      m?.addEventListener('click', (e) => {
+        if (e.target === m) m.classList.remove('open');
+      });
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    syncAccessLock();
+    [products, suppliers, purchases] = await Promise.all([
+      ProductStore.getAll(),
+      SupplierStore.getAll(),
+      PurchaseStore.getAll()
+    ]);
+    buildFlatCatalog();
+    syncSupplierDropdowns();
+    renderTable();
+
+    // Auto-open New Purchase Modal if navigated from Suppliers page (?supplier=ID)
+    const params = new URLSearchParams(window.location.search);
+    const preSup = params.get('supplier');
+    if (preSup) {
+      openNewPurchaseModal(preSup);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

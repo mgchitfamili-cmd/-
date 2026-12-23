@@ -55,6 +55,8 @@
     collapse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>',
     barcode: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14"></path><path d="M7 5v14"></path><path d="M11 5v14"></path><path d="M15 5v10"></path><path d="M18 5v14"></path><path d="M21 5v14"></path></svg>',
     staff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
+    purchase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
+    supplier: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>',
     activity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><polyline points="8 15 10.5 12.5 13 15 16 12"></polyline></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
   };
@@ -82,6 +84,8 @@
       title: 'ကုန်ပစ္စည်း',
       items: [
         { id: 'products', label: 'ကုန်ပစ္စည်းများ', href: 'index.html', icon: 'box' },
+        { id: 'purchases', label: 'ဝယ်ယူမှုများ', href: 'purchases.html', icon: 'purchase' },
+        { id: 'suppliers', label: 'Supplier များ', href: 'suppliers.html', icon: 'supplier' },
         { id: 'barcodes', label: 'Barcode များ', href: 'barcodes.html', icon: 'barcode' }
       ]
     },
@@ -394,6 +398,8 @@
     if (path.endsWith('activity.html')) return 'activity';
     if (path.endsWith('staff.html')) return 'staff';
     if (path.endsWith('barcodes.html')) return 'barcodes';
+    if (path.endsWith('purchases.html')) return 'purchases';
+    if (path.endsWith('suppliers.html')) return 'suppliers';
     return 'products';
   }
 

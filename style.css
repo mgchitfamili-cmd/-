@@ -7005,3 +7005,108 @@ body.theme-dark .settings-qlink-card {
   color: var(--status-out-text);
   font-weight: 700;
 }
+
+
+/* =========================================================
+   30. SUPPLIERS & PURCHASES PAGES
+   ========================================================= */
+.sup-table,
+.po-table {
+  min-width: 820px;
+}
+
+.sup-hist-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.po-modal-box {
+  max-width: 650px;
+}
+
+.po-picker-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.po-picker-nums {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.po-add-item-btn {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.po-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.po-draft-row {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.po-draft-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.po-draft-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 0.9fr;
+  gap: 8px;
+  align-items: end;
+}
+
+.po-draft-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 38px;
+}
+
+.po-draft-total strong {
+  font-size: 14px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.po-totals-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .po-picker-nums {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .po-add-item-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+body.theme-dark .po-draft-row {
+  background-color: #1c2521;
+  border-color: var(--border-strong);
+}

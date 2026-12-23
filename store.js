@@ -19,7 +19,9 @@
     CITIES: 'pos_cities_v1',
     SETTINGS: 'pos_settings_v1',
     ACTIVITY: 'pos_activity_v1',
-    STAFF: 'pos_staff_v1'
+    STAFF: 'pos_staff_v1',
+    SUPPLIERS: 'pos_suppliers_v1',
+    PURCHASES: 'pos_purchases_v1'
   };
 
   const DEFAULT_CITIES = [
@@ -270,7 +272,7 @@
   }
 
   function normalizeActivity(item) {
-    const validModules = ['order', 'product', 'delivery', 'customer', 'expense', 'staff', 'barcode', 'system'];
+    const validModules = ['order', 'product', 'delivery', 'customer', 'expense', 'staff', 'barcode', 'purchase', 'supplier', 'system'];
     const validActions = ['create', 'update', 'delete', 'alert', 'auth', 'print'];
     const ts = Number(item.timestamp) || Date.now();
     const d = new Date(ts);
@@ -723,6 +725,40 @@
           p.stock = Math.max(0, Number((p.stock + qty).toFixed(2)));
         }
       });
+      return this.saveAll(all, { silent: true });
+    },
+
+    async applyPurchaseStock(purchaseItems, opts = {}) {
+      const direction = opts.direction === -1 ? -1 : 1;
+      const updateBuyPrice = Boolean(opts.updateBuyPrice) && direction === 1;
+      const all = await this.getAll();
+
+      (purchaseItems || []).forEach(pi => {
+        const p = all.find(x => x.id === pi.productId);
+        if (!p) return;
+        const qty = Math.max(0, Number(pi.qty) || 0);
+        const cost = Math.max(0, Number(pi.unitCost) || 0);
+
+        if (p.productType === 'variant' && pi.variantId) {
+          const v = p.variants.find(vx => vx.id === pi.variantId);
+          if (v) {
+            v.stock = Math.max(0, Number((v.stock + direction * qty).toFixed(2)));
+            if (updateBuyPrice && cost > 0) {
+              v.buyPrice = cost;
+            }
+          }
+          p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
+          if (updateBuyPrice && p.variants.length) {
+            p.buyPrice = p.variants[0].buyPrice;
+          }
+        } else {
+          p.stock = Math.max(0, Number((p.stock + direction * qty).toFixed(2)));
+          if (updateBuyPrice && cost > 0) {
+            p.buyPrice = cost;
+          }
+        }
+      });
+
       return this.saveAll(all, { silent: true });
     },
 
@@ -1503,9 +1539,309 @@
     }
   };
 
+  /* =======================================================
+     SUPPLIER STORE (Supplier များ / ပင်ရင်းဒိုင်များ)
+     ======================================================= */
+  const DEFAULT_SUPPLIER_CATS = [
+    'ပင်လယ်စာ / ငါးခြောက်',
+    'အသားခြောက် / အခြောက်အခြမ်း',
+    'မုန့် / စားသောက်ကုန်',
+    'နို့မှုန့် / ကလေးပစ္စည်း',
+    'ထုပ်ပိုးပစ္စည်း (အိတ် / ဘူး)',
+    'အထွေထွေ လက်ကားဒိုင်'
+  ];
+
+  function normalizeSupplier(s) {
+    return {
+      id: s.id || ('SUP-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase()),
+      name: String(s.name || '').trim(),
+      phone: String(s.phone || '').trim(),
+      address: String(s.address || '').trim(),
+      category: String(s.category || '').trim(),
+      note: String(s.note || '').trim(),
+      createdAt: Number(s.createdAt) || Date.now(),
+      updatedAt: Number(s.updatedAt) || Date.now()
+    };
+  }
+
+  const SupplierStore = {
+    DEFAULT_CATEGORIES: [...DEFAULT_SUPPLIER_CATS],
+
+    async getAll() {
+      const list = readJson(KEYS.SUPPLIERS, []);
+      return Array.isArray(list) ? list.map(normalizeSupplier) : [];
+    },
+
+    async save(supplier) {
+      const name = String(supplier.name || '').trim();
+      const phone = String(supplier.phone || '').trim();
+      if (!name && !phone) return null;
+
+      const list = await this.getAll();
+      let existingIdx = -1;
+      if (supplier.id) {
+        existingIdx = list.findIndex(x => x.id === supplier.id);
+      }
+      if (existingIdx === -1) {
+        existingIdx = list.findIndex(x =>
+          (phone && x.phone === phone) || (name && x.name.toLowerCase() === name.toLowerCase())
+        );
+      }
+
+      const prev = existingIdx >= 0 ? list[existingIdx] : {};
+      const record = normalizeSupplier({
+        ...prev,
+        ...supplier,
+        id: prev.id || supplier.id || generateUniqueCode('SUP', list),
+        name: name || phone,
+        phone,
+        address: supplier.address !== undefined ? String(supplier.address).trim() : (prev.address || ''),
+        category: supplier.category !== undefined ? String(supplier.category).trim() : (prev.category || ''),
+        note: supplier.note !== undefined ? String(supplier.note).trim() : (prev.note || ''),
+        createdAt: prev.createdAt || Date.now(),
+        updatedAt: Date.now()
+      });
+
+      const isEdit = existingIdx >= 0;
+      if (isEdit) list[existingIdx] = record;
+      else list.unshift(record);
+
+      writeJson(KEYS.SUPPLIERS, list);
+      ActivityStore.log({
+        module: 'supplier',
+        action: isEdit ? 'update' : 'create',
+        unusual: false,
+        refId: record.id,
+        title: isEdit ? `Supplier ပြင်ဆင်သည် — ${record.name}` : `Supplier အသစ်ထည့်သည် — ${record.name}`,
+        detail: [record.category, record.phone, record.address].filter(Boolean).join(' · ')
+      });
+      return record;
+    },
+
+    async remove(id) {
+      const all = await this.getAll();
+      const target = all.find(x => x.id === id);
+      const list = all.filter(x => x.id !== id);
+      writeJson(KEYS.SUPPLIERS, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'supplier',
+          action: 'delete',
+          unusual: true,
+          refId: id,
+          title: `Supplier ဖျက်လိုက်သည် — ${target.name}`,
+          detail: target.phone || ''
+        });
+      }
+      return list;
+    }
+  };
+
+  /* =======================================================
+     PURCHASE STORE (ဝယ်ယူမှုများ / ကုန်အဝင် + Supplier အကြွေး)
+     ======================================================= */
+  function normalizePurchase(p) {
+    const items = Array.isArray(p.items) ? p.items.map(it => {
+      const qty = Math.max(0, Number(it.qty) || 0);
+      const unitCost = Math.max(0, Number(it.unitCost) || 0);
+      const total = it.total !== undefined ? Math.max(0, Number(it.total) || 0) : Math.round(qty * unitCost);
+      return {
+        productId: String(it.productId || ''),
+        variantId: it.variantId || null,
+        name: String(it.name || '').trim(),
+        qty,
+        unitCost,
+        total
+      };
+    }).filter(it => it.name && it.qty > 0) : [];
+
+    const subtotal = p.subtotal !== undefined
+      ? Math.max(0, Number(p.subtotal) || 0)
+      : items.reduce((sum, it) => sum + it.total, 0);
+    const discount = Math.max(0, Number(p.discount) || 0);
+    const transportFee = Math.max(0, Number(p.transportFee) || 0);
+    const grandTotal = p.grandTotal !== undefined
+      ? Math.max(0, Number(p.grandTotal) || 0)
+      : Math.max(0, subtotal - discount + transportFee);
+
+    const paidAmount = Math.min(grandTotal, Math.max(0, Number(p.paidAmount) || 0));
+    const dueAmount = Math.max(0, grandTotal - paidAmount);
+
+    let paymentStatus = 'paid';
+    if (dueAmount > 0 && paidAmount > 0) paymentStatus = 'partial';
+    else if (dueAmount > 0) paymentStatus = 'unpaid';
+
+    const payments = Array.isArray(p.payments) ? p.payments.map((pay, idx) => ({
+      id: pay.id || ('PAY-' + idx + '-' + (Number(pay.createdAt) || Date.now())),
+      date: String(pay.date || p.purchaseDate || getLocalIsoDate()).trim(),
+      amount: Math.max(0, Number(pay.amount) || 0),
+      method: String(pay.method || 'Cash').trim(),
+      note: String(pay.note || '').trim(),
+      createdAt: Number(pay.createdAt) || Date.now()
+    })).filter(x => x.amount > 0) : [];
+
+    return {
+      id: p.id || ('PO-' + Date.now().toString().slice(-6)),
+      purchaseDate: String(p.purchaseDate || getLocalIsoDate()).trim(),
+      invoiceNo: String(p.invoiceNo || '').trim(),
+      supplierId: String(p.supplierId || '').trim(),
+      supplierName: String(p.supplierName || 'လက်လီဒိုင် / ဈေးဝယ်').trim(),
+      supplierPhone: String(p.supplierPhone || '').trim(),
+      items,
+      subtotal,
+      discount,
+      transportFee,
+      grandTotal,
+      paidAmount,
+      dueAmount,
+      paymentStatus,
+      paymentMethod: String(p.paymentMethod || (paidAmount > 0 ? 'Cash' : 'Credit')).trim(),
+      payments,
+      stockAdded: p.stockAdded !== undefined ? Boolean(p.stockAdded) : true,
+      updateBuyPrice: Boolean(p.updateBuyPrice),
+      note: String(p.note || '').trim(),
+      createdBy: String(p.createdBy || getCurrentActorInfo().name).trim(),
+      createdAt: Number(p.createdAt) || Date.now(),
+      updatedAt: Number(p.updatedAt) || Date.now()
+    };
+  }
+
+  const PurchaseStore = {
+    async getAll() {
+      const list = readJson(KEYS.PURCHASES, []);
+      return Array.isArray(list) ? list.map(normalizePurchase) : [];
+    },
+
+    async add(payload) {
+      const list = await this.getAll();
+      const initialPaid = Math.max(0, Number(payload.paidAmount) || 0);
+      const initialPayments = Array.isArray(payload.payments) && payload.payments.length
+        ? payload.payments
+        : (initialPaid > 0
+            ? [{
+                id: 'PAY-' + Date.now(),
+                date: payload.purchaseDate || getLocalIsoDate(),
+                amount: initialPaid,
+                method: payload.paymentMethod || 'Cash',
+                note: 'ဝယ်ယူစဉ် ငွေရှင်း',
+                createdAt: Date.now()
+              }]
+            : []);
+
+      const record = normalizePurchase({
+        ...payload,
+        id: payload.id || generateUniqueCode('PO', list),
+        payments: initialPayments,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+
+      list.unshift(record);
+      writeJson(KEYS.PURCHASES, list);
+
+      ActivityStore.log({
+        module: 'purchase',
+        action: 'create',
+        unusual: record.dueAmount > 0,
+        refId: record.id,
+        title: `ကုန်ဝယ်ယူမှု ${record.id} — MMK ${fmtLogNum(record.grandTotal)}`,
+        detail: [
+          record.supplierName,
+          `${record.items.length} မျိုး`,
+          record.dueAmount > 0 ? `အကြွေးကျန် MMK ${fmtLogNum(record.dueAmount)}` : 'အကျေရှင်းပြီး'
+        ].filter(Boolean).join(' · ')
+      });
+
+      return record;
+    },
+
+    async recordPayment(id, paymentPayload) {
+      const list = await this.getAll();
+      const idx = list.findIndex(p => p.id === id);
+      if (idx === -1) return null;
+
+      const cur = list[idx];
+      const payAmt = Math.min(cur.dueAmount, Math.max(0, Number(paymentPayload.amount) || 0));
+      if (payAmt <= 0) return cur;
+
+      const payEntry = {
+        id: 'PAY-' + Date.now(),
+        date: String(paymentPayload.date || getLocalIsoDate()).trim(),
+        amount: payAmt,
+        method: String(paymentPayload.method || 'Cash').trim(),
+        note: String(paymentPayload.note || '').trim(),
+        createdAt: Date.now()
+      };
+
+      const nextPayments = [...(cur.payments || []), payEntry];
+      const nextPaid = Math.min(cur.grandTotal, cur.paidAmount + payAmt);
+
+      list[idx] = normalizePurchase({
+        ...cur,
+        paidAmount: nextPaid,
+        payments: nextPayments,
+        updatedAt: Date.now()
+      });
+
+      writeJson(KEYS.PURCHASES, list);
+      ActivityStore.log({
+        module: 'purchase',
+        action: 'update',
+        unusual: false,
+        refId: id,
+        title: `Supplier အကြွေးဆပ် — ${cur.supplierName} (MMK ${fmtLogNum(payAmt)})`,
+        detail: `${id} · ${payEntry.method} · ကျန်ငွေ MMK ${fmtLogNum(list[idx].dueAmount)}`
+      });
+      return list[idx];
+    },
+
+    async update(id, patch) {
+      const list = await this.getAll();
+      const idx = list.findIndex(p => p.id === id);
+      if (idx === -1) return null;
+      list[idx] = normalizePurchase({
+        ...list[idx],
+        ...patch,
+        id: list[idx].id,
+        createdAt: list[idx].createdAt,
+        updatedAt: Date.now()
+      });
+      writeJson(KEYS.PURCHASES, list);
+      ActivityStore.log({
+        module: 'purchase',
+        action: 'update',
+        unusual: false,
+        refId: id,
+        title: `ဝယ်ယူမှု ပြင်ဆင်သည် — ${id}`,
+        detail: list[idx].supplierName
+      });
+      return list[idx];
+    },
+
+    async remove(id) {
+      const all = await this.getAll();
+      const target = all.find(p => p.id === id);
+      const list = all.filter(p => p.id !== id);
+      writeJson(KEYS.PURCHASES, list);
+      if (target) {
+        ActivityStore.log({
+          module: 'purchase',
+          action: 'delete',
+          unusual: true,
+          refId: id,
+          title: `ဝယ်ယူမှု ဖျက်လိုက်သည် — ${id}`,
+          detail: `${target.supplierName} · MMK ${fmtLogNum(target.grandTotal)}`
+        });
+      }
+      return list;
+    }
+  };
+
   global.DeliveryStore = DeliveryStore;
   global.ExpenseStore = ExpenseStore;
   global.SettingsStore = SettingsStore;
   global.ActivityStore = ActivityStore;
   global.StaffStore = StaffStore;
+  global.SupplierStore = SupplierStore;
+  global.PurchaseStore = PurchaseStore;
 })(window);
