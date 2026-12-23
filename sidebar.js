@@ -60,6 +60,8 @@
     report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>',
     adjust: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
     activity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><polyline points="8 15 10.5 12.5 13 15 16 12"></polyline></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="4"></line><line x1="12" y1="20" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="4" y2="12"></line><line x1="20" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>',
     chevron: '<svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>'
   };
 
@@ -134,7 +136,7 @@
         ownerPin: String(raw.ownerPin || '').replace(/\D/g, ''),
         deliOverdueDays: Math.max(1, Number(raw.deliOverdueDays) || 7),
         expiryWarnDays: Math.max(1, Number(raw.expiryWarnDays) || 30),
-        theme: raw.theme === 'dark' ? 'dark' : 'light'
+        theme: raw.theme === 'light' ? 'light' : 'dark'
       };
     } catch {
       return {
@@ -154,7 +156,7 @@
         ownerPin: '',
         deliOverdueDays: 7,
         expiryWarnDays: 30,
-        theme: 'light'
+        theme: 'dark'
       };
     }
   }
@@ -177,6 +179,15 @@
     setChannel(channel) {
       const next = channel === 'online' ? 'online' : 'shop';
       localStorage.setItem(SESSION_KEYS.CHANNEL, next);
+      const sel = document.getElementById('channelSelect');
+      if (sel) sel.value = next;
+      document.querySelectorAll('#channelSegToggle .oneui-seg-btn').forEach(btn => {
+        const active = btn.dataset.chVal === next;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      const nudge = document.getElementById('posDeliveryNudge');
+      if (nudge) nudge.classList.toggle('is-online-active', next === 'online');
       updateSidebarUserMeta();
       document.dispatchEvent(new CustomEvent('app:channelchange', { detail: { channel: next } }));
     },
@@ -265,7 +276,13 @@
       document.documentElement.classList.toggle('theme-dark', isDark);
       document.body?.classList.toggle('theme-dark', isDark);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0f1512' : '#0c3d26');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0b1118' : '#eef2f6');
+      const qtBtn = document.getElementById('btnQuickTheme');
+      if (qtBtn) {
+        qtBtn.innerHTML = isDark ? ICONS.sun : ICONS.moon;
+        qtBtn.title = isDark ? 'Light Mode ပြောင်းရန်' : 'One UI 9 Midnight ပြောင်းရန်';
+        qtBtn.setAttribute('aria-label', qtBtn.title);
+      }
     },
     applySettings(settings) {
       const s = settings || readSettingsSync();
@@ -299,6 +316,8 @@
         }
       }
       if (dashTitle) dashTitle.textContent = s.shopName || DEFAULT_BRAND.name;
+      const stripShop = document.getElementById('posStripShopName');
+      if (stripShop) stripShop.textContent = s.shopName || DEFAULT_BRAND.name;
     },
     requestAdminUnlock(onSuccess) {
       const pin = readSettingsSync().ownerPin;
@@ -658,15 +677,21 @@
             ${ICONS.menu}
           </button>
           <span class="status-dot ${navigator.onLine ? '' : 'offline'}" id="netStatusDot" title="Online"></span>
-          <div class="select-wrap channel-select-wrap">
-            <select id="channelSelect" class="channel-select" aria-label="အရောင်းလမ်းကြောင်း">
-              <option value="shop" ${currentChannel === 'shop' ? 'selected' : ''}>ဆိုင်အရောင်း</option>
-              <option value="online" ${currentChannel === 'online' ? 'selected' : ''}>Online</option>
-            </select>
+          <div class="oneui-seg-pill" id="channelSegToggle" role="group" aria-label="အရောင်းလမ်းကြောင်း">
+            <button type="button" class="oneui-seg-btn ${currentChannel === 'shop' ? 'active' : ''}" data-ch-val="shop" aria-pressed="${currentChannel === 'shop'}">ဆိုင်</button>
+            <button type="button" class="oneui-seg-btn ${currentChannel === 'online' ? 'active' : ''}" data-ch-val="online" aria-pressed="${currentChannel === 'online'}">Online</button>
           </div>
+          <select id="channelSelect" class="hidden" aria-hidden="true" tabindex="-1">
+            <option value="shop" ${currentChannel === 'shop' ? 'selected' : ''}>ဆိုင်အရောင်း</option>
+            <option value="online" ${currentChannel === 'online' ? 'selected' : ''}>Online</option>
+          </select>
         </div>
 
         <div class="top-bar-actions">
+          <button type="button" class="top-icon-btn round oneui-theme-btn" id="btnQuickTheme" title="${readSettingsSync().theme === 'dark' ? 'Light Mode ပြောင်းရန်' : 'One UI 9 Midnight ပြောင်းရန်'}" aria-label="Theme ပြောင်းရန်">
+            ${readSettingsSync().theme === 'dark' ? ICONS.sun : ICONS.moon}
+          </button>
+
           <button type="button" class="top-icon-btn round" id="btnRefreshApp" title="ပြန်လည်စတင်ရန် (Refresh)" aria-label="Refresh">
             ${ICONS.refresh}
           </button>
@@ -814,6 +839,28 @@
 
     document.getElementById('channelSelect')?.addEventListener('change', (e) => {
       AppSession.setChannel(e.target.value);
+    });
+
+    document.getElementById('channelSegToggle')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.oneui-seg-btn');
+      if (!btn || !btn.dataset.chVal) return;
+      AppSession.setChannel(btn.dataset.chVal);
+    });
+
+    document.getElementById('btnQuickTheme')?.addEventListener('click', async () => {
+      const cur = readSettingsSync().theme;
+      const next = cur === 'dark' ? 'light' : 'dark';
+      if (global.SettingsStore && typeof global.SettingsStore.save === 'function') {
+        await global.SettingsStore.save({ theme: next });
+      } else {
+        try {
+          const raw = JSON.parse(localStorage.getItem(SESSION_KEYS.SETTINGS) || '{}');
+          raw.theme = next;
+          localStorage.setItem(SESSION_KEYS.SETTINGS, JSON.stringify(raw));
+        } catch {}
+        AppSession.applyTheme(next);
+        document.dispatchEvent(new CustomEvent('app:settingschange', { detail: { settings: readSettingsSync() } }));
+      }
     });
 
     const refreshBtn = document.getElementById('btnRefreshApp');
