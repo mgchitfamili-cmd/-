@@ -133,7 +133,6 @@
     posLayoutSegment: document.getElementById('posLayoutSegment'),
     colorThemeSegment: document.getElementById('colorThemeSegment'),
     themeSegment: document.getElementById('themeSegment'),
-    toggleLiquidGlass: document.getElementById('toggleLiquidGlass'),
     setDeliOverdueDays: document.getElementById('setDeliOverdueDays'),
     setExpiryWarnDays: document.getElementById('setExpiryWarnDays'),
 
@@ -459,7 +458,6 @@
     syncPosLayoutSegmentUI();
     syncColorThemeSegmentUI();
     syncThemeSegmentUI();
-    if (els.toggleLiquidGlass) els.toggleLiquidGlass.checked = Boolean(currentSettings.liquidGlass);
   }
 
   /* =======================================================
@@ -921,12 +919,6 @@
       syncThemeSegmentUI();
       currentSettings = await SettingsStore.save({ theme: activeTheme });
       showToast(activeTheme === 'dark' ? 'Dark Mode ပြောင်းပြီးပါပြီ' : 'Light Mode ပြောင်းပြီးပါပြီ');
-    });
-
-    els.toggleLiquidGlass?.addEventListener('change', async () => {
-      const next = Boolean(els.toggleLiquidGlass.checked);
-      currentSettings = await SettingsStore.save({ liquidGlass: next });
-      showToast(next ? 'Liquid Glass Theme ဖွင့်ပြီးပါပြီ' : 'ပုံမှန် Theme ပြန်ပြောင်းပြီးပါပြီ');
     });
 
     els.alertsDisplayForm?.addEventListener('submit', async (e) => {

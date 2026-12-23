@@ -135,8 +135,7 @@
         deliOverdueDays: Math.max(1, Number(raw.deliOverdueDays) || 7),
         expiryWarnDays: Math.max(1, Number(raw.expiryWarnDays) || 30),
         colorTheme: raw.colorTheme === 'blue' ? 'blue' : 'green',
-        theme: raw.theme === 'dark' ? 'dark' : 'light',
-        liquidGlass: Boolean(raw.liquidGlass)
+        theme: raw.theme === 'dark' ? 'dark' : 'light'
       };
     } catch {
       return {
@@ -157,8 +156,7 @@
         deliOverdueDays: 7,
         expiryWarnDays: 30,
         colorTheme: 'green',
-        theme: 'light',
-        liquidGlass: false
+        theme: 'light'
       };
     }
   }
@@ -264,20 +262,12 @@
     hasOwnerPin() {
       return Boolean(readSettingsSync().ownerPin);
     },
-    applyLiquidGlass(enabled) {
-      const on = Boolean(enabled);
-      document.documentElement.classList.toggle('liquid-glass', on);
-      document.body?.classList.toggle('liquid-glass', on);
-    },
-    applyTheme(theme, colorTheme, liquidGlass) {
+    applyTheme(theme, colorTheme) {
       const isDark = theme === 'dark';
-      const sNow = readSettingsSync();
-      const palette = (colorTheme || sNow.colorTheme) === 'blue' ? 'blue' : 'green';
-      const glassOn = liquidGlass !== undefined ? Boolean(liquidGlass) : Boolean(sNow.liquidGlass);
+      const palette = (colorTheme || readSettingsSync().colorTheme) === 'blue' ? 'blue' : 'green';
       document.documentElement.setAttribute('data-color-theme', palette);
       document.documentElement.classList.toggle('theme-dark', isDark);
       document.body?.classList.toggle('theme-dark', isDark);
-      this.applyLiquidGlass(glassOn);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) {
         const barColor = palette === 'blue'
@@ -288,7 +278,7 @@
     },
     applySettings(settings) {
       const s = settings || readSettingsSync();
-      this.applyTheme(s.theme, s.colorTheme, s.liquidGlass);
+      this.applyTheme(s.theme, s.colorTheme);
       if (document.body) {
         document.body.dataset.paperSize = s.paperSize === '58mm' ? '58mm' : '80mm';
       }
@@ -366,7 +356,7 @@
 
   // Apply theme immediately on script load to avoid flash
   const _initSet = readSettingsSync();
-  AppSession.applyTheme(_initSet.theme, _initSet.colorTheme, _initSet.liquidGlass);
+  AppSession.applyTheme(_initSet.theme, _initSet.colorTheme);
 
   function syncPagePermissionGuard() {
     const pageId = getActivePageId();
