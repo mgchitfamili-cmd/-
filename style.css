@@ -9314,3 +9314,76 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* =========================================================
+   44. SUBTLE COMPACT CART ITEM CARD
+   ========================================================= */
+.pos-cart-items {
+  gap: 8px;
+}
+
+.cart-item-row {
+  padding: 8px 10px;
+  gap: 6px;
+  border-radius: 14px;
+}
+
+.cart-item-name {
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+
+.cart-item-rate {
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.cart-item-row .cart-item-remove {
+  width: 26px;
+  height: 26px;
+}
+
+.cart-item-row .cart-item-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cart-item-row .qty-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.cart-item-row .qty-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.cart-item-row .qty-val-pill {
+  min-width: 58px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.cart-item-total {
+  font-size: 14px;
+}
+
+.cart-item-note-bar {
+  gap: 6px;
+}
+
+.cart-note-btn,
+.cart-flavor-switch {
+  height: 24px;
+}
+
+.cart-note-btn {
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.cart-flavor-btn {
+  padding: 0 9px;
+  font-size: 11px;
+}
