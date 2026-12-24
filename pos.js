@@ -560,6 +560,7 @@
         productId,
         variantId,
         qty: qtyToAdd,
+        flavor: '',
         note: '',
         editingNote: false
       });
@@ -844,6 +845,7 @@
           : (hasNote ? `<div class="cart-item-note-preview">${escapeHtml(item.note)}</div>` : '');
 
         const unitWord = item.variant ? 'ထုပ်' : 'ခု';
+        const flavor = item.flavor || '';
 
         return `
           <div class="cart-item-row" data-cart-key="${escapeHtml(item.key)}">
@@ -872,6 +874,10 @@
               <button type="button" class="cart-note-btn ${hasNote ? 'has-note' : ''}" data-cart-action="toggle-note">
                 ${hasNote ? '✎ Note ပြင်ရန်' : '+ Note'}
               </button>
+              <div class="cart-flavor-switch" role="group" aria-label="အချို / အစပ် ရွေးရန်">
+                <button type="button" class="cart-flavor-btn is-sweet ${flavor === 'အချို' ? 'active' : ''}" data-cart-action="flavor" data-flavor="အချို" aria-pressed="${flavor === 'အချို'}">အချို</button>
+                <button type="button" class="cart-flavor-btn is-spicy ${flavor === 'အစပ်' ? 'active' : ''}" data-cart-action="flavor" data-flavor="အစပ်" aria-pressed="${flavor === 'အစပ်'}">အစပ်</button>
+              </div>
             </div>
             ${noteSectionHtml}
           </div>
@@ -1109,16 +1115,21 @@
         phone: els.custPhone.value.trim(),
         note: els.custNote.value.trim()
       },
-      items: t.detailedItems.map(i => ({
-        productId: i.productId,
-        variantId: i.variantId || null,
-        name: i.displayName,
-        qty: i.qty,
-        rate: i.rate,
-        buyPrice: i.buyPrice,
-        total: i.total,
-        note: (i.note || '').trim()
-      })),
+      items: t.detailedItems.map(i => {
+        const cleanNote = (i.note || '').trim();
+        const combinedNote = [i.flavor || '', cleanNote].filter(Boolean).join(' · ');
+        return {
+          productId: i.productId,
+          variantId: i.variantId || null,
+          name: i.displayName,
+          qty: i.qty,
+          rate: i.rate,
+          buyPrice: i.buyPrice,
+          total: i.total,
+          flavor: i.flavor || '',
+          note: combinedNote
+        };
+      }),
       subtotal: t.subtotal,
       discountAmount: t.discountAmount,
       delivery: t.delivery,
@@ -1137,7 +1148,7 @@
       const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
       const customerDeliFee = Math.max(0, Number(orderPayload.delivery) || 0);
       const actualDeliFee = isOwnCar ? 0 : customerDeliFee;
-      const itemsSummary = orderPayload.items.map(i => `${i.name} × ${i.qty}`).join(', ');
+      const itemsSummary = orderPayload.items.map(i => `${i.name}${i.flavor ? ' (' + i.flavor + ')' : ''} × ${i.qty}`).join(', ');
       const net = t.codAmount - actualDeliFee;
 
       savedDelivery = await DeliveryStore.add({
@@ -1415,6 +1426,10 @@
         if (inp) item.note = inp.value.trim();
         item.editingNote = false;
         renderCart();
+      } else if (action === 'flavor') {
+        const picked = btn.dataset.flavor || '';
+        item.flavor = item.flavor === picked ? '' : picked;
+        renderCart();
       }
     });
 
@@ -1651,6 +1666,7 @@
           productId: c.productId,
           variantId: c.variantId || null,
           qty: c.qty,
+          flavor: c.flavor || '',
           note: c.note || ''
         })),
         discountType,
@@ -1696,6 +1712,7 @@
           productId: c.productId,
           variantId: c.variantId || null,
           qty: c.qty,
+          flavor: c.flavor || '',
           note: c.note || '',
           editingNote: false
         }));
