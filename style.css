@@ -8119,3 +8119,172 @@ body.theme-dark .toast {
     color: #000000 !important;
   }
 }
+
+
+/* =========================================================
+   34. POS ITEM CARD UNIFORM ALIGNMENT & TOP-RIGHT STOCK CIRCLE
+   ========================================================= */
+.pos-prod-card {
+  position: relative;
+  height: 100%;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+
+.pos-stock-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pos-stock-badge.is-low {
+  background: var(--status-low-bg);
+  color: var(--status-low-text);
+  border-color: var(--status-low-dot);
+}
+
+.pos-stock-badge.is-out {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+  border-color: var(--status-out-dot);
+}
+
+body.theme-dark .pos-stock-badge {
+  background: var(--bg-input-soft);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+body.theme-dark .pos-stock-badge.is-low {
+  background: var(--status-low-bg);
+  color: var(--status-low-text);
+  border-color: var(--status-low-dot);
+}
+
+body.theme-dark .pos-stock-badge.is-out {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+  border-color: var(--status-out-dot);
+}
+
+/* Move variant pill to bottom-left of image so it never overlaps top-right stock circle */
+.pos-weight-pill {
+  top: auto;
+  right: auto;
+  bottom: 6px;
+  left: 6px;
+}
+
+.pos-prod-info {
+  width: 100%;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pos-prod-name {
+  font-size: 14px;
+  line-height: 1.45;
+  min-height: 2.9em;
+  max-height: 2.9em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.pos-prod-sub {
+  display: none;
+}
+
+.pos-prod-price {
+  margin-top: auto;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact Grid (အကွက်သေး) */
+.pos-product-grid.layout-compact .pos-stock-badge {
+  top: 6px;
+  right: 6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+
+.pos-product-grid.layout-compact .pos-weight-pill {
+  top: auto;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
+}
+
+.pos-product-grid.layout-compact .pos-prod-name {
+  font-size: 12.5px;
+  line-height: 1.4;
+  min-height: 2.8em;
+  max-height: 2.8em;
+}
+
+/* List View (List ပုံစံ) */
+.pos-product-grid.layout-list .pos-prod-card {
+  height: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.pos-product-grid.layout-list .pos-stock-badge {
+  top: 6px;
+  right: 8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  font-size: 10.5px;
+}
+
+.pos-product-grid.layout-list .pos-prod-info {
+  gap: 2px;
+}
+
+.pos-product-grid.layout-list .pos-prod-name {
+  font-size: 14px;
+  line-height: 1.4;
+  min-height: 0;
+  max-height: none;
+  -webkit-line-clamp: 1;
+}
+
+.pos-product-grid.layout-list .pos-prod-sub {
+  display: flex;
+  margin-top: 2px;
+}
+
+.pos-product-grid.layout-list .pos-prod-price {
+  margin-top: 16px;
+  align-self: flex-end;
+}

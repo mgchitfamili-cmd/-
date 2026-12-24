@@ -131,13 +131,17 @@
     return (Number(val) || 0).toLocaleString('en-US');
   }
 
+  function formatCardPrice(val) {
+    return Math.round(Number(val) || 0).toLocaleString('en-US');
+  }
+
   function formatPriceRange(prices) {
     const nums = prices.map(n => Number(n) || 0);
-    if (!nums.length) return formatMMK(0);
+    if (!nums.length) return formatCardPrice(0);
     const min = Math.min(...nums);
     const max = Math.max(...nums);
-    if (min === max) return formatMMK(min);
-    return `MMK ${formatShortMMK(min)} – ${formatShortMMK(max)}`;
+    if (min === max) return formatCardPrice(min);
+    return `${formatCardPrice(min)} – ${formatCardPrice(max)}`;
   }
 
   function getLocalTodayIso() {
@@ -509,13 +513,24 @@
         priceText = formatPriceRange(prices);
       } else {
         const displayRate = (isWholesale && p.wholesalePrice > 0) ? p.wholesalePrice : p.sellPrice;
-        priceText = formatMMK(displayRate);
+        priceText = formatCardPrice(displayRate);
       }
 
-      const stockText = isVariant ? `${p.stock} ထုပ် ကျန်` : `${p.stock} ခု ကျန်`;
+      const stockTitle = isVariant ? `${p.stock} ထုပ် ကျန်` : `${p.stock} ခု ကျန်`;
+      let stockBadgeCls = '';
+      if (p.stock <= 0) {
+        stockBadgeCls = 'is-out';
+      } else if (isVariant) {
+        if (p.variants.some(v => v.stock <= 0 || (v.lowStockAt > 0 && v.stock <= v.lowStockAt))) {
+          stockBadgeCls = 'is-low';
+        }
+      } else if (p.lowStockAt > 0 && p.stock <= p.lowStockAt) {
+        stockBadgeCls = 'is-low';
+      }
 
       return `
         <button type="button" class="pos-prod-card ${p.stock <= 0 ? 'out-of-stock' : ''}" data-prod-id="${escapeHtml(p.id)}">
+          <span class="pos-stock-badge ${stockBadgeCls}" title="${escapeHtml(stockTitle)}">${escapeHtml(String(p.stock))}</span>
           <div class="pos-prod-img">
             ${imgHtml}
             <span class="pos-incart-badge ${inCartQty > 0 ? '' : 'hidden'}" data-badge-prod="${escapeHtml(p.id)}">${inCartQty}</span>
@@ -523,10 +538,7 @@
           </div>
           <div class="pos-prod-info">
             <div class="pos-prod-name">${escapeHtml(p.name)}</div>
-            <div class="pos-prod-sub">
-              ${isVariant ? `<span class="pos-list-vtag">အထုပ်ခွဲ (${p.variants.length})</span>` : ''}
-              <span class="pos-prod-stock">${escapeHtml(stockText)}</span>
-            </div>
+            ${isVariant ? `<div class="pos-prod-sub"><span class="pos-list-vtag">အထုပ်ခွဲ (${p.variants.length})</span></div>` : ''}
           </div>
           <div class="pos-prod-price">${escapeHtml(priceText)}</div>
         </button>
