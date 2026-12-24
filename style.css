@@ -9563,3 +9563,103 @@ body {
     flex-shrink: 0;
   }
 }
+
+/* =========================================================
+   47. THEME-COLORED TOP BAR (SOFT GREEN & SOFT BLUE — LIGHT / DARK)
+   Seamlessly matches Sidebar Header (--sb-bg-top) & PWA status bar
+   ========================================================= */
+.top-nav {
+  background: var(--sb-bg-top);
+  border-bottom: 1px solid var(--sb-border);
+  color: #ffffff;
+}
+
+.top-nav .top-icon-btn,
+.top-nav .menu-toggle-btn,
+body.theme-dark .top-nav .top-icon-btn,
+body.theme-dark .top-nav .menu-toggle-btn {
+  background-color: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.top-nav .top-icon-btn:hover,
+.top-nav .menu-toggle-btn:hover,
+body.theme-dark .top-nav .top-icon-btn:hover,
+body.theme-dark .top-nav .menu-toggle-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.top-nav .channel-select,
+body.theme-dark .top-nav .channel-select {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.top-nav .channel-select:focus,
+body.theme-dark .top-nav .channel-select:focus {
+  background-color: rgba(255, 255, 255, 0.18);
+  border-color: var(--theme-accent);
+}
+
+.top-nav .channel-select option {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.top-nav .channel-select-wrap::after {
+  border-right-color: rgba(255, 255, 255, 0.88);
+  border-bottom-color: rgba(255, 255, 255, 0.88);
+}
+
+.top-nav .status-dot {
+  background: #3ad178;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+}
+
+.top-nav .status-dot.offline {
+  background: #f87171;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+}
+
+.top-nav .noti-badge {
+  border-color: var(--sb-bg-top);
+}
+
+.top-nav .top-icon-btn.role-btn,
+body.theme-dark .top-nav .top-icon-btn.role-btn {
+  background: var(--sb-active-bg);
+  border-color: var(--sb-active-bg);
+  color: var(--sb-active-text);
+}
+
+.top-nav .top-icon-btn.role-btn:hover,
+body.theme-dark .top-nav .top-icon-btn.role-btn:hover {
+  filter: brightness(0.95);
+}
+
+.top-nav .top-icon-btn.role-btn.is-staff,
+body.theme-dark .top-nav .top-icon-btn.role-btn.is-staff {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #2b1202;
+}
+
+/* Keep Popovers inside Top Bar cleanly styled in card colors */
+.top-nav .top-popover {
+  color: var(--text-body);
+}
+
+body.theme-dark .top-nav .top-icon-btn,
+body.theme-dark .top-nav .menu-toggle-btn,
+body.theme-dark .top-nav .channel-select {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--sb-text);
+}
+
+body.theme-dark .top-nav .top-icon-btn:hover,
+body.theme-dark .top-nav .menu-toggle-btn:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+}
