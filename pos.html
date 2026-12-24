@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=47" />
-  <script src="sidebar.js?v=47" defer></script>
-  <script src="store.js?v=47" defer></script>
-  <script src="printer.js?v=47" defer></script>
-  <script src="pos.js?v=47" defer></script>
+  <link rel="stylesheet" href="style.css?v=48" />
+  <script src="sidebar.js?v=48" defer></script>
+  <script src="store.js?v=48" defer></script>
+  <script src="printer.js?v=48" defer></script>
+  <script src="pos.js?v=48" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -150,8 +150,8 @@
                 <option value="">သိမ်းထားသော ဖောက်သည်...</option>
               </select>
             </div>
-            <button type="button" class="icon-btn" id="btnSaveCustomer" title="ဖောက်သည်သိမ်းရန်">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" class="icon-btn cust-save-circle-btn" id="btnSaveCustomer" title="ဖောက်သည်သိမ်းရန်" aria-label="ဖောက်သည်သိမ်းရန်">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                 <circle cx="8.5" cy="7" r="4"></circle>
                 <line x1="20" y1="8" x2="20" y2="14"></line>
@@ -160,10 +160,8 @@
             </button>
           </div>
 
-          <div class="form-row-2 mt-8">
-            <input type="text" id="custName" class="form-control" placeholder="ဖောက်သည်အမည်" />
-            <input type="tel" id="custPhone" class="form-control" placeholder="ဖုန်းနံပါတ်" />
-          </div>
+          <input type="text" id="custName" class="form-control mt-8" placeholder="ဖောက်သည်အမည်" />
+          <input type="tel" id="custPhone" class="form-control mt-8" placeholder="ဖုန်းနံပါတ်" />
 
           <input type="text" id="custNote" class="form-control mt-8" placeholder="လိပ်စာ" />
 

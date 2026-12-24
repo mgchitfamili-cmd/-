@@ -8827,3 +8827,44 @@ body.theme-dark .cart-hdr-clear:hover {
     height: 14px;
   }
 }
+
+/* =========================================================
+   41. CIRCULAR SAVE CUSTOMER BUTTON POLISH
+   ========================================================= */
+.pos-cust-body .icon-btn.cust-save-circle-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  flex-shrink: 0;
+  background: var(--theme-btn);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pos-cust-body .icon-btn.cust-save-circle-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.pos-cust-body .icon-btn.cust-save-circle-btn:hover {
+  background: var(--theme-btn-hover);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.pos-cust-body .icon-btn.cust-save-circle-btn:active {
+  transform: scale(0.92);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+}
+
+body.theme-dark .pos-cust-body .icon-btn.cust-save-circle-btn {
+  background: var(--theme-btn);
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+body.theme-dark .pos-cust-body .icon-btn.cust-save-circle-btn:hover {
+  background: var(--theme-btn-hover);
+}
