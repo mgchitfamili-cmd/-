@@ -610,6 +610,10 @@
     els.editDate.value = getOrderDateIso(order) || getLocalTodayIso();
     els.editChannel.value = order.channel === 'online' ? 'online' : 'shop';
     els.editStatus.value = order.status || 'completed';
+    const allowRefund = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canRefund');
+    const refundOpt = els.editStatus.querySelector('option[value="refunded"]');
+    if (refundOpt) refundOpt.disabled = !allowRefund && order.status !== 'refunded';
+    els.editStatus.disabled = !allowRefund && order.status === 'refunded';
     els.editCashier.value = order.soldByRole === 'staff' ? 'staff' : 'admin';
     els.editCustName.value = order.customer?.name || '';
     els.editCustPhone.value = order.customer?.phone || '';
@@ -652,6 +656,11 @@
 
     const grandTotal = updateEditTotalsPreview();
     const nextStatus = els.editStatus.value;
+    const canRefund = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canRefund');
+    if (!canRefund && nextStatus !== prevOrder.status && (nextStatus === 'refunded' || prevOrder.status === 'refunded')) {
+      showToast('ငွေပြန်အမ်း (Refund) ခွင့် ပိတ်ထားပါသည်');
+      return;
+    }
     let nextPayMethod = els.editPayMethod.value.trim() || 'Cash';
     const discountAmount = Math.min(subtotal, rawDiscount);
     const delivery = Math.max(0, Number(els.editDelivery.value) || 0);

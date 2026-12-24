@@ -230,7 +230,14 @@
   }
 
   function writeJson(key, value) {
-    localStorage.setItem(key, JSON.stringify(value));
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (err) {
+      const isQuota = err && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014);
+      throw new Error(isQuota
+        ? 'Storage ပြည့်နေသောကြောင့် သိမ်းဆည်းမရပါ — မှတ်တမ်းအဟောင်းအချို့ ရှင်းလင်းပါ'
+        : 'ဒေတာသိမ်းဆည်းရာတွင် အမှားဖြစ်နေပါသည်');
+    }
   }
 
   function getCompactDateStamp(dateObj = new Date()) {
@@ -320,7 +327,17 @@
       const arr = Array.isArray(list) ? list : [];
       arr.unshift(record);
       if (arr.length > this.MAX_LOGS) arr.length = this.MAX_LOGS;
-      writeJson(KEYS.ACTIVITY, arr);
+      try {
+        writeJson(KEYS.ACTIVITY, arr);
+      } catch {
+        // Secondary log must never abort a primary sale/stock save; trim and retry once
+        try {
+          arr.length = Math.min(arr.length, 200);
+          writeJson(KEYS.ACTIVITY, arr);
+        } catch {
+          // Ignore if storage is completely full
+        }
+      }
       return record;
     },
 
@@ -712,6 +729,32 @@
       return clean;
     },
 
+    computeDeductedItems(productsList, items) {
+      const stockMap = new Map();
+      (productsList || []).forEach(p => {
+        if (p.productType === 'variant' && Array.isArray(p.variants)) {
+          p.variants.forEach(v => {
+            stockMap.set(`${p.id}__${v.id}`, Math.max(0, Number(v.stock) || 0));
+          });
+        } else {
+          stockMap.set(p.id, Math.max(0, Number(p.stock) || 0));
+        }
+      });
+
+      return (items || []).map(ci => {
+        const qty = Math.max(0, Number(ci.qty) || 0);
+        const key = ci.variantId ? `${ci.productId}__${ci.variantId}` : ci.productId;
+        let deductedQty = 0;
+        if (stockMap.has(key) && qty > 0) {
+          const before = stockMap.get(key);
+          const after = Math.max(0, Number((before - qty).toFixed(2)));
+          deductedQty = Number((before - after).toFixed(2));
+          stockMap.set(key, after);
+        }
+        return { ...ci, deductedQty };
+      });
+    },
+
     async deductStockWithReport(cartItems) {
       const all = await this.getAll();
       const updatedItems = (cartItems || []).map(ci => {
@@ -799,6 +842,68 @@
           p.stock = Math.max(0, Number((p.stock + direction * qty).toFixed(2)));
           if (updateBuyPrice && cost > 0) {
             p.buyPrice = cost;
+          }
+        }
+      });
+
+      return this.saveAll(all, { silent: true });
+    },
+
+    async revertPurchaseBuyPrices(deletedPurchase, remainingPurchases = []) {
+      if (!deletedPurchase || !deletedPurchase.updateBuyPrice || !Array.isArray(deletedPurchase.items) || !deletedPurchase.items.length) {
+        return this.getAll();
+      }
+      const all = await this.getAll();
+      const delTs = Number(deletedPurchase.createdAt) || 0;
+      const others = (remainingPurchases || [])
+        .filter(p => p && p.id !== deletedPurchase.id && p.updateBuyPrice && Array.isArray(p.items))
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+      deletedPurchase.items.forEach(pi => {
+        const p = all.find(x => x.id === pi.productId);
+        if (!p) return;
+        const targetObj = (p.productType === 'variant' && pi.variantId && Array.isArray(p.variants))
+          ? p.variants.find(vx => vx.id === pi.variantId)
+          : p;
+        if (!targetObj) return;
+
+        // If a newer purchase already updated this item's buyPrice, keep the newer price
+        const hasNewer = others.some(po =>
+          (Number(po.createdAt) || 0) > delTs &&
+          po.items.some(x => x.productId === pi.productId && (x.variantId || null) === (pi.variantId || null))
+        );
+        if (hasNewer) return;
+
+        const setCost = (pi.effectiveUnitCost !== undefined && pi.effectiveUnitCost !== null && Number(pi.effectiveUnitCost) > 0)
+          ? Number(pi.effectiveUnitCost)
+          : Math.max(0, Number(pi.unitCost) || 0);
+
+        // Only revert if product's current buyPrice still reflects this purchase (do not clobber a manual edit)
+        if (setCost > 0 && Math.abs((Number(targetObj.buyPrice) || 0) - setCost) > 0.5) return;
+
+        // Restore from the most recent older purchase if available, otherwise from saved prevBuyPrice
+        let restoredPrice = null;
+        for (const po of others) {
+          const matchItem = po.items.find(x => x.productId === pi.productId && (x.variantId || null) === (pi.variantId || null));
+          if (matchItem) {
+            const c = (matchItem.effectiveUnitCost !== undefined && matchItem.effectiveUnitCost !== null && Number(matchItem.effectiveUnitCost) > 0)
+              ? Number(matchItem.effectiveUnitCost)
+              : Math.max(0, Number(matchItem.unitCost) || 0);
+            if (c > 0) {
+              restoredPrice = c;
+              break;
+            }
+          }
+        }
+
+        if (restoredPrice === null && pi.prevBuyPrice !== null && pi.prevBuyPrice !== undefined) {
+          restoredPrice = Math.max(0, Number(pi.prevBuyPrice) || 0);
+        }
+
+        if (restoredPrice !== null) {
+          targetObj.buyPrice = restoredPrice;
+          if (p.productType === 'variant' && Array.isArray(p.variants) && p.variants.length) {
+            p.buyPrice = p.variants[0].buyPrice;
           }
         }
       });
@@ -1067,12 +1172,12 @@
       });
       return list[idx];
     },
-    async remove(id) {
+    async remove(id, opts = {}) {
       const all = await this.getAll();
       const target = all.find(o => o.id === id);
       const list = all.filter(o => o.id !== id);
       writeJson(KEYS.ORDERS, list);
-      if (target) {
+      if (target && !opts.silent) {
         ActivityStore.log({
           module: 'order',
           action: 'delete',
@@ -1715,6 +1820,9 @@
       const effectiveUnitCost = (it.effectiveUnitCost !== undefined && it.effectiveUnitCost !== null)
         ? Math.max(0, Number(it.effectiveUnitCost) || 0)
         : unitCost;
+      const prevBuyPrice = (it.prevBuyPrice !== undefined && it.prevBuyPrice !== null && it.prevBuyPrice !== '')
+        ? Math.max(0, Number(it.prevBuyPrice) || 0)
+        : null;
       return {
         productId: String(it.productId || ''),
         variantId: it.variantId || null,
@@ -1722,6 +1830,7 @@
         qty,
         unitCost,
         effectiveUnitCost,
+        prevBuyPrice,
         total
       };
     }).filter(it => it.name && it.qty > 0) : [];

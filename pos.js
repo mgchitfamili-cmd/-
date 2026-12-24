@@ -35,6 +35,7 @@
   let savedCatalogScrollY = 0;
   let mobBumpTimer = null;
   let toastTimer = null;
+  let isCheckingOut = false;
 
   const els = {
     btnMobBackToCatalog: document.getElementById('btnMobBackToCatalog'),
@@ -1384,6 +1385,7 @@
      CHECKOUT & RECEIPT
      ======================================================= */
   async function handleCheckout() {
+    if (isCheckingOut) return;
     const t = calculateTotals();
     if (!t.detailedItems.length) {
       showToast('ဈေးခြင်းထဲ ကုန်ပစ္စည်း အရင်ထည့်ပါ');
@@ -1526,55 +1528,93 @@
       change: t.change
     };
 
-    const stockRes = await ProductStore.deductStockWithReport(orderPayload.items);
-    products = stockRes.products;
-    orderPayload.items = stockRes.items;
-    const savedOrder = await OrderStore.add(orderPayload);
+    isCheckingOut = true;
+    if (els.btnCheckout) els.btnCheckout.disabled = true;
 
-    // Create a Delivery record when a Delivery carrier is selected
+    let savedOrder = null;
     let savedDelivery = null;
-    if (chosenCarrier && window.DeliveryStore) {
-      const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
-      const customerDeliFee = Math.max(0, Number(orderPayload.delivery) || 0);
-      const actualDeliFee = isOwnCar ? 0 : customerDeliFee;
-      const itemsSummary = orderPayload.items.map(i => `${i.name}${i.flavor ? ' (' + i.flavor + ')' : ''} × ${i.qty}`).join(', ');
-      const net = t.codAmount - actualDeliFee;
+    let secondaryWarn = '';
 
-      savedDelivery = await DeliveryStore.add({
-        orderId: savedOrder.id,
-        trackingNo: '',
-        carrier: chosenCarrier,
-        deliveryCity: chosenCity,
-        handedDate: orderPayload.saleDate,
-        customerName: orderPayload.customer.name || 'လက်လီဝယ်သူ',
-        customerPhone: orderPayload.customer.phone,
-        customerAddress: orderPayload.customer.note,
-        itemsSummary,
-        items: orderPayload.items,
-        paidNow: t.paidNow,
-        paidMethod,
-        codAmount: t.codAmount,
-        customerDeliFee,
-        deliFee: actualDeliFee,
-        settled: net === 0,
-        status: 'handed'
-      });
-      await loadDeliveryDropdowns();
-    } else if (chosenCity && window.DeliveryStore) {
-      await DeliveryStore.addCity(chosenCity);
-      await loadDeliveryDropdowns();
+    try {
+      // 1. Read fresh stock to calculate exact deductedQty BEFORE saving anything
+      const latestProducts = await ProductStore.getAll();
+      orderPayload.items = ProductStore.computeDeductedItems(latestProducts, orderPayload.items);
+
+      // 2. Save Order FIRST (if storage/Firestore fails here, zero stock is touched)
+      savedOrder = await OrderStore.add(orderPayload);
+
+      // 3. Deduct Stock (if this fails, rollback the newly saved Order cleanly)
+      try {
+        products = await ProductStore.deductStock(orderPayload.items);
+      } catch (stockErr) {
+        try {
+          await OrderStore.remove(savedOrder.id, { silent: true });
+        } catch {}
+        throw stockErr;
+      }
+
+      // 4. Secondary records (Delivery & Customer) - isolate failures so completed sale stays intact
+      if (chosenCarrier && window.DeliveryStore) {
+        try {
+          const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
+          const customerDeliFee = Math.max(0, Number(orderPayload.delivery) || 0);
+          const actualDeliFee = isOwnCar ? 0 : customerDeliFee;
+          const itemsSummary = orderPayload.items.map(i => `${i.name}${i.flavor ? ' (' + i.flavor + ')' : ''} × ${i.qty}`).join(', ');
+          const net = t.codAmount - actualDeliFee;
+
+          savedDelivery = await DeliveryStore.add({
+            orderId: savedOrder.id,
+            trackingNo: '',
+            carrier: chosenCarrier,
+            deliveryCity: chosenCity,
+            handedDate: orderPayload.saleDate,
+            customerName: orderPayload.customer.name || 'လက်လီဝယ်သူ',
+            customerPhone: orderPayload.customer.phone,
+            customerAddress: orderPayload.customer.note,
+            itemsSummary,
+            items: orderPayload.items,
+            paidNow: t.paidNow,
+            paidMethod,
+            codAmount: t.codAmount,
+            customerDeliFee,
+            deliFee: actualDeliFee,
+            settled: net === 0,
+            status: 'handed'
+          });
+          await loadDeliveryDropdowns();
+        } catch (deliErr) {
+          secondaryWarn = deliErr?.message || 'Delivery မှတ်တမ်း သိမ်းမရပါ';
+        }
+      } else if (chosenCity && window.DeliveryStore) {
+        try {
+          await DeliveryStore.addCity(chosenCity);
+          await loadDeliveryDropdowns();
+        } catch {}
+      }
+
+      if (orderPayload.customer.name || orderPayload.customer.phone) {
+        try {
+          await CustomerStore.save(orderPayload.customer);
+          customers = await CustomerStore.getAll();
+          renderCustomerDropdown();
+        } catch {}
+      }
+
+      showReceiptModal(savedOrder, savedDelivery);
+      resetPosForm();
+      renderCatalog();
+      if (secondaryWarn) {
+        showToast(`ဘောင်ချာသိမ်းပြီးသော်လည်း: ${secondaryWarn}`);
+      } else {
+        showToast(savedDelivery ? 'ငွေရှင်းပြီး Delivery စာရင်းထဲ ထည့်ပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
+      }
+    } catch (err) {
+      showToast(err?.message || 'ငွေရှင်းသိမ်းဆည်းရာတွင် အမှားဖြစ်နေပါသည်');
+      return;
+    } finally {
+      isCheckingOut = false;
+      if (els.btnCheckout) els.btnCheckout.disabled = false;
     }
-
-    if (orderPayload.customer.name || orderPayload.customer.phone) {
-      await CustomerStore.save(orderPayload.customer);
-      customers = await CustomerStore.getAll();
-      renderCustomerDropdown();
-    }
-
-    showReceiptModal(savedOrder, savedDelivery);
-    resetPosForm();
-    renderCatalog();
-    showToast(savedDelivery ? 'ငွေရှင်းပြီး Delivery စာရင်းထဲ ထည့်ပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
 
     const prnSettings = window.SettingsStore ? SettingsStore.getSync() : {};
     if (prnSettings.autoPrint) {

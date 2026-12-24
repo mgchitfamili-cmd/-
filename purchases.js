@@ -24,6 +24,7 @@
   let activeDetailPo = null;
   let activePayPo = null;
   let toastTimer = null;
+  let isSavingPurchase = false;
 
   const els = {
     lockedCard: document.getElementById('purchasesLockedCard'),
@@ -535,6 +536,7 @@
 
   async function saveNewPurchase(e) {
     e.preventDefault();
+    if (isSavingPurchase) return;
     if (!draftItems.length) {
       showToast('ဝယ်ယူမည့် ကုန်ပစ္စည်း အနည်းဆုံး ၁ မျိုး ထည့်ပါ');
       return;
@@ -573,65 +575,91 @@
       return;
     }
 
-    const t = calcDraftTotals();
-    const updateBuyPrice = Boolean(els.chkUpdateBuyPrice.checked);
-    const netFreightAdj = t.transport - t.discount;
-    const totalQtySum = validDraft.reduce((s, it) => s + (Number(it.qty) || 0), 0);
-
-    const itemsPayload = validDraft.map(it => {
-      const qty = Number(it.qty) || 0;
-      const unitCost = Number(it.unitCost) || 0;
-      const lineTotal = Math.round(qty * unitCost);
-      const share = t.subtotal > 0 ? (lineTotal / t.subtotal) : (totalQtySum > 0 ? (qty / totalQtySum) : 0);
-      const landedLineTotal = Math.max(0, Math.round(lineTotal + netFreightAdj * share));
-      const effectiveUnitCost = qty > 0 ? Math.round(landedLineTotal / qty) : unitCost;
-      return {
-        productId: it.productId,
-        variantId: it.variantId || null,
-        name: it.name,
-        qty,
-        unitCost,
-        effectiveUnitCost,
-        total: lineTotal
+    isSavingPurchase = true;
+    try {
+      const freshProducts = await ProductStore.getAll();
+      const getCurrentBuyPrice = (productId, variantId) => {
+        const prod = freshProducts.find(x => x.id === productId);
+        if (!prod) return 0;
+        if (variantId && prod.productType === 'variant' && Array.isArray(prod.variants)) {
+          const v = prod.variants.find(vx => vx.id === variantId);
+          if (v) return Math.max(0, Number(v.buyPrice) || 0);
+        }
+        return Math.max(0, Number(prod.buyPrice) || 0);
       };
-    });
 
-    const payload = {
-      purchaseDate: els.fDate.value || getLocalTodayIso(),
-      invoiceNo: els.fInvoiceNo.value.trim(),
-      supplierId,
-      supplierName,
-      supplierPhone,
-      items: itemsPayload,
-      subtotal: t.subtotal,
-      discount: t.discount,
-      transportFee: t.transport,
-      grandTotal: t.grandTotal,
-      paidAmount: t.paidNow,
-      paymentMethod: t.paidNow > 0 ? els.fPayMethod.value : 'Credit',
-      stockAdded: true,
-      updateBuyPrice,
-      landedCostApplied: updateBuyPrice,
-      note: els.fNote.value.trim()
-    };
+      const t = calcDraftTotals();
+      const updateBuyPrice = Boolean(els.chkUpdateBuyPrice.checked);
+      const netFreightAdj = t.transport - t.discount;
+      const totalQtySum = validDraft.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
-    // 1. Save purchase record
-    await PurchaseStore.add(payload);
+      const itemsPayload = validDraft.map(it => {
+        const qty = Number(it.qty) || 0;
+        const unitCost = Number(it.unitCost) || 0;
+        const lineTotal = Math.round(qty * unitCost);
+        const share = t.subtotal > 0 ? (lineTotal / t.subtotal) : (totalQtySum > 0 ? (qty / totalQtySum) : 0);
+        const landedLineTotal = Math.max(0, Math.round(lineTotal + netFreightAdj * share));
+        const effectiveUnitCost = qty > 0 ? Math.round(landedLineTotal / qty) : unitCost;
+        return {
+          productId: it.productId,
+          variantId: it.variantId || null,
+          name: it.name,
+          qty,
+          unitCost,
+          effectiveUnitCost,
+          prevBuyPrice: getCurrentBuyPrice(it.productId, it.variantId),
+          total: lineTotal
+        };
+      });
 
-    // 2. Automatically increase inventory stock (+ update buyPrice if checked)
-    products = await ProductStore.applyPurchaseStock(itemsPayload, {
-      direction: 1,
-      updateBuyPrice
-    });
+      const payload = {
+        purchaseDate: els.fDate.value || getLocalTodayIso(),
+        invoiceNo: els.fInvoiceNo.value.trim(),
+        supplierId,
+        supplierName,
+        supplierPhone,
+        items: itemsPayload,
+        subtotal: t.subtotal,
+        discount: t.discount,
+        transportFee: t.transport,
+        grandTotal: t.grandTotal,
+        paidAmount: t.paidNow,
+        paymentMethod: t.paidNow > 0 ? els.fPayMethod.value : 'Credit',
+        stockAdded: true,
+        updateBuyPrice,
+        landedCostApplied: updateBuyPrice,
+        note: els.fNote.value.trim()
+      };
 
-    purchases = await PurchaseStore.getAll();
-    buildFlatCatalog();
-    syncSupplierDropdowns();
-    renderTable();
-    els.modal.classList.remove('open');
-    showToast(t.due > 0
-      ? `ကုန်အဝင် Stock ပေါင်းထည့်ပြီး Supplier အကြွေး ${formatShortMMK(t.due)} မှတ်ပြီးပါပြီ`
-      : 'ဝယ်ယူမှုသိမ်းပြီး Stock အလိုအလျောက် ပေါင်းထည့်ပြီးပါပြီ');
+      // 1. Save purchase record first
+      const savedPo = await PurchaseStore.add(payload);
+
+      // 2. Increase inventory stock (+ update buyPrice if checked), rollback PO if this fails
+      try {
+        products = await ProductStore.applyPurchaseStock(itemsPayload, {
+          direction: 1,
+          updateBuyPrice
+        });
+      } catch (stockErr) {
+        try {
+          await PurchaseStore.remove(savedPo.id);
+        } catch {}
+        throw stockErr;
+      }
+
+      purchases = await PurchaseStore.getAll();
+      buildFlatCatalog();
+      syncSupplierDropdowns();
+      renderTable();
+      els.modal.classList.remove('open');
+      showToast(t.due > 0
+        ? `ကုန်အဝင် Stock ပေါင်းထည့်ပြီး Supplier အကြွေး ${formatShortMMK(t.due)} မှတ်ပြီးပါပြီ`
+        : 'ဝယ်ယူမှုသိမ်းပြီး Stock အလိုအလျောက် ပေါင်းထည့်ပြီးပါပြီ');
+    } catch (err) {
+      showToast(err?.message || 'ဝယ်ယူမှု သိမ်းဆည်းမရပါ');
+    } finally {
+      isSavingPurchase = false;
+    }
   }
 
   /* =======================================================
@@ -718,16 +746,39 @@
     if (!p) return;
     if (!confirm(`"${p.id} (${p.supplierName})" ဝယ်ယူမှုဘောင်ချာကို ဖျက်မှာ သေချာပါသလား?`)) return;
 
-    if (p.stockAdded && Array.isArray(p.items) && p.items.length) {
-      if (confirm('ဒီဝယ်ယူမှုကနေ ပေါင်းတိုးထားတဲ့ ကုန်ပစ္စည်းလက်ကျန် (Stock) တွေကို ပြန်နှုတ်မလား?')) {
+    const remaining = purchases.filter(x => x.id !== id);
+    const hasItems = Array.isArray(p.items) && p.items.length > 0;
+    let revertedBuyPrice = false;
+
+    if (hasItems && p.stockAdded) {
+      const msg = p.updateBuyPrice
+        ? 'ဒီဝယ်ယူမှုကနေ ပေါင်းတိုးထားတဲ့ Stock ကို ပြန်နှုတ်ပြီး ပြောင်းထားတဲ့ ဝယ်ဈေးတွေကိုပါ မူလအတိုင်း ပြန်ပြောင်းမလား?'
+        : 'ဒီဝယ်ယူမှုကနေ ပေါင်းတိုးထားတဲ့ ကုန်ပစ္စည်းလက်ကျန် (Stock) တွေကို ပြန်နှုတ်မလား?';
+      if (confirm(msg)) {
         products = await ProductStore.applyPurchaseStock(p.items, { direction: -1 });
+        if (p.updateBuyPrice) {
+          products = await ProductStore.revertPurchaseBuyPrices(p, remaining);
+          revertedBuyPrice = true;
+        }
+        buildFlatCatalog();
+      } else if (p.updateBuyPrice && confirm('Stock မနှုတ်ပေမယ့် ဒီဝယ်ယူမှုက ပြောင်းထားတဲ့ ဝယ်ဈေးတွေကို မူလအတိုင်း ပြန်ပြောင်းမလား?')) {
+        products = await ProductStore.revertPurchaseBuyPrices(p, remaining);
+        revertedBuyPrice = true;
+        buildFlatCatalog();
+      }
+    } else if (hasItems && p.updateBuyPrice) {
+      if (confirm('ဒီဝယ်ယူမှုက ပြောင်းထားတဲ့ ဝယ်ဈေးတွေကို မူလအတိုင်း ပြန်ပြောင်းမလား?')) {
+        products = await ProductStore.revertPurchaseBuyPrices(p, remaining);
+        revertedBuyPrice = true;
         buildFlatCatalog();
       }
     }
 
     purchases = await PurchaseStore.remove(id);
     renderTable();
-    showToast('ဝယ်ယူမှုမှတ်တမ်း ဖျက်လိုက်ပါပြီ');
+    showToast(revertedBuyPrice
+      ? 'ဝယ်ယူမှုဖျက်ပြီး မူလဝယ်ဈေး ပြန်ပြောင်းပြီးပါပြီ'
+      : 'ဝယ်ယူမှုမှတ်တမ်း ဖျက်လိုက်ပါပြီ');
   }
 
   function exportCsv() {
