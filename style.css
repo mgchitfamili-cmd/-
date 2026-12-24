@@ -8569,12 +8569,8 @@ body.theme-dark .cart-flavor-btn.is-spicy.active {
 }
 
 /* =========================================================
-   39. TIGHT MOBILE POS TOP SPACING & STICKY SWITCH + SEARCH FILTER
+   39. MOBILE POS WITHOUT TOP SWITCH: STICKY SEARCH + FLOATING HELD/CART BAR
    ========================================================= */
-.pos-mob-tabs-wrap {
-  display: none;
-}
-
 .pos-search-wrap {
   flex-shrink: 0;
 }
@@ -8590,43 +8586,111 @@ body.theme-dark .cart-flavor-btn.is-spicy.active {
 
   body[data-page="pos"].pos-mob-tab-cart .pos-layout {
     gap: 10px;
+    padding-top: 8px;
   }
 
-  /* Sticky Switch Wrapper (Top Bar ↔ Switch gap = 6px) */
-  .pos-mob-tabs-wrap {
-    display: block;
-    order: 0;
-    position: sticky;
-    top: var(--pos-nav-h, 51px);
-    z-index: 420;
-    background: var(--bg-page);
-    margin: 0 -16px;
-    padding: 6px 16px 3px 16px;
-  }
-
-  body[data-page="pos"].pos-mob-tab-cart .pos-mob-tabs-wrap {
-    padding-bottom: 6px;
-    margin-bottom: -4px;
-  }
-
-  /* Sticky Search Filter Wrapper (Switch ↔ Search gap = 3px + 3px = 6px) */
+  /* Sticky Search Filter directly below Top Bar (gap = 6px) */
   body[data-page="pos"] .pos-search-wrap {
     position: sticky;
-    top: calc(var(--pos-nav-h, 51px) + var(--pos-tabs-h, 59px));
+    top: var(--pos-nav-h, 51px);
     z-index: 410;
     background: var(--bg-page);
     margin: 0 -16px;
-    padding: 3px 16px 8px 16px;
+    padding: 6px 16px 8px 16px;
   }
 
   body[data-page="pos"] .pos-search-card {
     margin-bottom: 0;
   }
 
-  /* Online mode customer card breathing room between sticky switch & search */
+  /* Online mode customer card sits cleanly under Top Bar */
   body[data-page="pos"].pos-mob-tab-catalog.channel-online .pos-customer-card {
-    margin-top: 3px;
-    margin-bottom: 5px;
+    margin-top: 8px;
+    margin-bottom: 4px;
+  }
+
+  /* Dual Bottom Floating Bar (Held Carts + Checkout Cart) */
+  .pos-mob-bar-inner {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    pointer-events: none;
+  }
+
+  .pos-mob-cart-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    margin: 0;
+  }
+
+  .pos-mob-held-btn {
+    pointer-events: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px 10px 14px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius-inner);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(12, 35, 25, 0.2);
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+
+  .pos-mob-held-btn:active {
+    transform: scale(0.98);
+  }
+
+  .pos-mob-held-icon {
+    background: var(--status-low-bg);
+    color: var(--status-low-text);
+  }
+
+  .pos-mob-held-count {
+    background: #f59e0b;
+    color: #2b1202;
+    border-color: var(--bg-card);
+  }
+
+  .pos-mob-held-btn .pos-mob-cart-sub {
+    color: var(--text-muted);
+  }
+
+  .pos-mob-held-btn .pos-mob-cart-total {
+    color: var(--text-primary);
+  }
+
+  .pos-mob-held-cta {
+    background: var(--status-low-bg);
+    color: var(--status-low-text);
+  }
+
+  /* Compact Held Pill when active cart is also present */
+  .pos-mob-held-btn.is-compact {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .pos-mob-held-btn.is-compact .pos-mob-held-meta,
+  .pos-mob-held-btn.is-compact .pos-mob-held-cta {
+    display: none;
+  }
+
+  body.theme-dark .pos-mob-held-btn {
+    background: var(--bg-card);
+    border-color: var(--border-strong);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -8636,17 +8700,10 @@ body.theme-dark .cart-flavor-btn.is-spicy.active {
     margin: -28px -32px 0 -32px;
   }
 
-  .pos-mob-tabs-wrap,
   body[data-page="pos"] .pos-search-wrap {
     margin-left: -32px;
     margin-right: -32px;
     padding-left: 32px;
     padding-right: 32px;
-  }
-}
-
-@media print {
-  .pos-mob-tabs-wrap {
-    display: none !important;
   }
 }

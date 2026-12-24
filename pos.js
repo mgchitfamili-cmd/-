@@ -33,10 +33,11 @@
   let toastTimer = null;
 
   const els = {
-    mobileTabs: document.getElementById('posMobileTabs'),
-    mobTabCartBadge: document.getElementById('mobTabCartBadge'),
     btnMobBackToCatalog: document.getElementById('btnMobBackToCatalog'),
     mobileCartBar: document.getElementById('posMobileCartBar'),
+    btnMobOpenHeld: document.getElementById('btnMobOpenHeld'),
+    mobBarHeldCount: document.getElementById('mobBarHeldCount'),
+    mobBarHeldSub: document.getElementById('mobBarHeldSub'),
     btnMobOpenCart: document.getElementById('btnMobOpenCart'),
     mobBarCartCount: document.getElementById('mobBarCartCount'),
     mobBarCartSub: document.getElementById('mobBarCartSub'),
@@ -250,22 +251,13 @@
       const navH = Math.floor(topNav.getBoundingClientRect().height);
       if (navH > 0) root.style.setProperty('--pos-nav-h', navH + 'px');
     }
-    const tabsWrap = document.getElementById('posMobileTabsWrap');
-    if (tabsWrap) {
-      const tabsH = Math.floor(tabsWrap.getBoundingClientRect().height);
-      if (tabsH > 0) root.style.setProperty('--pos-tabs-h', tabsH + 'px');
-    }
   }
 
   function updateMobileCartBar(totalsObj = null) {
     const itemTypes = cart.length;
     const totalQty = cart.reduce((sum, c) => sum + (Number(c.qty) || 0), 0);
+    const heldCount = heldCarts.length;
     const grandTotal = totalsObj ? totalsObj.grandTotal : 0;
-
-    if (els.mobTabCartBadge) {
-      els.mobTabCartBadge.textContent = String(totalQty);
-      els.mobTabCartBadge.classList.toggle('hidden', totalQty <= 0);
-    }
 
     if (els.mobBarCartCount) els.mobBarCartCount.textContent = String(totalQty);
     if (els.mobBarCartSub) {
@@ -274,10 +266,20 @@
         : `${itemTypes} မျိုး • ${totalQty} ခု`;
     }
     if (els.mobBarCartTotal) {
-      els.mobBarCartTotal.textContent = `MMK ${formatShortMMK(grandTotal)}`;
+      els.mobBarCartTotal.textContent = formatCardPrice(grandTotal);
     }
 
-    const showBar = totalQty > 0 && mobileTab === 'catalog';
+    if (els.mobBarHeldCount) els.mobBarHeldCount.textContent = String(heldCount);
+    if (els.mobBarHeldSub) els.mobBarHeldSub.textContent = `${heldCount} စောင်`;
+
+    const hasCart = totalQty > 0;
+    const hasHeld = heldCount > 0;
+    const showBar = (hasCart || hasHeld) && mobileTab === 'catalog';
+
+    els.btnMobOpenCart?.classList.toggle('hidden', !hasCart);
+    els.btnMobOpenHeld?.classList.toggle('hidden', !hasHeld);
+    els.btnMobOpenHeld?.classList.toggle('is-compact', hasCart && hasHeld);
+
     els.mobileCartBar?.classList.toggle('hidden', !showBar);
     document.body.classList.toggle('pos-has-mob-bar', showBar);
   }
@@ -303,13 +305,7 @@
     document.body.classList.toggle('pos-mob-tab-catalog', target === 'catalog');
     document.body.classList.toggle('pos-mob-tab-cart', target === 'cart');
 
-    if (els.mobileTabs) {
-      els.mobileTabs.querySelectorAll('.pos-mob-tab').forEach(btn => {
-        const active = btn.dataset.mobTab === target;
-        btn.classList.toggle('active', active);
-        btn.setAttribute('aria-selected', String(active));
-      });
-    }
+
 
     const t = calculateTotals();
     updateMobileCartBar(t);
@@ -937,6 +933,7 @@
         ? `ခေတ္တသိမ်း (${heldCarts.length})`
         : 'ခေတ္တသိမ်းထားမည်';
     }
+    updateMobileCartBar(calculateTotals());
   }
 
   function renderHeldModal() {
@@ -1367,10 +1364,9 @@
      EVENTS
      ======================================================= */
   function bindEvents() {
-    els.mobileTabs?.addEventListener('click', (e) => {
-      const btn = e.target.closest('.pos-mob-tab');
-      if (!btn) return;
-      setMobileTab(btn.dataset.mobTab);
+    els.btnMobOpenHeld?.addEventListener('click', () => {
+      renderHeldModal();
+      openModal('heldModal');
     });
 
     els.btnMobOpenCart?.addEventListener('click', () => {
