@@ -505,6 +505,36 @@
       menuEl.innerHTML = html;
     }
 
+    let layoutRaf = 0;
+    let outsideTap = null;
+
+    function updateMenuLayout() {
+      if (!openState) return;
+      const vv = window.visualViewport;
+      const vpTop = vv ? vv.offsetTop : 0;
+      const vpHeight = vv ? vv.height : window.innerHeight;
+      const vpBottom = vpTop + vpHeight;
+      const navEl = document.getElementById('appTopNav');
+      const navBottom = navEl ? Math.max(vpTop, navEl.getBoundingClientRect().bottom) : vpTop + 52;
+
+      const rect = inputEl.getBoundingClientRect();
+      const spaceBelow = Math.floor(vpBottom - rect.bottom - 10);
+      const spaceAbove = Math.floor(rect.top - navBottom - 10);
+
+      const openUp = spaceBelow < 135 && spaceAbove > spaceBelow + 24;
+      wrapEl.classList.toggle('open-up', openUp);
+
+      const avail = openUp ? spaceAbove : spaceBelow;
+      const maxH = Math.max(110, Math.min(248, avail));
+      menuEl.style.maxHeight = `${maxH}px`;
+    }
+
+    function scheduleMenuLayout() {
+      if (!openState) return;
+      cancelAnimationFrame(layoutRaf);
+      layoutRaf = requestAnimationFrame(updateMenuLayout);
+    }
+
     function open(showAll = false) {
       allComboBoxes.forEach(other => {
         if (other !== api && other.isOpen()) other.close(true);
@@ -514,13 +544,18 @@
       menuEl.classList.remove('hidden');
       wrapEl.classList.add('is-open');
       syncCustomerCardComboLayer();
+      updateMenuLayout();
+      setTimeout(updateMenuLayout, 280);
     }
 
     function close(commitFreeText = false) {
       if (!openState) return;
       openState = false;
+      outsideTap = null;
+      cancelAnimationFrame(layoutRaf);
       menuEl.classList.add('hidden');
-      wrapEl.classList.remove('is-open');
+      menuEl.style.maxHeight = '';
+      wrapEl.classList.remove('is-open', 'open-up');
       syncCustomerCardComboLayer();
       if (commitFreeText && isFiltering) {
         isFiltering = false;
@@ -588,13 +623,13 @@
       }
     });
 
+    // Tapping the dropdown arrow opens/closes without forcing the mobile keyboard up
     toggleBtn?.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (openState) {
         close(false);
       } else {
-        inputEl.focus();
         open(true);
       }
     });
@@ -635,11 +670,58 @@
       if (typeof onSelect === 'function') onSelect(picked);
     });
 
+    // Close ONLY on an actual outside tap — NEVER when the user swipes/scrolls the page!
     document.addEventListener('pointerdown', (e) => {
+      if (!openState || wrapEl.contains(e.target)) {
+        outsideTap = null;
+        return;
+      }
+      outsideTap = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        scrollY: window.scrollY || document.documentElement.scrollTop || 0,
+        moved: false
+      };
+    }, true);
+
+    document.addEventListener('pointermove', (e) => {
+      if (!outsideTap || e.pointerId !== outsideTap.id) return;
+      if (Math.abs(e.clientX - outsideTap.x) > 8 || Math.abs(e.clientY - outsideTap.y) > 8) {
+        outsideTap.moved = true;
+      }
+    }, { passive: true });
+
+    document.addEventListener('pointerup', (e) => {
+      if (!outsideTap || e.pointerId !== outsideTap.id) return;
+      const tap = outsideTap;
+      outsideTap = null;
+      const curScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      if (!tap.moved && Math.abs(curScrollY - tap.scrollY) <= 4 && openState && !wrapEl.contains(e.target)) {
+        close(true);
+      }
+    });
+
+    document.addEventListener('pointercancel', () => {
+      outsideTap = null;
+    });
+
+    document.addEventListener('focusin', (e) => {
       if (openState && !wrapEl.contains(e.target)) {
         close(true);
       }
     });
+
+    window.addEventListener('scroll', () => {
+      if (outsideTap) outsideTap.moved = true;
+      scheduleMenuLayout();
+    }, { passive: true });
+
+    window.addEventListener('resize', scheduleMenuLayout, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', scheduleMenuLayout, { passive: true });
+      window.visualViewport.addEventListener('scroll', scheduleMenuLayout, { passive: true });
+    }
 
     const api = {
       setItems(nextList) {
