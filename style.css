@@ -8707,3 +8707,123 @@ body.theme-dark .cart-flavor-btn.is-spicy.active {
     padding-right: 32px;
   }
 }
+
+/* =========================================================
+   40. PROMINENT CART HEADER ACTION BUTTONS (+ ထပ်ရွေး & ဖယ်ရန်)
+   ========================================================= */
+.pos-cart-header {
+  gap: 8px;
+}
+
+.pos-cart-title-wrap {
+  min-width: 0;
+}
+
+.pos-cart-title-wrap h2 {
+  white-space: nowrap;
+}
+
+.cart-header-actions {
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cart-hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.cart-hdr-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.cart-hdr-btn:active {
+  transform: scale(0.95);
+}
+
+/* + ထပ်ရွေး (Solid Primary Action Button on Mobile/Portrait Tablet) */
+.cart-hdr-add.pos-mob-back-btn {
+  display: none;
+  border: none;
+  background: var(--theme-btn);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+}
+
+.cart-hdr-add.pos-mob-back-btn:hover {
+  background: var(--theme-btn-hover);
+}
+
+body.theme-dark .cart-hdr-add.pos-mob-back-btn {
+  background: var(--theme-btn);
+  border: none;
+  color: #ffffff;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.38);
+}
+
+@media (max-width: 1023px) {
+  .cart-hdr-add.pos-mob-back-btn {
+    display: inline-flex;
+  }
+}
+
+/* ဖယ်ရန် (Distinct Danger Action Button) */
+.cart-hdr-clear {
+  background: #fde7e3;
+  color: #b42318;
+  border: 1.5px solid #f0b5ac;
+  box-shadow: 0 2px 6px rgba(180, 35, 24, 0.12);
+}
+
+.cart-hdr-clear:hover {
+  background: #fbd5ce;
+}
+
+body.theme-dark .cart-hdr-clear {
+  background: #3d1f1d;
+  color: #fca5a5;
+  border: 1.5px solid #7f3935;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+body.theme-dark .cart-hdr-clear:hover {
+  background: #4e2724;
+}
+
+@media (max-width: 420px) {
+  .pos-cart-title-wrap h2 {
+    font-size: 15.5px;
+  }
+
+  .cart-header-actions {
+    gap: 6px;
+  }
+
+  .cart-hdr-btn {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    gap: 4px;
+    border-radius: 11px;
+  }
+
+  .cart-hdr-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+}
