@@ -298,15 +298,17 @@
       return;
     }
 
-    const delta = adjustType === 'deduct' ? -qty : qty;
-    const after = Math.max(0, Number((it.currentStock + delta).toFixed(2)));
-    const cost = Math.round(qty * it.buyPrice);
-
     if (adjustType === 'deduct') {
+      const actualQty = Math.min(it.currentStock, qty);
+      const after = Math.max(0, Number((it.currentStock - actualQty).toFixed(2)));
+      const cost = Math.round(actualQty * it.buyPrice);
       els.adjPreviewBox.classList.add('is-neg');
-      els.adjPreviewLabel.textContent = `လက်ကျန်: ${it.currentStock} → ${after}`;
-      els.adjPreviewVal.textContent = cost > 0 ? `တန်ဖိုး -MMK ${formatShortMMK(cost)}` : `−${qty}`;
+      els.adjPreviewLabel.textContent = qty > it.currentStock
+        ? `လက်ကျန်: ${it.currentStock} → 0 (တကယ်နှုတ် ${actualQty})`
+        : `လက်ကျန်: ${it.currentStock} → ${after}`;
+      els.adjPreviewVal.textContent = cost > 0 ? `တန်ဖိုး -MMK ${formatShortMMK(cost)}` : `−${actualQty}`;
     } else {
+      const after = Math.max(0, Number((it.currentStock + qty).toFixed(2)));
       els.adjPreviewBox.classList.add('is-pos');
       els.adjPreviewLabel.textContent = `လက်ကျန်: ${it.currentStock} → ${after}`;
       els.adjPreviewVal.textContent = `+${qty}`;
@@ -340,15 +342,23 @@
       showToast('အရေအတွက် မှန်ကန်စွာ ထည့်ပါ');
       return;
     }
-    if (adjustType === 'deduct' && qty > it.currentStock) {
-      if (!confirm(`လက်ကျန် (${it.currentStock}) ထက် ပိုနှုတ်မည်ဖြစ်သောကြောင့် လက်ကျန် 0 ဖြစ်သွားပါမည်။ ဆက်လုပ်မလား?`)) {
+    let actualQty = qty;
+    if (adjustType === 'deduct') {
+      if (it.currentStock <= 0) {
+        showToast('လက်ကျန် 0 ဖြစ်နေသောကြောင့် ထပ်နှုတ်မရပါ');
         return;
+      }
+      if (qty > it.currentStock) {
+        if (!confirm(`လက်ကျန် (${it.currentStock}) ပဲ ရှိသောကြောင့် ${it.currentStock} ခုသာ နှုတ်ပြီး လက်ကျန် 0 ဖြစ်သွားပါမည်။ ဆက်လုပ်မလား?`)) {
+          return;
+        }
+        actualQty = it.currentStock;
       }
     }
 
-    const delta = adjustType === 'deduct' ? -qty : qty;
+    const delta = adjustType === 'deduct' ? -actualQty : actualQty;
     const afterStock = Math.max(0, Number((it.currentStock + delta).toFixed(2)));
-    const costImpact = adjustType === 'deduct' ? Math.round(qty * it.buyPrice) : 0;
+    const costImpact = adjustType === 'deduct' ? Math.round(actualQty * it.buyPrice) : 0;
 
     products = await ProductStore.applyStockDeltas([{
       productId: it.productId,
@@ -390,9 +400,14 @@
       els.txtRepackSourceAfter.textContent = '-';
       return;
     }
-    const after = Math.max(0, Number((src.currentStock - qty).toFixed(2)));
-    els.txtRepackSourceAfter.textContent = `${src.currentStock} → ${after}`;
-    els.txtRepackSourceAfter.classList.toggle('net-neg', qty > src.currentStock);
+    if (qty > src.currentStock) {
+      els.txtRepackSourceAfter.textContent = `လက်ကျန်မလောက် (${src.currentStock} ပဲရှိ)`;
+      els.txtRepackSourceAfter.classList.add('net-neg');
+    } else {
+      const after = Math.max(0, Number((src.currentStock - qty).toFixed(2)));
+      els.txtRepackSourceAfter.textContent = `${src.currentStock} → ${after}`;
+      els.txtRepackSourceAfter.classList.remove('net-neg');
+    }
   }
 
   function renderRepackTargets() {
@@ -483,17 +498,29 @@
       showToast('ဖောက်ယူမည့် အရေအတွက် ထည့်ပါ');
       return;
     }
-    if (!repackTargets.length) {
-      showToast('ပြန်ထုပ်ရရှိမည့် အထုပ်ခွဲ အနည်းဆုံး ၁ ခု ထည့်ပါ');
+    const validTargets = repackTargets.filter(t => (Number(t.qty) || 0) > 0);
+    if (!validTargets.length) {
+      showToast('ပြန်ထုပ်ရရှိမည့် အထုပ်ခွဲ (အရေအတွက် > 0) အနည်းဆုံး ၁ ခု ထည့်ပါ');
+      return;
+    }
+    if (validTargets.some(t => t.key === src.key)) {
+      showToast('မူရင်းပစ္စည်းနှင့် ရရှိမည့်အထုပ်ခွဲ တူညီနေပါသည်');
+      return;
+    }
+    if (src.currentStock <= 0) {
+      showToast(`"${src.displayName}" လက်ကျန် 0 ဖြစ်နေသောကြောင့် ဖောက်ယူမရပါ`);
       return;
     }
     if (srcQty > src.currentStock) {
-      if (!confirm(`မူရင်းပစ္စည်းလက်ကျန် (${src.currentStock}) ထက် ပိုဖောက်ယူမည်ဖြစ်ပါသည်။ ဆက်လုပ်မလား?`)) return;
+      showToast(`မူရင်းလက်ကျန် (${src.currentStock}) ထက် ပိုဖောက်ယူမရပါ — လက်ကျန်အရင်ထည့်ပြီးမှ ပြန်ထုပ်ပါ`);
+      els.fRepackSourceQty.focus();
+      els.fRepackSourceQty.select();
+      return;
     }
 
     const deltas = [
       { productId: src.productId, variantId: src.variantId, delta: -srcQty },
-      ...repackTargets.map(t => ({ productId: t.productId, variantId: t.variantId, delta: Number(t.qty) || 0 }))
+      ...validTargets.map(t => ({ productId: t.productId, variantId: t.variantId, delta: Number(t.qty) || 0 }))
     ];
 
     const recordItems = [
@@ -506,7 +533,7 @@
         afterStock: Math.max(0, Number((src.currentStock - srcQty).toFixed(2))),
         unitCost: src.buyPrice
       },
-      ...repackTargets.map(t => ({
+      ...validTargets.map(t => ({
         productId: t.productId,
         variantId: t.variantId,
         name: t.name,
@@ -542,11 +569,16 @@
 
     if ((rec.items || []).length) {
       if (confirm('ဒီမှတ်တမ်းက ပြောင်းလဲထားတဲ့ Stock အရေအတွက်တွေကို မူလအတိုင်း ပြန်ပြောင်း (Revert) မလား?')) {
-        const reverseDeltas = rec.items.map(it => ({
-          productId: it.productId,
-          variantId: it.variantId,
-          delta: -(Number(it.delta) || 0)
-        }));
+        const reverseDeltas = rec.items.map(it => {
+          const actualDelta = (it.beforeStock !== undefined && it.afterStock !== undefined)
+            ? Number((Number(it.afterStock) - Number(it.beforeStock)).toFixed(2))
+            : (Number(it.delta) || 0);
+          return {
+            productId: it.productId,
+            variantId: it.variantId,
+            delta: -actualDelta
+          };
+        });
         products = await ProductStore.applyStockDeltas(reverseDeltas);
         buildFlatCatalog();
       }

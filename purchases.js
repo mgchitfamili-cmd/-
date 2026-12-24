@@ -388,7 +388,8 @@
      ======================================================= */
   function calcDraftTotals() {
     const subtotal = draftItems.reduce((sum, it) => sum + Math.round((Number(it.qty) || 0) * (Number(it.unitCost) || 0)), 0);
-    const discount = Math.max(0, Number(els.fDiscount.value) || 0);
+    const rawDiscount = Math.max(0, Number(els.fDiscount.value) || 0);
+    const discount = Math.min(subtotal, rawDiscount);
     const transport = Math.max(0, Number(els.fTransport.value) || 0);
     const grandTotal = Math.max(0, subtotal - discount + transport);
 
@@ -566,17 +567,34 @@
       return;
     }
 
+    const validDraft = draftItems.filter(it => (Number(it.qty) || 0) > 0);
+    if (!validDraft.length) {
+      showToast('အရေအတွက် 0 ထက်ကြီးသော ပစ္စည်း အနည်းဆုံး ၁ မျိုး ထည့်ပါ');
+      return;
+    }
+
     const t = calcDraftTotals();
     const updateBuyPrice = Boolean(els.chkUpdateBuyPrice.checked);
+    const netFreightAdj = t.transport - t.discount;
+    const totalQtySum = validDraft.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
-    const itemsPayload = draftItems.map(it => ({
-      productId: it.productId,
-      variantId: it.variantId || null,
-      name: it.name,
-      qty: Number(it.qty) || 0,
-      unitCost: Number(it.unitCost) || 0,
-      total: Math.round((Number(it.qty) || 0) * (Number(it.unitCost) || 0))
-    }));
+    const itemsPayload = validDraft.map(it => {
+      const qty = Number(it.qty) || 0;
+      const unitCost = Number(it.unitCost) || 0;
+      const lineTotal = Math.round(qty * unitCost);
+      const share = t.subtotal > 0 ? (lineTotal / t.subtotal) : (totalQtySum > 0 ? (qty / totalQtySum) : 0);
+      const landedLineTotal = Math.max(0, Math.round(lineTotal + netFreightAdj * share));
+      const effectiveUnitCost = qty > 0 ? Math.round(landedLineTotal / qty) : unitCost;
+      return {
+        productId: it.productId,
+        variantId: it.variantId || null,
+        name: it.name,
+        qty,
+        unitCost,
+        effectiveUnitCost,
+        total: lineTotal
+      };
+    });
 
     const payload = {
       purchaseDate: els.fDate.value || getLocalTodayIso(),
@@ -593,6 +611,7 @@
       paymentMethod: t.paidNow > 0 ? els.fPayMethod.value : 'Credit',
       stockAdded: true,
       updateBuyPrice,
+      landedCostApplied: updateBuyPrice,
       note: els.fNote.value.trim()
     };
 

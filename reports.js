@@ -15,6 +15,7 @@
   let expenses = [];
   let purchases = [];
   let stockAdjusts = [];
+  let deliveries = [];
   let period = 'month'; // 'today' | 'week' | 'month' | 'prev_month' | 'year' | 'custom'
   let channel = 'ALL';  // 'ALL' | 'shop' | 'online'
   let topSort = 'revenue'; // 'revenue' | 'profit' | 'qty'
@@ -153,6 +154,12 @@
     const range = getPeriodRange();
     const inRange = (iso) => Boolean(iso && iso >= range.start && iso <= range.end);
 
+    const orderById = new Map(orders.map(o => [o.id, o]));
+    const deliveryByOrderId = new Map();
+    deliveries.forEach(d => {
+      if (d.orderId) deliveryByOrderId.set(d.orderId, d);
+    });
+
     const periodOrders = orders.filter(o => {
       if (!inRange(getOrderDateIso(o))) return false;
       if (channel === 'shop' && o.channel === 'online') return false;
@@ -168,6 +175,8 @@
     let totalDiscount = 0;
     let totalExtraCharges = 0;
     let totalDeliveryCharged = 0;
+    let totalDeliveryRevenue = 0; // Own car delivery fees + positive delivery margin
+    let totalDeliverySubsidy = 0; // Extra carrier fee absorbed by shop on completed orders
     let totalGrandTotal = 0;
     let totalCogs = 0;
 
@@ -188,7 +197,7 @@
       const sub = Number(o.subtotal) || 0;
       const disc = Number(o.discountAmount) || 0;
       const extra = (o.extraCharges || []).reduce((s, c) => s + Math.max(0, Number(c.amount) || 0), 0);
-      const deli = Number(o.delivery) || 0;
+      const deli = Math.max(0, Number(o.delivery) || 0);
       const grand = Number(o.grandTotal) || 0;
 
       grossItemsSales += sub;
@@ -196,6 +205,21 @@
       totalExtraCharges += extra;
       totalDeliveryCharged += deli;
       totalGrandTotal += grand;
+
+      // Delivery income/subsidy (Own car delivery fee & actual carrier fee diff)
+      const linkedDeli = deliveryByOrderId.get(o.id) || null;
+      const carrierName = (linkedDeli && linkedDeli.carrier) || o.deliveryCarrier || '';
+      const isOwnCar = carrierName.includes('ကိုယ်ပိုင်');
+      let deliNet = 0;
+      if (isOwnCar) {
+        const actualFee = linkedDeli ? Math.max(0, Number(linkedDeli.deliFee) || 0) : 0;
+        deliNet = deli - actualFee;
+      } else if (linkedDeli) {
+        const actualFee = Math.max(0, Number(linkedDeli.deliFee) || 0);
+        deliNet = deli - actualFee;
+      }
+      if (deliNet > 0) totalDeliveryRevenue += deliNet;
+      else if (deliNet < 0) totalDeliverySubsidy += Math.abs(deliNet);
 
       // COGS & Per-Product breakdown
       (o.items || []).forEach(it => {
@@ -224,9 +248,17 @@
         if ((Number(o.paidNow) || 0) > 0) {
           addPayBucket(o.paidMethod || 'Online Pay', Number(o.paidNow), 1);
         }
-        addPayBucket('COD (Deli ကောက်ရန်)', Number(o.codAmount), 1);
+        const isCodSettled = Boolean(linkedDeli && (linkedDeli.settled || linkedDeli.codReceived));
+        if (isCodSettled) {
+          addPayBucket('COD ရပြီး (Deli ရှင်းပြီး)', Number(o.codAmount), 1);
+        } else {
+          addPayBucket('COD (Deli ကောက်ရန်)', Number(o.codAmount), 1);
+        }
       } else if (o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid') {
         addPayBucket('Credit (အကြွေးကျန်)', grand, 1);
+      } else if (o.paymentStatus === 'paid' && /^Credit\b/i.test(String(o.paymentMethod || ''))) {
+        const settleMethod = (o.paidMethod && !/^Credit\b/i.test(o.paidMethod)) ? o.paidMethod : 'Cash';
+        addPayBucket(settleMethod, grand, 1);
       } else {
         const cleanMethod = String(o.paymentMethod || 'Cash').replace(/\s*\(Paid\)$/i, '').trim() || 'Cash';
         addPayBucket(cleanMethod, grand, 1);
@@ -240,8 +272,9 @@
     }
 
     const netProductRevenue = Math.max(0, grossItemsSales - totalDiscount + totalExtraCharges);
-    const grossProfit = netProductRevenue - totalCogs;
-    const grossMargin = netProductRevenue > 0 ? (grossProfit / netProductRevenue) * 100 : 0;
+    const totalRevenue = netProductRevenue + totalDeliveryRevenue;
+    const grossProfit = totalRevenue - totalCogs - totalDeliverySubsidy;
+    const grossMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
 
     // Operating Expenses in period
     const periodExpenses = expenses.filter(e => inRange(e.date));
@@ -260,15 +293,39 @@
     const wasteAdjusts = periodAdjusts.filter(a => a.type === 'deduct');
     const totalWasteLoss = wasteAdjusts.reduce((s, a) => s + (Number(a.costImpact) || 0), 0);
 
-    // Net Profit = Gross Profit - Operating Expenses - Stock Waste
-    const netProfit = grossProfit - totalExpenses - totalWasteLoss;
-    const netMargin = netProductRevenue > 0 ? (netProfit / netProductRevenue) * 100 : 0;
+    // Returned Delivery Fee Losses in period (Bug #2)
+    let returnedDeliLoss = 0;
+    let returnedDeliCount = 0;
+    deliveries.forEach(d => {
+      if (d.status !== 'returned' || (Number(d.deliFee) || 0) <= 0) return;
+      if (!inRange(d.handedDate)) return;
+      const linkedOrd = d.orderId ? orderById.get(d.orderId) : null;
+      const dCh = linkedOrd ? (linkedOrd.channel === 'online' ? 'online' : 'shop') : 'online';
+      if (channel === 'shop' && dCh === 'online') return;
+      if (channel === 'online' && dCh !== 'online') return;
+      returnedDeliLoss += Number(d.deliFee) || 0;
+      returnedDeliCount += 1;
+    });
 
-    // Purchases & Supplier Payable Summary
+    // Purchases & Supplier Payable Summary + Unallocated Purchase Freight/Discount (Bug #3)
     const periodPurchases = purchases.filter(p => inRange(p.purchaseDate));
     const periodPurchaseTotal = periodPurchases.reduce((s, p) => s + (Number(p.grandTotal) || 0), 0);
     const periodPurchasePaid = periodPurchases.reduce((s, p) => s + (Number(p.paidAmount) || 0), 0);
     const allTimeSupplierDue = purchases.reduce((s, p) => s + (Number(p.dueAmount) || 0), 0);
+
+    let unallocatedPurchaseTransport = 0;
+    let unallocatedPurchaseDiscount = 0;
+    periodPurchases.forEach(p => {
+      if (!p.landedCostApplied) {
+        unallocatedPurchaseTransport += Math.max(0, Number(p.transportFee) || 0);
+        unallocatedPurchaseDiscount += Math.max(0, Number(p.discount) || 0);
+      }
+    });
+    const purchaseFreightNet = unallocatedPurchaseTransport - unallocatedPurchaseDiscount;
+
+    // Net Profit = Gross Profit - Operating Expenses - Stock Waste - Return Delivery Fees - Unallocated Purchase Freight/Discount
+    const netProfit = grossProfit - totalExpenses - totalWasteLoss - returnedDeliLoss - purchaseFreightNet;
+    const netMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
     return {
       range,
@@ -280,8 +337,11 @@
       totalDiscount,
       totalExtraCharges,
       totalDeliveryCharged,
+      totalDeliveryRevenue,
+      totalDeliverySubsidy,
       totalGrandTotal,
       netProductRevenue,
+      totalRevenue,
       totalCogs,
       grossProfit,
       grossMargin,
@@ -291,6 +351,11 @@
       totalWasteLoss,
       wasteCount: wasteAdjusts.length,
       repackCount: periodAdjusts.filter(a => a.type === 'repack').length,
+      returnedDeliLoss,
+      returnedDeliCount,
+      unallocatedPurchaseTransport,
+      unallocatedPurchaseDiscount,
+      purchaseFreightNet,
       netProfit,
       netMargin,
       paymentBuckets: [...payMap.values()].sort((a, b) => b.amount - a.amount),
@@ -313,14 +378,18 @@
     if (els.printMeta) els.printMeta.textContent = `အရှုံးအမြတ် အစီရင်ခံစာ (P&L) · ${s.range.label} · ${chLabel}`;
 
     // 4 Hero KPIs
-    els.kpiRevenue.textContent = formatMMK(s.netProductRevenue);
+    els.kpiRevenue.textContent = formatMMK(s.totalRevenue);
     els.subOrders.textContent = `ပြီးဆုံး ${s.completedCount} · Pending ${s.pendingCount} · Refund ${s.refundedCount}`;
 
     els.kpiGrossProfit.textContent = formatMMK(s.grossProfit);
     els.subGrossMargin.textContent = `Margin ${s.grossMargin.toFixed(1)}% · အရင်း ${formatShortMMK(s.totalCogs)}`;
 
+    const otherLossParts = [];
+    if (s.totalWasteLoss > 0) otherLossParts.push(`အလေအလွင့် ${formatShortMMK(s.totalWasteLoss)}`);
+    if (s.returnedDeliLoss > 0) otherLossParts.push(`Return Deli ${formatShortMMK(s.returnedDeliLoss)}`);
+    if (s.purchaseFreightNet > 0) otherLossParts.push(`အဝယ်ကားခ ${formatShortMMK(s.purchaseFreightNet)}`);
     els.kpiExpenses.textContent = formatMMK(s.totalExpenses);
-    els.subExpenseCount.textContent = `${s.expenseCount} ကြိမ်${s.totalWasteLoss > 0 ? ' · အလေအလွင့် ' + formatShortMMK(s.totalWasteLoss) : ''}`;
+    els.subExpenseCount.textContent = `${s.expenseCount} ကြိမ်${otherLossParts.length ? ' · ' + otherLossParts.join(' · ') : ''}`;
 
     els.kpiNetProfit.textContent = formatMMK(s.netProfit);
     els.kpiNetProfit.classList.toggle('net-neg', s.netProfit < 0);
@@ -342,14 +411,24 @@
         <span>(+) အခြားကောက်ခံငွေ (Extra Charges)</span>
         <span>+ ${formatMMK(s.totalExtraCharges)}</span>
       </div>` : ''}
+      ${s.totalDeliveryRevenue > 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>(+) ကိုယ်ပိုင်ကား / ပို့ဆောင်ခ ဝင်ငွေ</span>
+        <span class="net-pos">+ ${formatMMK(s.totalDeliveryRevenue)}</span>
+      </div>` : ''}
       <div class="rpt-pnl-row is-divider">
-        <span>အသားတင် အရောင်း (Net Product Revenue)</span>
-        <strong>${formatMMK(s.netProductRevenue)}</strong>
+        <span>အသားတင် ဝင်ငွေ (Net Revenue)</span>
+        <strong>${formatMMK(s.totalRevenue)}</strong>
       </div>
       <div class="rpt-pnl-row is-sub">
         <span>(−) ရောင်းချကုန်ပစ္စည်း အရင်း (COGS)</span>
         <span class="net-neg">- ${formatMMK(s.totalCogs)}</span>
       </div>
+      ${s.totalDeliverySubsidy > 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>(−) ပို့ဆောင်ခ စိုက်ပေးရငွေ</span>
+        <span class="net-neg">- ${formatMMK(s.totalDeliverySubsidy)}</span>
+      </div>` : ''}
       <div class="rpt-pnl-row is-highlight">
         <span>အကြမ်းအမြတ် (Gross Profit · ${s.grossMargin.toFixed(1)}%)</span>
         <strong class="${s.grossProfit >= 0 ? 'net-pos' : 'net-neg'}">${formatMMK(s.grossProfit)}</strong>
@@ -362,6 +441,16 @@
       <div class="rpt-pnl-row is-sub">
         <span>(−) ပျက်စီး / အလေအလွင့် (Stock Loss)</span>
         <span class="net-neg">- ${formatMMK(s.totalWasteLoss)}</span>
+      </div>` : ''}
+      ${s.returnedDeliLoss > 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>(−) Return ပါဆယ် Deli ပို့ခအရှုံး (${s.returnedDeliCount} ပါဆယ်)</span>
+        <span class="net-neg">- ${formatMMK(s.returnedDeliLoss)}</span>
+      </div>` : ''}
+      ${s.purchaseFreightNet !== 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>${s.purchaseFreightNet > 0 ? '(−) ဝယ်ယူမှု ကားခ / လျှော့ဈေး' : '(+) ဝယ်ယူမှု လျှော့ဈေး အသားတင်'}</span>
+        <span class="${s.purchaseFreightNet > 0 ? 'net-neg' : 'net-pos'}">${s.purchaseFreightNet > 0 ? '- ' : '+ '}${formatMMK(Math.abs(s.purchaseFreightNet))}</span>
       </div>` : ''}
       <div class="rpt-pnl-row is-grand">
         <span>အသားတင်အမြတ် (Net Profit · ${s.netMargin.toFixed(1)}%)</span>
@@ -379,7 +468,7 @@
       const payTotal = s.paymentBuckets.reduce((acc, b) => acc + b.amount, 0);
       els.paymentList.innerHTML = s.paymentBuckets.map(b => {
         const pct = payTotal > 0 ? Math.round((b.amount / payTotal) * 100) : 0;
-        const isPending = b.label.includes('COD') || b.label.includes('Credit') || b.label.includes('Pending');
+        const isPending = (b.label.includes('COD') && !b.label.includes('ရပြီး')) || b.label.includes('Credit') || b.label.includes('Pending');
         return `
           <div class="rpt-pay-item">
             <div class="rpt-pay-top">
@@ -447,6 +536,10 @@
         <span>အထုပ်ခွဲ / ပြန်ထုပ် မှတ်တမ်း</span>
         <span>${s.repackCount} ကြိမ်</span>
       </div>
+      <div class="rpt-pnl-row is-sub">
+        <span>Return ပါဆယ် Deli ပို့ခအရှုံး (${s.returnedDeliCount} ပါဆယ်)</span>
+        <strong class="${s.returnedDeliLoss > 0 ? 'net-neg' : ''}">${formatMMK(s.returnedDeliLoss)}</strong>
+      </div>
     `;
 
     // 5. Top 10 Products
@@ -489,11 +582,15 @@
       ['P&L', 'Gross Product Sales', s.grossItemsSales, `${s.completedCount} orders`],
       ['P&L', 'Discounts', -s.totalDiscount, ''],
       ['P&L', 'Extra Charges', s.totalExtraCharges, ''],
-      ['P&L', 'Net Product Revenue', s.netProductRevenue, ''],
+      ['P&L', 'Own Car / Net Delivery Income', s.totalDeliveryRevenue, ''],
+      ['P&L', 'Net Total Revenue', s.totalRevenue, ''],
       ['P&L', 'Cost of Goods Sold (COGS)', -s.totalCogs, ''],
+      ['P&L', 'Delivery Fee Subsidy', -s.totalDeliverySubsidy, ''],
       ['P&L', 'Gross Profit', s.grossProfit, `${s.grossMargin.toFixed(1)}%`],
       ['P&L', 'Operating Expenses', -s.totalExpenses, `${s.expenseCount} records`],
       ['P&L', 'Stock Waste / Loss', -s.totalWasteLoss, `${s.wasteCount} records`],
+      ['P&L', 'Return Delivery Fee Loss', -s.returnedDeliLoss, `${s.returnedDeliCount} parcels`],
+      ['P&L', 'Unallocated Purchase Freight/Disc', -s.purchaseFreightNet, ''],
       ['P&L', 'Net Profit', s.netProfit, `${s.netMargin.toFixed(1)}%`],
       ['P&L', 'Delivery Fees Collected', s.totalDeliveryCharged, ''],
       ...s.paymentBuckets.map(b => ['Payment', b.label, b.amount, `${b.count} txns`]),
@@ -556,12 +653,13 @@
     bindEvents();
     syncAccessLock();
 
-    [orders, products, expenses, purchases, stockAdjusts] = await Promise.all([
+    [orders, products, expenses, purchases, stockAdjusts, deliveries] = await Promise.all([
       OrderStore.getAll(),
       ProductStore.getAll(),
       ExpenseStore.getAll(),
       PurchaseStore.getAll(),
-      StockAdjustStore.getAll()
+      StockAdjustStore.getAll(),
+      window.DeliveryStore ? DeliveryStore.getAll() : Promise.resolve([])
     ]);
 
     renderReport();

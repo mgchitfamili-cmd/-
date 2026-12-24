@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=56" />
-  <script src="sidebar.js?v=56" defer></script>
-  <script src="store.js?v=56" defer></script>
-  <script src="printer.js?v=56" defer></script>
-  <script src="orders.js?v=56" defer></script>
+  <link rel="stylesheet" href="style.css?v=57" />
+  <script src="sidebar.js?v=57" defer></script>
+  <script src="store.js?v=57" defer></script>
+  <script src="printer.js?v=57" defer></script>
+  <script src="orders.js?v=57" defer></script>
 </head>
 <body data-page="orders">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -299,6 +299,11 @@
                     <option value="KBZ Pay (Paid)"></option>
                     <option value="KBZ Pay + COD"></option>
                     <option value="Cash + KBZ Pay"></option>
+                    <option value="Cash + Wave Pay"></option>
+                    <option value="Cash + AYA Pay"></option>
+                    <option value="Cash + CB Pay"></option>
+                    <option value="Cash + Bank Transfer"></option>
+                    <option value="Cash + Card"></option>
                   </datalist>
                 </div>
                 <div class="form-group">
@@ -326,6 +331,18 @@
                 <div class="form-group">
                   <label for="editOrderCod">COD ငွေကောက် (MMK)</label>
                   <input type="number" id="editOrderCod" class="form-control" min="0" step="any" value="0" />
+                </div>
+              </div>
+
+              <!-- Split Payment Breakdown (Shown when Payment is Cash + Online/Bank) -->
+              <div class="form-row-2 mt-10 hidden" id="editOrderSplitBox">
+                <div class="form-group">
+                  <label for="editOrderSplitCash">Cash ငွေသား (MMK)</label>
+                  <input type="number" id="editOrderSplitCash" class="form-control" min="0" step="any" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="editOrderSplitDigital" id="lblEditOrderSplitDigital">Online / Bank (MMK)</label>
+                  <input type="number" id="editOrderSplitDigital" class="form-control" min="0" step="any" value="0" />
                 </div>
               </div>
 

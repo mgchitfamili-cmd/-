@@ -712,22 +712,38 @@
       return clean;
     },
 
-    async deductStock(cartItems) {
+    async deductStockWithReport(cartItems) {
       const all = await this.getAll();
-      cartItems.forEach(ci => {
+      const updatedItems = (cartItems || []).map(ci => {
+        const qty = Math.max(0, Number(ci.qty) || 0);
+        let deductedQty = 0;
         const p = all.find(x => x.id === ci.productId);
-        if (!p) return;
-        if (p.productType === 'variant' && ci.variantId) {
-          const v = p.variants.find(vx => vx.id === ci.variantId);
-          if (v) {
-            v.stock = Math.max(0, Number((v.stock - ci.qty).toFixed(2)));
+        if (p && qty > 0) {
+          if (p.productType === 'variant' && ci.variantId) {
+            const v = p.variants.find(vx => vx.id === ci.variantId);
+            if (v) {
+              const before = Math.max(0, Number(v.stock) || 0);
+              const after = Math.max(0, Number((before - qty).toFixed(2)));
+              deductedQty = Number((before - after).toFixed(2));
+              v.stock = after;
+            }
+            p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
+          } else {
+            const before = Math.max(0, Number(p.stock) || 0);
+            const after = Math.max(0, Number((before - qty).toFixed(2)));
+            deductedQty = Number((before - after).toFixed(2));
+            p.stock = after;
           }
-          p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
-        } else {
-          p.stock = Math.max(0, Number((p.stock - ci.qty).toFixed(2)));
         }
+        return { ...ci, deductedQty };
       });
-      return this.saveAll(all, { silent: true });
+      const savedProducts = await this.saveAll(all, { silent: true });
+      return { products: savedProducts, items: updatedItems };
+    },
+
+    async deductStock(cartItems) {
+      const res = await this.deductStockWithReport(cartItems);
+      return res.products;
     },
 
     async restoreStock(orderItems) {
@@ -735,7 +751,10 @@
       (orderItems || []).forEach(ci => {
         const p = all.find(x => x.id === ci.productId);
         if (!p) return;
-        const qty = Number(ci.qty) || 0;
+        const qty = (ci.deductedQty !== undefined && ci.deductedQty !== null)
+          ? Math.max(0, Number(ci.deductedQty) || 0)
+          : Math.max(0, Number(ci.qty) || 0);
+        if (qty <= 0) return;
         if (p.productType === 'variant' && ci.variantId) {
           const v = p.variants.find(vx => vx.id === ci.variantId);
           if (v) {
@@ -758,7 +777,11 @@
         const p = all.find(x => x.id === pi.productId);
         if (!p) return;
         const qty = Math.max(0, Number(pi.qty) || 0);
-        const cost = Math.max(0, Number(pi.unitCost) || 0);
+        const rawCost = Math.max(0, Number(pi.unitCost) || 0);
+        const landedCost = (pi.effectiveUnitCost !== undefined && pi.effectiveUnitCost !== null && Number(pi.effectiveUnitCost) >= 0)
+          ? Number(pi.effectiveUnitCost)
+          : rawCost;
+        const cost = landedCost > 0 ? landedCost : rawCost;
 
         if (p.productType === 'variant' && pi.variantId) {
           const v = p.variants.find(vx => vx.id === pi.variantId);
@@ -980,9 +1003,12 @@
         if ((Number(prev.codAmount) || 0) <= 0) {
           autoPatch.paidNow = prev.grandTotal;
           autoPatch.paymentStatus = 'paid';
-          if (prev.paymentMethod === 'Credit') {
+          if (prev.paymentMethod === 'Credit' || prev.paymentMethod === 'Credit (Paid)') {
             autoPatch.paymentMethod = 'Credit (Paid)';
-            autoPatch.paidMethod = prev.paidMethod || 'Cash';
+            const prevValidMethod = (prev.paidMethod && !/^Credit\b/i.test(prev.paidMethod)) ? prev.paidMethod : 'Cash';
+            autoPatch.paidMethod = (extraPatch && extraPatch.paidMethod && !/^Credit\b/i.test(extraPatch.paidMethod))
+              ? extraPatch.paidMethod
+              : prevValidMethod;
           }
         }
       }
@@ -1686,12 +1712,16 @@
       const qty = Math.max(0, Number(it.qty) || 0);
       const unitCost = Math.max(0, Number(it.unitCost) || 0);
       const total = it.total !== undefined ? Math.max(0, Number(it.total) || 0) : Math.round(qty * unitCost);
+      const effectiveUnitCost = (it.effectiveUnitCost !== undefined && it.effectiveUnitCost !== null)
+        ? Math.max(0, Number(it.effectiveUnitCost) || 0)
+        : unitCost;
       return {
         productId: String(it.productId || ''),
         variantId: it.variantId || null,
         name: String(it.name || '').trim(),
         qty,
         unitCost,
+        effectiveUnitCost,
         total
       };
     }).filter(it => it.name && it.qty > 0) : [];
@@ -1740,6 +1770,7 @@
       payments,
       stockAdded: p.stockAdded !== undefined ? Boolean(p.stockAdded) : true,
       updateBuyPrice: Boolean(p.updateBuyPrice),
+      landedCostApplied: Boolean(p.landedCostApplied),
       note: String(p.note || '').trim(),
       createdBy: String(p.createdBy || getCurrentActorInfo().name).trim(),
       createdAt: Number(p.createdAt) || Date.now(),

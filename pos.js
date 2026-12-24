@@ -1526,8 +1526,10 @@
       change: t.change
     };
 
+    const stockRes = await ProductStore.deductStockWithReport(orderPayload.items);
+    products = stockRes.products;
+    orderPayload.items = stockRes.items;
     const savedOrder = await OrderStore.add(orderPayload);
-    products = await ProductStore.deductStock(cart);
 
     // Create a Delivery record when a Delivery carrier is selected
     let savedDelivery = null;

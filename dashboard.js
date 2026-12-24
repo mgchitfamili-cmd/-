@@ -12,6 +12,8 @@
 
   let products = [];
   let orders = [];
+  let deliveries = [];
+  let deliveryByOrderId = new Map();
   let selectedDate = '';
   let activeChannel = 'ALL'; // 'ALL' | 'shop' | 'online'
   let soldPage = 1;
@@ -163,13 +165,30 @@
     return Number(prod.buyPrice) || 0;
   }
 
+  function calcOrderDeliveryNet(order) {
+    const deliCharged = Math.max(0, Number(order.delivery) || 0);
+    const linked = deliveryByOrderId.get(order.id) || null;
+    const carrierName = (linked && linked.carrier) || order.deliveryCarrier || '';
+    const isOwnCar = carrierName.includes('ကိုယ်ပိုင်');
+    if (isOwnCar) {
+      const actualFee = linked ? Math.max(0, Number(linked.deliFee) || 0) : 0;
+      return deliCharged - actualFee;
+    }
+    if (linked) {
+      const actualFee = Math.max(0, Number(linked.deliFee) || 0);
+      return deliCharged - actualFee;
+    }
+    return 0;
+  }
+
   function calcOrderGrossProfit(order) {
     let orderCost = 0;
     (order.items || []).forEach(it => {
       orderCost += getItemBuyPrice(it) * (Number(it.qty) || 0);
     });
     const extraTotal = (order.extraCharges || []).reduce((s, c) => s + Math.max(0, Number(c.amount) || 0), 0);
-    const netRevenue = Math.max(0, (Number(order.subtotal) || 0) - (Number(order.discountAmount) || 0) + extraTotal);
+    const deliNet = calcOrderDeliveryNet(order);
+    const netRevenue = Math.max(0, (Number(order.subtotal) || 0) - (Number(order.discountAmount) || 0) + extraTotal) + deliNet;
     return netRevenue - orderCost;
   }
 
@@ -290,7 +309,16 @@
       });
     });
 
-    els.valTodayProfit.textContent = formatMaskedMMK('profit', activeStats.profit);
+    const orderById = new Map(orders.map(o => [o.id, o]));
+    const dayReturnDeliLoss = deliveries.reduce((sum, d) => {
+      if (d.status !== 'returned' || (Number(d.deliFee) || 0) <= 0) return sum;
+      if (d.handedDate !== selectedDate) return sum;
+      const linkedOrd = d.orderId ? orderById.get(d.orderId) : null;
+      const dCh = linkedOrd ? (linkedOrd.channel === 'online' ? 'online' : 'shop') : 'online';
+      if (activeChannel !== 'ALL' && dCh !== activeChannel) return sum;
+      return sum + (Number(d.deliFee) || 0);
+    }, 0);
+    els.valTodayProfit.textContent = formatMaskedMMK('profit', activeStats.profit - dayReturnDeliLoss);
     els.valTodayQty.textContent = String(activeStats.qty);
 
     // 5. New Products Added on Selected Date
@@ -683,8 +711,15 @@
      ======================================================= */
   async function init() {
     bindEvents();
-    products = await ProductStore.getAll();
-    orders = await OrderStore.getAll();
+    [products, orders, deliveries] = await Promise.all([
+      ProductStore.getAll(),
+      OrderStore.getAll(),
+      window.DeliveryStore ? DeliveryStore.getAll() : Promise.resolve([])
+    ]);
+    deliveryByOrderId = new Map();
+    deliveries.forEach(d => {
+      if (d.orderId) deliveryByOrderId.set(d.orderId, d);
+    });
     setDate(getLocalIso());
   }
 

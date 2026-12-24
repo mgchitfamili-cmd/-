@@ -76,6 +76,10 @@
     editDelivery: document.getElementById('editOrderDelivery'),
     editPaidNow: document.getElementById('editOrderPaidNow'),
     editCod: document.getElementById('editOrderCod'),
+    editSplitBox: document.getElementById('editOrderSplitBox'),
+    editSplitCash: document.getElementById('editOrderSplitCash'),
+    editSplitDigital: document.getElementById('editOrderSplitDigital'),
+    lblEditSplitDigital: document.getElementById('lblEditOrderSplitDigital'),
     editSubtotalTxt: document.getElementById('editOrderSubtotalTxt'),
     editGrandTotalTxt: document.getElementById('editOrderGrandTotalTxt'),
 
@@ -478,16 +482,116 @@
     els.detailModal.classList.add('open');
   }
 
-  function updateEditTotalsPreview() {
-    if (!editingOrder) return;
+  function parseSplitDigitalMethod(methodStr) {
+    const m = String(methodStr || '').trim().match(/^Cash\s*\+\s*(.+)$/i);
+    if (!m) return '';
+    const digital = m[1].trim();
+    if (!digital || /^COD$/i.test(digital)) return '';
+    return digital;
+  }
+
+  function syncEditSplitUI(grandTotal, preserveSplit = false) {
+    if (!els.editSplitBox) return;
+    const digitalName = parseSplitDigitalMethod(els.editPayMethod.value);
+    const isSplit = Boolean(digitalName);
+    els.editSplitBox.classList.toggle('hidden', !isSplit);
+    if (!isSplit) return;
+
+    if (els.lblEditSplitDigital) {
+      els.lblEditSplitDigital.textContent = `${digitalName} (MMK)`;
+    }
+
+    if (!preserveSplit) {
+      const curCash = Math.min(grandTotal, Math.max(0, Number(els.editSplitCash.value) || 0));
+      const nextDigital = Math.max(0, grandTotal - curCash);
+      els.editSplitCash.value = curCash;
+      els.editSplitDigital.value = nextDigital;
+    }
+  }
+
+  function syncEditPaidAndCod(grandTotal, source = 'amount') {
+    const nextStatus = els.editStatus.value;
+    let method = els.editPayMethod.value.trim();
+
+    if (source === 'status' && nextStatus === 'completed' && /^Credit$/i.test(method)) {
+      method = 'Credit (Paid)';
+      els.editPayMethod.value = method;
+    }
+
+    const isCredit = nextStatus === 'pending' || /^Credit$/i.test(method);
+    const isSplit = Boolean(parseSplitDigitalMethod(method));
+
+    if (isCredit) {
+      els.editPaidNow.value = 0;
+      els.editCod.value = 0;
+      syncEditSplitUI(grandTotal, false);
+      return;
+    }
+
+    if (isSplit) {
+      els.editPaidNow.value = grandTotal;
+      els.editCod.value = 0;
+      syncEditSplitUI(grandTotal, false);
+      return;
+    }
+
+    const curPaid = Math.max(0, Number(els.editPaidNow.value) || 0);
+    const curCod = Math.max(0, Number(els.editCod.value) || 0);
+    const methodIsCodOnly = /^Cash on Delivery$/i.test(method) || /^COD$/i.test(method);
+    const methodIsPartialCod = /\+\s*COD$/i.test(method);
+
+    if (source === 'method') {
+      if (methodIsCodOnly) {
+        els.editPaidNow.value = 0;
+        els.editCod.value = grandTotal;
+      } else if (methodIsPartialCod) {
+        const clampedPaid = Math.min(grandTotal, curPaid);
+        els.editPaidNow.value = clampedPaid;
+        els.editCod.value = Math.max(0, grandTotal - clampedPaid);
+      } else {
+        els.editPaidNow.value = grandTotal;
+        els.editCod.value = 0;
+      }
+      syncEditSplitUI(grandTotal, false);
+      return;
+    }
+
+    const isCodOnly = methodIsCodOnly || (curCod > 0 && curPaid <= 0);
+    const isPartialCod = methodIsPartialCod || (curCod > 0 && curPaid > 0);
+
+    if (isCodOnly) {
+      els.editPaidNow.value = 0;
+      els.editCod.value = grandTotal;
+    } else if (isPartialCod) {
+      const clampedPaid = Math.min(grandTotal, curPaid);
+      els.editPaidNow.value = clampedPaid;
+      els.editCod.value = Math.max(0, grandTotal - clampedPaid);
+    } else {
+      els.editPaidNow.value = grandTotal;
+      els.editCod.value = 0;
+    }
+    syncEditSplitUI(grandTotal, false);
+  }
+
+  function updateEditTotalsPreview(opts = {}) {
+    if (!editingOrder) return 0;
     const subtotal = Math.max(0, Number(editingOrder.subtotal) || 0);
     const extraTotal = (editingOrder.extraCharges || []).reduce((s, c) => s + (Math.max(0, Number(c.amount) || 0)), 0);
-    const discount = Math.max(0, Number(els.editDiscount.value) || 0);
+    const rawDiscount = Math.max(0, Number(els.editDiscount.value) || 0);
+    const discount = Math.min(subtotal, rawDiscount);
+    if (opts.clampDiscount && rawDiscount > subtotal) {
+      els.editDiscount.value = subtotal;
+      showToast('လျှော့ဈေးသည် ပစ္စည်းဖိုးထက် မပိုရပါ');
+    }
     const delivery = Math.max(0, Number(els.editDelivery.value) || 0);
     const grandTotal = Math.max(0, subtotal - discount + delivery + extraTotal);
 
     els.editSubtotalTxt.textContent = formatMMK(subtotal);
     els.editGrandTotalTxt.textContent = formatMMK(grandTotal);
+
+    if (opts.syncPayments) {
+      syncEditPaidAndCod(grandTotal, opts.source || 'amount');
+    }
     return grandTotal;
   }
 
@@ -500,6 +604,7 @@
     if (!order) return;
     editingOrder = order;
 
+    const subtotal = Math.max(0, Number(order.subtotal) || 0);
     els.editTitle.textContent = `ပြင်ဆင်ရန် (${order.id})`;
     els.editOrderId.value = order.id;
     els.editDate.value = getOrderDateIso(order) || getLocalTodayIso();
@@ -513,12 +618,19 @@
     els.editCarrier.value = order.deliveryCarrier || '';
     els.editPayMethod.value = order.paymentMethod || 'Cash';
     els.editTxRef.value = order.txRef || '';
-    els.editDiscount.value = order.discountAmount || 0;
+    els.editDiscount.max = subtotal;
+    els.editDiscount.value = Math.min(subtotal, Math.max(0, Number(order.discountAmount) || 0));
     els.editDelivery.value = order.delivery || 0;
     els.editPaidNow.value = order.paidNow || 0;
     els.editCod.value = order.codAmount || 0;
 
-    updateEditTotalsPreview();
+    if (els.editSplitCash && els.editSplitDigital) {
+      els.editSplitCash.value = order.paymentBreakdown ? (order.paymentBreakdown.cash || 0) : 0;
+      els.editSplitDigital.value = order.paymentBreakdown ? (order.paymentBreakdown.digital || 0) : 0;
+    }
+
+    const gt = updateEditTotalsPreview();
+    syncEditSplitUI(gt, true);
     els.editModal.classList.add('open');
   }
 
@@ -528,39 +640,109 @@
 
     const id = els.editOrderId.value;
     const prevOrder = editingOrder;
+    const subtotal = Math.max(0, Number(prevOrder.subtotal) || 0);
+    const rawDiscount = Math.max(0, Number(els.editDiscount.value) || 0);
+    if (rawDiscount > subtotal) {
+      els.editDiscount.value = subtotal;
+      updateEditTotalsPreview({ syncPayments: true });
+      showToast('လျှော့ဈေးသည် ပစ္စည်းဖိုးထက် မပိုရပါ');
+      els.editDiscount.focus();
+      return;
+    }
+
     const grandTotal = updateEditTotalsPreview();
     const nextStatus = els.editStatus.value;
-    const nextPayMethod = els.editPayMethod.value.trim() || 'Cash';
-    const discountAmount = Math.max(0, Number(els.editDiscount.value) || 0);
+    let nextPayMethod = els.editPayMethod.value.trim() || 'Cash';
+    const discountAmount = Math.min(subtotal, rawDiscount);
     const delivery = Math.max(0, Number(els.editDelivery.value) || 0);
-    const paidNow = Math.max(0, Number(els.editPaidNow.value) || 0);
-    const codAmount = Math.max(0, Number(els.editCod.value) || 0);
+    let paidNow = Math.max(0, Number(els.editPaidNow.value) || 0);
+    let codAmount = Math.max(0, Number(els.editCod.value) || 0);
     const deliveryCity = els.editCity.value.trim();
     const deliveryCarrier = els.editCarrier.value.trim();
+
+    // Handle Cash + Digital Split Payment vs Non-Split (Bug #11)
+    const splitDigitalName = parseSplitDigitalMethod(nextPayMethod);
+    let paymentBreakdown = null;
+    if (splitDigitalName) {
+      const sCash = Math.max(0, Number(els.editSplitCash?.value) || 0);
+      const sDigital = Math.max(0, Number(els.editSplitDigital?.value) || 0);
+      if (Math.abs((sCash + sDigital) - grandTotal) > 1) {
+        showToast(`Cash + ${splitDigitalName} ပေါင်းလဒ်သည် စုစုပေါင်း (${formatMMK(grandTotal)}) နှင့် ကိုက်ညီရပါမည်`);
+        els.editSplitCash?.focus();
+        return;
+      }
+      paidNow = grandTotal;
+      codAmount = 0;
+      if (sCash > 0 && sDigital > 0) {
+        paymentBreakdown = { cash: sCash, digital: sDigital, digitalMethod: splitDigitalName };
+        nextPayMethod = `Cash + ${splitDigitalName}`;
+      } else if (sDigital > 0) {
+        nextPayMethod = splitDigitalName;
+      } else {
+        nextPayMethod = 'Cash';
+      }
+    } else if (nextStatus === 'completed' && nextPayMethod !== 'Credit') {
+      // Validate Paid + COD matches Grand Total (Bug #9)
+      if (Math.abs((paidNow + codAmount) - grandTotal) > 1) {
+        showToast(`လက်ခံပြီး + COD ပေါင်းလဒ်သည် စုစုပေါင်း (${formatMMK(grandTotal)}) နှင့် ကိုက်ညီရပါမည်`);
+        els.editPaidNow.focus();
+        return;
+      }
+    }
 
     let paymentStatus = 'paid';
     if (codAmount > 0 && paidNow > 0) paymentStatus = 'partial_cod';
     else if (codAmount > 0) paymentStatus = 'cod';
     else if (nextStatus === 'pending' || nextPayMethod === 'Credit') paymentStatus = 'unpaid';
 
+    // Determine clean paidMethod for reports reconciliation
+    let paidMethod = '';
+    if (paidNow > 0) {
+      if (paymentBreakdown) {
+        paidMethod = nextPayMethod;
+      } else if (/^Credit\b/i.test(nextPayMethod)) {
+        paidMethod = (prevOrder.paidMethod && !/^Credit\b/i.test(prevOrder.paidMethod)) ? prevOrder.paidMethod : 'Cash';
+      } else if (/\+\s*COD$/i.test(nextPayMethod)) {
+        paidMethod = nextPayMethod.replace(/\s*\+\s*COD$/i, '').trim() || 'Online Pay';
+      } else {
+        paidMethod = nextPayMethod.replace(/\s*\(Paid\)$/i, '').trim() || 'Cash';
+      }
+    }
+
     const existingDeliveries = window.DeliveryStore ? await DeliveryStore.getAll() : [];
     const linkedDelivery = existingDeliveries.find(d => d.orderId === id) || null;
     let stockRestoredFlag = Boolean(prevOrder.stockRestored || (linkedDelivery && linkedDelivery.stockRestored));
+    let updatedItems = Array.isArray(prevOrder.items) ? prevOrder.items.map(it => ({ ...it })) : [];
+    let didReDeductStock = false;
 
-    // If status changed to refunded from non-refunded, offer stock restore only if not already restored
-    if (nextStatus === 'refunded' && prevOrder.status !== 'refunded' && !stockRestoredFlag && (prevOrder.items || []).length) {
+    // Case A: Non-refunded -> Refunded (offer stock restore once)
+    if (nextStatus === 'refunded' && prevOrder.status !== 'refunded' && !stockRestoredFlag && updatedItems.length) {
       if (confirm('ငွေပြန်အမ်း (Refunded) ပြောင်းလိုက်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?')) {
-        await ProductStore.restoreStock(prevOrder.items);
+        await ProductStore.restoreStock(updatedItems);
         stockRestoredFlag = true;
       }
     }
+    // Case B: Refunded -> Completed / Pending (Bug #12: re-deduct stock!)
+    else if (prevOrder.status === 'refunded' && nextStatus !== 'refunded' && stockRestoredFlag && updatedItems.length) {
+      const stockRes = await ProductStore.deductStockWithReport(updatedItems);
+      updatedItems = stockRes.items;
+      stockRestoredFlag = false;
+      didReDeductStock = true;
+    }
+
+    const nextRole = els.editCashier.value === 'staff' ? 'staff' : 'admin';
+    const nextSoldByName = nextRole === prevOrder.soldByRole
+      ? (prevOrder.soldByName || (nextRole === 'staff' ? 'Staff' : 'Owner'))
+      : (nextRole === 'staff' ? 'Staff' : 'Owner');
 
     const patch = {
       saleDate: els.editDate.value || getLocalTodayIso(),
       channel: els.editChannel.value === 'online' ? 'online' : 'shop',
       status: nextStatus,
       stockRestored: stockRestoredFlag,
-      soldByRole: els.editCashier.value === 'staff' ? 'staff' : 'admin',
+      items: updatedItems,
+      soldByRole: nextRole,
+      soldByName: nextSoldByName,
       customer: {
         name: els.editCustName.value.trim(),
         phone: els.editCustPhone.value.trim(),
@@ -569,7 +751,9 @@
       deliveryCity,
       deliveryCarrier,
       paymentMethod: nextPayMethod,
+      paidMethod,
       paymentStatus,
+      paymentBreakdown,
       txRef: els.editTxRef.value.trim(),
       discountAmount,
       delivery,
@@ -590,6 +774,7 @@
           customerName: updated.customer?.name || 'လက်လီဝယ်သူ',
           customerPhone: updated.customer?.phone || '',
           customerAddress: updated.customer?.note || '',
+          items: updated.items || linkedDelivery.items,
           codAmount: updated.codAmount,
           paidNow: updated.paidNow,
           customerDeliFee: updated.delivery,
@@ -598,6 +783,9 @@
         if (nextStatus === 'refunded' && linkedDelivery.status !== 'returned') {
           deliPatch.status = 'returned';
           deliPatch.settled = (Number(linkedDelivery.deliFee) || 0) === 0;
+        } else if (prevOrder.status === 'refunded' && nextStatus !== 'refunded' && linkedDelivery.status === 'returned') {
+          deliPatch.status = 'handed';
+          deliPatch.settled = (updated.codAmount - (Number(linkedDelivery.deliFee) || 0)) === 0;
         }
         await DeliveryStore.update(linkedDelivery.id, deliPatch);
       } else if (updated.deliveryCarrier && nextStatus !== 'refunded') {
@@ -630,18 +818,18 @@
     els.editModal.classList.remove('open');
     editingOrder = null;
     renderTable();
-    showToast('အော်ဒါ ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ');
+    showToast(didReDeductStock ? 'အော်ဒါပြင်ဆင်ပြီး ပစ္စည်းလက်ကျန် ပြန်နှုတ်ပြီးပါပြီ' : 'အော်ဒါ ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ');
   }
 
   async function markOrderCompleted(id) {
     const order = orders.find(o => o.id === id);
     const canMarkPaid = order && (order.status === 'pending' || (order.status === 'completed' && order.paymentMethod === 'Credit' && order.paymentStatus !== 'paid'));
     if (!canMarkPaid) return;
-    if (!confirm(`${order.id} ကို အကြွေးဆပ် / ငွေရှင်းပြီး (Completed) အဖြစ် မှတ်သားမလား?`)) return;
-    await OrderStore.updateStatus(id, 'completed');
+    if (!confirm(`${order.id} ကို အကြွေးဆပ် / ငွေရှင်းပြီး (Cash) အဖြစ် မှတ်သားမလား?`)) return;
+    await OrderStore.updateStatus(id, 'completed', { paidMethod: 'Cash' });
     orders = await OrderStore.getAll();
     renderTable();
-    showToast('ငွေရှင်းပြီးအဖြစ် မှတ်သားပြီးပါပြီ');
+    showToast('အကြွေးဆပ်ပြီး (Cash) အဖြစ် မှတ်သားပြီးပါပြီ');
   }
 
   async function refundOrder(id) {
@@ -847,9 +1035,44 @@
       else if (action === 'delete') deleteOrder(id);
     });
 
-    // Edit Modal Live Total + Submit
-    [els.editDiscount, els.editDelivery].forEach(inp => {
-      inp?.addEventListener('input', updateEditTotalsPreview);
+    // Edit Modal Live Total, Discount Cap, Paid/COD Sync & Split Breakdown Sync
+    els.editDiscount?.addEventListener('input', () => {
+      updateEditTotalsPreview({ clampDiscount: true, syncPayments: true });
+    });
+    els.editDelivery?.addEventListener('input', () => {
+      updateEditTotalsPreview({ syncPayments: true });
+    });
+    els.editStatus?.addEventListener('change', () => {
+      updateEditTotalsPreview({ syncPayments: true, source: 'status' });
+    });
+    els.editPayMethod?.addEventListener('input', () => {
+      updateEditTotalsPreview({ syncPayments: true, source: 'method' });
+    });
+    els.editPaidNow?.addEventListener('input', () => {
+      if (!editingOrder) return;
+      const gt = updateEditTotalsPreview();
+      const paid = Math.min(gt, Math.max(0, Number(els.editPaidNow.value) || 0));
+      if (els.editChannel.value === 'online' || (Number(els.editCod.value) || 0) > 0 || /COD/i.test(els.editPayMethod.value)) {
+        els.editCod.value = Math.max(0, gt - paid);
+      }
+    });
+    els.editCod?.addEventListener('input', () => {
+      if (!editingOrder) return;
+      const gt = updateEditTotalsPreview();
+      const cod = Math.min(gt, Math.max(0, Number(els.editCod.value) || 0));
+      els.editPaidNow.value = Math.max(0, gt - cod);
+    });
+    els.editSplitCash?.addEventListener('input', () => {
+      if (!editingOrder) return;
+      const gt = updateEditTotalsPreview();
+      const sCash = Math.min(gt, Math.max(0, Number(els.editSplitCash.value) || 0));
+      els.editSplitDigital.value = Math.max(0, gt - sCash);
+    });
+    els.editSplitDigital?.addEventListener('input', () => {
+      if (!editingOrder) return;
+      const gt = updateEditTotalsPreview();
+      const sDig = Math.min(gt, Math.max(0, Number(els.editSplitDigital.value) || 0));
+      els.editSplitCash.value = Math.max(0, gt - sDig);
     });
     els.editForm?.addEventListener('submit', saveOrderEdit);
 
