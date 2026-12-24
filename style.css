@@ -9139,3 +9139,172 @@ body.theme-dark .combo-clear {
 body.theme-dark .combo-wrap.open-up .combo-menu {
   box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.52);
 }
+
+/* =========================================================
+   43. MOBILE CART PAGE VIEWPORT FIT & ZERO HORIZONTAL OVERFLOW
+   Fixes CSS Grid 1fr expansion (inputs / cart header / checkout cards)
+   so every card fits cleanly inside phone screen margins
+   ========================================================= */
+html,
+body {
+  overflow-x: clip;
+}
+
+.form-grid,
+.form-group,
+.form-control,
+.tier-input,
+.combo-input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.form-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.checkout-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.extra-charge-row {
+  grid-template-columns: minmax(0, 1fr) 94px 30px;
+}
+
+@media (max-width: 1023px) {
+  body[data-page="pos"] .pos-layout {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 100%;
+  }
+
+  body[data-page="pos"] .pos-cart-card,
+  body[data-page="pos"] .pos-customer-card,
+  body[data-page="pos"] .pos-payment-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  body[data-page="pos"] .pos-cust-toggle-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  body[data-page="pos"] .pos-cust-toggle-text {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  body[data-page="pos"] .cart-item-top > div {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  body[data-page="pos"] .cart-item-name {
+    word-break: break-word;
+  }
+
+  body[data-page="pos"] .cart-item-bottom {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  body[data-page="pos"] .total-line {
+    min-width: 0;
+    gap: 8px;
+  }
+
+  body[data-page="pos"] .discount-label-wrap {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  body[data-page="pos"] .compact-num-input {
+    width: 100px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  body[data-page="pos"] .cod-readout-box,
+  body[data-page="pos"] .change-box,
+  body[data-page="pos"] .split-summary-bar {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  body[data-page="pos"] .btn-checkout,
+  body[data-page="pos"] .btn-hold {
+    min-width: 0;
+    padding: 0 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 480px) {
+  body[data-page="pos"] .pos-cart-card,
+  body[data-page="pos"] .pos-payment-card {
+    padding: 14px;
+  }
+
+  body[data-page="pos"] .pos-cust-toggle-btn {
+    padding: 13px 14px;
+  }
+
+  body[data-page="pos"] .pos-cust-body {
+    padding: 14px;
+  }
+
+  body[data-page="pos"] .pos-cart-header {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  body[data-page="pos"] .pos-cart-title-wrap {
+    gap: 6px;
+  }
+
+  body[data-page="pos"] .pos-cart-title-wrap svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  body[data-page="pos"] .pos-cart-title-wrap h2 {
+    font-size: 14.5px;
+  }
+
+  body[data-page="pos"] .cart-hdr-btn {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 12px;
+    gap: 4px;
+    border-radius: 10px;
+  }
+
+  body[data-page="pos"] .cart-hdr-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  body[data-page="pos"] .wholesale-bar,
+  body[data-page="pos"] .shop-split-toggle-row {
+    padding: 9px 11px;
+    gap: 8px;
+  }
+
+  body[data-page="pos"] .wholesale-label,
+  body[data-page="pos"] .shop-split-label {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+
+  body[data-page="pos"] .btn-checkout,
+  body[data-page="pos"] .btn-hold {
+    font-size: 13.5px;
+  }
+}
