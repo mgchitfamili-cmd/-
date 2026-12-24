@@ -9145,9 +9145,11 @@ body.theme-dark .combo-wrap.open-up .combo-menu {
    Fixes CSS Grid 1fr expansion (inputs / cart header / checkout cards)
    so every card fits cleanly inside phone screen margins
    ========================================================= */
-html,
-body {
-  overflow-x: clip;
+@media (max-width: 1023px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
 }
 
 .form-grid,
@@ -9313,79 +9315,6 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* =========================================================
-   44. SUBTLE COMPACT CART ITEM CARD
-   ========================================================= */
-.pos-cart-items {
-  gap: 8px;
-}
-
-.cart-item-row {
-  padding: 8px 10px;
-  gap: 6px;
-  border-radius: 14px;
-}
-
-.cart-item-name {
-  font-size: 13.5px;
-  line-height: 1.3;
-}
-
-.cart-item-rate {
-  font-size: 11.5px;
-  line-height: 1.25;
-}
-
-.cart-item-row .cart-item-remove {
-  width: 26px;
-  height: 26px;
-}
-
-.cart-item-row .cart-item-remove svg {
-  width: 12px;
-  height: 12px;
-}
-
-.cart-item-row .qty-btn {
-  width: 28px;
-  height: 28px;
-}
-
-.cart-item-row .qty-btn svg {
-  width: 13px;
-  height: 13px;
-}
-
-.cart-item-row .qty-val-pill {
-  min-width: 58px;
-  height: 28px;
-  padding: 0 10px;
-  font-size: 14px;
-}
-
-.cart-item-total {
-  font-size: 14px;
-}
-
-.cart-item-note-bar {
-  gap: 6px;
-}
-
-.cart-note-btn,
-.cart-flavor-switch {
-  height: 24px;
-}
-
-.cart-note-btn {
-  padding: 0 9px;
-  font-size: 11px;
-}
-
-.cart-flavor-btn {
-  padding: 0 9px;
-  font-size: 11px;
 }
 
 /* =========================================================
@@ -9590,4 +9519,47 @@ body.theme-dark .cod-readout-box.is-cod {
 
 .pay-preset-btn {
   border-radius: 11px;
+}
+
+/* =========================================================
+   46. IPAD / SAFARI FLUSH TOP BAR FIX (ZERO NEGATIVE MARGIN-TOP)
+   Removes body top padding + .top-nav negative margin-top so iPad WebKit
+   never shifts the sticky top bar downward inside overflow/flex layouts
+   ========================================================= */
+body {
+  padding-top: 0;
+}
+
+.top-nav {
+  margin-top: 0;
+}
+
+@media (min-width: 768px) {
+  body {
+    padding-top: 0;
+  }
+
+  .top-nav {
+    margin: 0 -32px 22px -32px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  body[data-page="pos"] .top-nav {
+    margin: 0 -32px 0 -32px;
+  }
+}
+
+@media (min-width: 1024px) {
+  body[data-page="pos"] {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  body[data-page="pos"] .top-nav {
+    position: relative;
+    top: auto;
+    margin: 0 -32px 14px -32px;
+    flex-shrink: 0;
+  }
 }
