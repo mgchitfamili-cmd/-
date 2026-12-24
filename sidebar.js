@@ -861,6 +861,19 @@
       const staffId = btn.dataset.staffId || '';
       closeAllPopovers();
 
+      if (targetRole === 'staff' && AppSession.getRole() === 'admin' && !AppSession.hasOwnerPin()) {
+        const goSetPin = confirm(
+          '⚠️ Owner PIN မသတ်မှတ်ရသေးပါ!\n' +
+          'PIN မထားဘဲ Staff ပြောင်းထားပါက Owner အဆင့်သို့ PIN မလိုဘဲ ပြန်ပြောင်းဝင်နိုင်ပါသည်။\n\n' +
+          '• OK = Setting ထဲတွင် Owner PIN အရင်သတ်မှတ်မည်\n' +
+          '• Cancel = PIN မထားသေးဘဲ Staff သို့ ဆက်ပြောင်းမည်'
+        );
+        if (goSetPin) {
+          window.location.href = 'settings.html';
+          return;
+        }
+      }
+
       if (staffId && global.StaffStore) {
         const st = global.StaffStore.getAllSync().find(x => x.id === staffId);
         if (st) {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ssm-pos-cache-v60';
+const CACHE_NAME = 'ssm-pos-cache-v61';
 const CORE_ASSETS = [
   './',
   './pos.html',
@@ -65,7 +65,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
+        const isCacheableCdn = req.url.includes('cdn.jsdelivr.net/npm/xlsx');
+        if (res && res.status === 200 && (res.type === 'basic' || isCacheableCdn)) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }

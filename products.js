@@ -102,6 +102,119 @@
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2400);
   }
 
+  function isAdminUser() {
+    return !window.AppSession || window.AppSession.getRole() !== 'staff';
+  }
+
+  function getLocalTodayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  function formatTiersForCsv(tiers) {
+    if (!Array.isArray(tiers) || !tiers.length) return '';
+    return tiers
+      .filter(t => Number(t.minQty) > 0 && Number(t.price) > 0)
+      .map(t => `${Number(t.minQty)}:${Number(t.price)}`)
+      .join(';');
+  }
+
+  function parseTiersFromCsv(raw) {
+    const txt = String(raw || '').trim();
+    if (!txt) return [];
+    const out = [];
+    txt.split(/[;|,]/).forEach(part => {
+      const m = part.trim().match(/^(\d+(?:\.\d+)?)\s*[:=]\s*(\d+(?:\.\d+)?)$/);
+      if (m) {
+        const minQty = Number(m[1]);
+        const price = Number(m[2]);
+        if (minQty > 0 && price > 0) out.push({ minQty, price });
+      }
+    });
+    return out.sort((a, b) => a.minQty - b.minQty);
+  }
+
+  function parseCsvTextToObjects(csvText) {
+    const text = String(csvText || '').replace(/^﻿/, '');
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(field);
+          field = '';
+        } else if (ch === '' || ch === '
+') {
+          if (ch === '' && text[i + 1] === '
+') i++;
+          row.push(field);
+          field = '';
+          if (row.some(cell => cell.trim() !== '')) rows.push(row);
+          row = [];
+        } else {
+          field += ch;
+        }
+      }
+    }
+    row.push(field);
+    if (row.some(cell => cell.trim() !== '')) rows.push(row);
+    if (rows.length < 2) return [];
+
+    const headers = rows[0].map(h => h.trim());
+    return rows.slice(1).map(r => {
+      const obj = {};
+      headers.forEach((h, idx) => {
+        if (h) obj[h] = r[idx] !== undefined ? r[idx] : '';
+      });
+      return obj;
+    });
+  }
+
+  function findDuplicateBarcode(codesToCheck, excludeProductId = '') {
+    const seenLocal = new Set();
+    for (const raw of codesToCheck) {
+      const c = String(raw || '').trim().toLowerCase();
+      if (!c) continue;
+      if (seenLocal.has(c)) return { code: raw, conflictName: 'ဤပစ္စည်းအတွင်း ဘားကုဒ်ထပ်နေသည်' };
+      seenLocal.add(c);
+    }
+
+    for (const p of products) {
+      if (excludeProductId && p.id === excludeProductId) continue;
+      if (p.productType === 'variant' && Array.isArray(p.variants)) {
+        for (const v of p.variants) {
+          const vb = (v.barcode || '').trim().toLowerCase();
+          if (vb && seenLocal.has(vb)) {
+            return { code: v.barcode, conflictName: `${p.name} (${v.label})` };
+          }
+        }
+      } else {
+        const pb = (p.barcode || '').trim().toLowerCase();
+        if (pb && seenLocal.has(pb)) {
+          return { code: p.barcode, conflictName: p.name };
+        }
+      }
+    }
+    return null;
+  }
+
   function formatDisplayDate(isoDate) {
     if (!isoDate) return '';
     const parts = isoDate.split('-');
@@ -447,6 +560,7 @@
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
               </button>
+              ${isAdminUser() ? `
               <button class="icon-btn" type="button" title="ပြင်ရန်" data-action="edit">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
@@ -468,6 +582,7 @@
                   <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
                 </svg>
               </button>
+              ` : ''}
             </div>
           </td>
         </tr>
@@ -487,6 +602,10 @@
   }
 
   function openAddModal() {
+    if (!isAdminUser()) {
+      showToast('ကုန်ပစ္စည်းအသစ်ထည့်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+      return;
+    }
     els.modalTitle.textContent = 'ကုန်ပစ္စည်းအသစ်ထည့်ရန်';
     els.productForm.reset();
     els.prodId.value = '';
@@ -524,7 +643,7 @@
             <span>ဘားကုဒ်: ${escapeHtml(v.barcode || '-')}</span>
           </div>
           <div class="detail-variant-prices">
-            <span>ဝယ်: ${formatShortMMK(v.buyPrice)}</span>
+            <span class="admin-only-row">ဝယ်: ${formatShortMMK(v.buyPrice)}</span>
             <span>ရောင်း: <strong>${formatShortMMK(v.sellPrice)}</strong></span>
             <span>ဖောက်သည်: ${v.wholesalePrice > 0 ? formatShortMMK(v.wholesalePrice) : '-'}</span>
           </div>
@@ -573,6 +692,10 @@
   }
 
   function editProduct(id) {
+    if (!isAdminUser()) {
+      showToast('ကုန်ပစ္စည်းပြင်ဆင်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+      return;
+    }
     const item = products.find(p => p.id === id);
     if (!item) return;
 
@@ -606,6 +729,10 @@
   }
 
   async function duplicateProduct(id) {
+    if (!isAdminUser()) {
+      showToast('ကုန်ပစ္စည်းကူးယူခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+      return;
+    }
     const item = products.find(p => p.id === id);
     if (!item) return;
 
@@ -631,6 +758,10 @@
   }
 
   async function deleteProduct(id) {
+    if (!isAdminUser()) {
+      showToast('ကုန်ပစ္စည်းဖျက်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+      return;
+    }
     const item = products.find(p => p.id === id);
     if (!item) return;
     if (!confirm(`"${item.name}" ကို ဖျက်မှာ သေချာပါသလား?`)) return;
@@ -645,7 +776,11 @@
      IMPORT / EXPORT (CSV & EXCEL)
      ======================================================= */
   function exportCsv() {
-    const headers = ['Name', 'ProductType', 'Variant', 'Barcode', 'SKU', 'Category', 'ExpiryDate', 'Stock', 'BuyPrice', 'SellPrice', 'WholesalePrice'];
+    if (!isAdminUser()) {
+      showToast('ကုန်ပစ္စည်း CSV ထုတ်ယူခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+      return;
+    }
+    const headers = ['Name', 'ProductType', 'Variant', 'Barcode', 'SKU', 'Category', 'ExpiryDate', 'Stock', 'BuyPrice', 'SellPrice', 'WholesalePrice', 'Tiers'];
     const rows = [];
     getFilteredProducts().forEach(p => {
       if (p.productType === 'variant' && p.variants.length) {
@@ -653,14 +788,16 @@
           rows.push([
             p.name, 'variant', v.label, v.barcode || '', v.sku || '',
             p.category || '', p.expiryDate || '', v.stock ?? 0,
-            v.buyPrice ?? 0, v.sellPrice ?? 0, v.wholesalePrice ?? 0
+            v.buyPrice ?? 0, v.sellPrice ?? 0, v.wholesalePrice ?? 0,
+            formatTiersForCsv(v.tiers)
           ]);
         });
       } else {
         rows.push([
           p.name, 'simple', '', p.barcode || '', p.sku || '',
           p.category || '', p.expiryDate || '', p.stock ?? 0,
-          p.buyPrice ?? 0, p.sellPrice ?? 0, p.wholesalePrice ?? 0
+          p.buyPrice ?? 0, p.sellPrice ?? 0, p.wholesalePrice ?? 0,
+          formatTiersForCsv(p.tiers)
         ]);
       }
     });
@@ -673,27 +810,41 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `products_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `products_${getLocalTodayIso()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('CSV ထုတ်ယူပြီးပါပြီ');
+    showToast('CSV ထုတ်ယူပြီးပါပြီ (ဈေးအဆင့်များ ပါဝင်သည်)');
   }
 
   async function handleImportFile(e) {
     const file = e.target.files[0];
     if (!file) return;
+    if (!isAdminUser()) {
+      showToast('ကုန်ပစ္စည်း Import လုပ်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+      els.importFileInput.value = '';
+      return;
+    }
     try {
-      const data = await file.arrayBuffer();
-      if (typeof XLSX === 'undefined') {
-        showToast('Excel ဖတ်ရန် အင်တာနက်ချိတ်ဆက်မှု လိုအပ်ပါသည်');
-        return;
-      }
-      const workbook = XLSX.read(data, { type: 'array' });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+      const isCsvFile = /\.csv$/i.test(file.name || '') || (file.type || '').includes('csv');
+      let rows = [];
 
-      let added = 0;
+      if (isCsvFile) {
+        // 100% offline pure-JS CSV parser
+        const text = await file.text();
+        rows = parseCsvTextToObjects(text);
+      } else {
+        if (typeof XLSX === 'undefined') {
+          showToast('Excel (.xlsx) ဖတ်ရန် အင်တာနက်လိုအပ်ပါသည် — Offline ဖြစ်နေပါက CSV ဖိုင်အဖြစ် Import လုပ်ပါ');
+          return;
+        }
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+      }
+
       const now = Date.now();
+      const simpleImports = [];
       const variantGroups = new Map();
 
       rows.forEach((row, idx) => {
@@ -704,14 +855,16 @@
         const expiryDate = String(row.ExpiryDate || row['သက်တမ်းကုန်ရက်'] || '').trim();
         const barcode = String(row.Barcode || row['ဘားကုဒ်'] || '').trim();
         const sku = String(row.SKU || '').trim();
-        const stock = Number(row.Stock || row['လက်ကျန်'] || 0) || 0;
-        const buyPrice = Number(row.BuyPrice || row['ဝယ်ဈေး'] || 0) || 0;
-        const sellPrice = Number(row.SellPrice || row['ရောင်းဈေး'] || 0) || 0;
-        const wholesalePrice = Number(row.WholesalePrice || row['ဖောက်သည်ဈေး'] || 0) || 0;
+        const stock = Math.max(0, Number(row.Stock || row['လက်ကျန်'] || 0) || 0);
+        const buyPrice = Math.max(0, Number(row.BuyPrice || row['ဝယ်ဈေး'] || 0) || 0);
+        const sellPrice = Math.max(0, Number(row.SellPrice || row['ရောင်းဈေး'] || 0) || 0);
+        const wholesalePrice = Math.max(0, Number(row.WholesalePrice || row['ဖောက်သည်ဈေး'] || 0) || 0);
+        const tiers = parseTiersFromCsv(row.Tiers || row['ဈေးအဆင့်'] || '');
 
         if (variantLabel) {
-          if (!variantGroups.has(name)) {
-            variantGroups.set(name, {
+          const gKey = name.toLowerCase();
+          if (!variantGroups.has(gKey)) {
+            variantGroups.set(gKey, {
               name,
               productType: 'variant',
               category,
@@ -720,7 +873,12 @@
               createdAt: now + idx
             });
           }
-          variantGroups.get(name).variants.push({
+          const grp = variantGroups.get(gKey);
+          const dupVIdx = grp.variants.findIndex(v =>
+            (barcode && v.barcode && v.barcode.toLowerCase() === barcode.toLowerCase()) ||
+            v.label.toLowerCase() === variantLabel.toLowerCase()
+          );
+          const vRec = {
             label: variantLabel,
             barcode,
             sku,
@@ -728,10 +886,17 @@
             lowStockAt: 2,
             buyPrice,
             sellPrice,
-            wholesalePrice
-          });
+            wholesalePrice,
+            tiers
+          };
+          if (dupVIdx >= 0) grp.variants[dupVIdx] = vRec;
+          else grp.variants.push(vRec);
         } else {
-          products.unshift(ProductStore.normalizeProduct({
+          const dupSIdx = simpleImports.findIndex(s =>
+            (barcode && s.barcode && s.barcode.toLowerCase() === barcode.toLowerCase()) ||
+            s.name.toLowerCase() === name.toLowerCase()
+          );
+          const sRec = {
             name,
             productType: 'simple',
             barcode,
@@ -743,23 +908,119 @@
             buyPrice,
             sellPrice,
             wholesalePrice,
+            tiers,
             createdAt: now + idx
-          }));
+          };
+          if (dupSIdx >= 0) simpleImports[dupSIdx] = sRec;
+          else simpleImports.push(sRec);
+        }
+      });
+
+      const incoming = [...simpleImports, ...variantGroups.values()];
+      if (!incoming.length) {
+        showToast('ထည့်သွင်းနိုင်မည့် စာရင်းမတွေ့ပါ');
+        return;
+      }
+
+      // Match against existing products by barcode or name (case-insensitive)
+      const findExistingIndex = (inc) => {
+        const incCodes = new Set();
+        if (inc.productType === 'variant') {
+          inc.variants.forEach(v => { if (v.barcode) incCodes.add(v.barcode.toLowerCase()); });
+        } else if (inc.barcode) {
+          incCodes.add(inc.barcode.toLowerCase());
+        }
+
+        if (incCodes.size) {
+          const byBc = products.findIndex(p => {
+            if (p.productType === 'variant' && Array.isArray(p.variants)) {
+              return p.variants.some(v => v.barcode && incCodes.has(v.barcode.toLowerCase()));
+            }
+            return p.barcode && incCodes.has(p.barcode.toLowerCase());
+          });
+          if (byBc !== -1) return byBc;
+        }
+        return products.findIndex(p => (p.name || '').trim().toLowerCase() === inc.name.toLowerCase());
+      };
+
+      const matchedPairs = incoming.map(inc => ({ inc, existingIdx: findExistingIndex(inc) }));
+      const dupCount = matchedPairs.filter(x => x.existingIdx !== -1).length;
+
+      let updateDuplicates = false;
+      if (dupCount > 0) {
+        updateDuplicates = confirm(
+          `အမည် သို့မဟုတ် ဘားကုဒ် တူနေသော ကုန်ပစ္စည်း ${dupCount} ခု တွေ့ရှိပါသည်။\n\n` +
+          `• OK = ရှိပြီးသား ပစ္စည်းများကို Update လုပ်မည် (ပုံအဟောင်းများ ဆက်သိမ်းထားမည်)\n` +
+          `• Cancel = တူနေတာတွေကို ကျော်ပြီး အသစ်များကိုသာ ထည့်မည်`
+        );
+      }
+
+      let added = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      matchedPairs.forEach(({ inc, existingIdx }) => {
+        if (existingIdx !== -1) {
+          if (!updateDuplicates) {
+            skipped++;
+            return;
+          }
+          const prev = products[existingIdx];
+          if (inc.productType === 'variant' && prev.productType === 'variant') {
+            const mergedVariants = prev.variants.map(v => ({ ...v }));
+            inc.variants.forEach(iv => {
+              const vIdx = mergedVariants.findIndex(ev =>
+                (iv.barcode && ev.barcode && ev.barcode.toLowerCase() === iv.barcode.toLowerCase()) ||
+                ev.label.toLowerCase() === iv.label.toLowerCase()
+              );
+              if (vIdx >= 0) {
+                mergedVariants[vIdx] = ProductStore.normalizeVariant({
+                  ...mergedVariants[vIdx],
+                  ...iv,
+                  id: mergedVariants[vIdx].id,
+                  lowStockAt: mergedVariants[vIdx].lowStockAt ?? 2
+                }, vIdx);
+              } else {
+                mergedVariants.push(ProductStore.normalizeVariant(iv, mergedVariants.length));
+              }
+            });
+            products[existingIdx] = ProductStore.normalizeProduct({
+              ...prev,
+              name: inc.name,
+              category: inc.category || prev.category,
+              expiryDate: inc.expiryDate || prev.expiryDate,
+              image: prev.image || '',
+              variants: mergedVariants
+            });
+          } else {
+            products[existingIdx] = ProductStore.normalizeProduct({
+              ...prev,
+              ...inc,
+              id: prev.id,
+              image: prev.image || '',
+              lowStockAt: prev.lowStockAt ?? 2,
+              createdAt: prev.createdAt
+            });
+          }
+          updated++;
+        } else {
+          products.unshift(ProductStore.normalizeProduct(inc));
           added++;
         }
       });
 
-      variantGroups.forEach(group => {
-        products.unshift(ProductStore.normalizeProduct(group));
-        added++;
-      });
-
-      if (added > 0) {
+      if (added > 0 || updated > 0) {
         products = await ProductStore.saveAll(products);
         currentPage = 1;
         updateCategoryOptions();
         renderTable();
-        showToast(`ကုန်ပစ္စည်း ${added} ခု ထည့်သွင်းပြီးပါပြီ`);
+        const parts = [];
+        if (added > 0) parts.push(`အသစ် ${added} ခု`);
+        if (updated > 0) parts.push(`Update ${updated} ခု`);
+        if (skipped > 0) parts.push(`ကျော် ${skipped} ခု`);
+        showToast(`Import ပြီးပါပြီ (${parts.join(' · ')})`);
+      } else if (skipped > 0) {
+        showToast(`အားလုံး ရှိပြီးသားဖြစ်၍ ${skipped} ခု ကျော်လိုက်ပါသည်`);
       } else {
         showToast('ထည့်သွင်းနိုင်မည့် စာရင်းမတွေ့ပါ');
       }
@@ -775,6 +1036,11 @@
      EVENT BINDINGS
      ======================================================= */
   function bindEvents() {
+    document.addEventListener('app:rolechange', () => {
+      renderTable();
+      if (!isAdminUser()) closeModal('productModal');
+    });
+
     els.btnAddProduct.addEventListener('click', openAddModal);
 
     // Table Action Delegation
@@ -897,6 +1163,11 @@
     // Form Submit
     els.productForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!isAdminUser()) {
+        showToast('ကုန်ပစ္စည်းသိမ်းဆည်းခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+        closeModal('productModal');
+        return;
+      }
       const id = els.prodId.value;
       const prodType = els.prodType.value;
 
@@ -915,11 +1186,23 @@
           showToast('အထုပ်ခွဲ အမည် အနည်းဆုံး ၁ ခု ထည့်ပါ');
           return;
         }
+        const dup = findDuplicateBarcode(variants.map(v => v.barcode), id);
+        if (dup) {
+          showToast(`ဘားကုဒ် "${dup.code}" ထပ်နေပါသည် (${dup.conflictName})`);
+          return;
+        }
         payload = { ...basePayload, variants };
       } else {
+        const singleBc = els.prodBarcode.value.trim();
+        const dup = findDuplicateBarcode([singleBc], id);
+        if (dup) {
+          showToast(`ဘားကုဒ် "${dup.code}" ထပ်နေပါသည် (${dup.conflictName})`);
+          els.prodBarcode.focus();
+          return;
+        }
         payload = {
           ...basePayload,
-          barcode: els.prodBarcode.value.trim(),
+          barcode: singleBc,
           sku: els.prodSku.value.trim(),
           stock: Math.max(0, Number(els.prodStock.value) || 0),
           lowStockAt: Math.max(0, Number(els.prodLowStock.value) || 0),
@@ -963,7 +1246,13 @@
 
     // Import & Export
     els.btnExportCsv.addEventListener('click', exportCsv);
-    els.btnImportExcel.addEventListener('click', () => els.importFileInput.click());
+    els.btnImportExcel.addEventListener('click', () => {
+      if (!isAdminUser()) {
+        showToast('ကုန်ပစ္စည်း Import လုပ်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
+        return;
+      }
+      els.importFileInput.click();
+    });
     els.importFileInput.addEventListener('change', handleImportFile);
   }
 
