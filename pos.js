@@ -242,6 +242,21 @@
     return window.innerWidth < 1024;
   }
 
+  function syncStickyOffsets() {
+    if (!isMobileViewport()) return;
+    const root = document.documentElement;
+    const topNav = document.getElementById('appTopNav');
+    if (topNav) {
+      const navH = Math.floor(topNav.getBoundingClientRect().height);
+      if (navH > 0) root.style.setProperty('--pos-nav-h', navH + 'px');
+    }
+    const tabsWrap = document.getElementById('posMobileTabsWrap');
+    if (tabsWrap) {
+      const tabsH = Math.floor(tabsWrap.getBoundingClientRect().height);
+      if (tabsH > 0) root.style.setProperty('--pos-tabs-h', tabsH + 'px');
+    }
+  }
+
   function updateMobileCartBar(totalsObj = null) {
     const itemTypes = cart.length;
     const totalQty = cart.reduce((sum, c) => sum + (Number(c.qty) || 0), 0);
@@ -298,6 +313,7 @@
 
     const t = calculateTotals();
     updateMobileCartBar(t);
+    requestAnimationFrame(syncStickyOffsets);
 
     if (!opts.skipScroll && isMobileViewport()) {
       if (target === 'cart') {
@@ -1826,6 +1842,12 @@
     renderCart();
     applyChannelLayout(getActiveChannel(), true);
     setMobileTab('catalog', { skipScroll: true });
+    syncStickyOffsets();
+    requestAnimationFrame(syncStickyOffsets);
+    window.addEventListener('resize', syncStickyOffsets);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncStickyOffsets).catch(() => {});
+    }
     document.dispatchEvent(new CustomEvent('app:rolechange', { detail: { role: window.AppSession ? window.AppSession.getRole() : 'admin' } }));
   }
 

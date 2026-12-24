@@ -8567,3 +8567,86 @@ body.theme-dark .cart-flavor-btn.is-spicy.active {
   background: #ef4444;
   color: #ffffff;
 }
+
+/* =========================================================
+   39. TIGHT MOBILE POS TOP SPACING & STICKY SWITCH + SEARCH FILTER
+   ========================================================= */
+.pos-mob-tabs-wrap {
+  display: none;
+}
+
+.pos-search-wrap {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1023px) {
+  body[data-page="pos"] .top-nav {
+    margin-bottom: 0;
+  }
+
+  body[data-page="pos"].pos-mob-tab-catalog .pos-layout {
+    gap: 0;
+  }
+
+  body[data-page="pos"].pos-mob-tab-cart .pos-layout {
+    gap: 10px;
+  }
+
+  /* Sticky Switch Wrapper (Top Bar ↔ Switch gap = 6px) */
+  .pos-mob-tabs-wrap {
+    display: block;
+    order: 0;
+    position: sticky;
+    top: var(--pos-nav-h, 51px);
+    z-index: 420;
+    background: var(--bg-page);
+    margin: 0 -16px;
+    padding: 6px 16px 3px 16px;
+  }
+
+  body[data-page="pos"].pos-mob-tab-cart .pos-mob-tabs-wrap {
+    padding-bottom: 6px;
+    margin-bottom: -4px;
+  }
+
+  /* Sticky Search Filter Wrapper (Switch ↔ Search gap = 3px + 3px = 6px) */
+  body[data-page="pos"] .pos-search-wrap {
+    position: sticky;
+    top: calc(var(--pos-nav-h, 51px) + var(--pos-tabs-h, 59px));
+    z-index: 410;
+    background: var(--bg-page);
+    margin: 0 -16px;
+    padding: 3px 16px 8px 16px;
+  }
+
+  body[data-page="pos"] .pos-search-card {
+    margin-bottom: 0;
+  }
+
+  /* Online mode customer card breathing room between sticky switch & search */
+  body[data-page="pos"].pos-mob-tab-catalog.channel-online .pos-customer-card {
+    margin-top: 3px;
+    margin-bottom: 5px;
+  }
+}
+
+/* Portrait Tablet / iPad (768px – 1023px has body padding 28px 32px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  body[data-page="pos"] .top-nav {
+    margin: -28px -32px 0 -32px;
+  }
+
+  .pos-mob-tabs-wrap,
+  body[data-page="pos"] .pos-search-wrap {
+    margin-left: -32px;
+    margin-right: -32px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+@media print {
+  .pos-mob-tabs-wrap {
+    display: none !important;
+  }
+}
