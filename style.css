@@ -8868,3 +8868,263 @@ body.theme-dark .pos-cust-body .icon-btn.cust-save-circle-btn {
 body.theme-dark .pos-cust-body .icon-btn.cust-save-circle-btn:hover {
   background: var(--theme-btn-hover);
 }
+
+/* =========================================================
+   42. SEARCHABLE COMBOBOX (Customer, City & Delivery)
+   Dropdown Pick + Live Search + Free-Text "「...」 ဒီအတိုင်း သုံးမည်"
+   ========================================================= */
+.pos-customer-card {
+  overflow: visible;
+}
+
+.pos-customer-card.has-combo-open {
+  position: relative;
+  z-index: 40;
+}
+
+.pos-customer-card .pos-cust-toggle-btn {
+  border-radius: var(--radius-card);
+}
+
+.pos-customer-card.is-open .pos-cust-toggle-btn {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.combo-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.combo-wrap.is-open {
+  z-index: 60;
+}
+
+.pos-cust-body .combo-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 34px 0 12px;
+  font-size: 14px;
+  border-radius: var(--radius-inner);
+  text-overflow: ellipsis;
+}
+
+.combo-wrap.has-value .combo-input {
+  padding-right: 54px;
+}
+
+.combo-wrap.is-open .combo-input {
+  border-color: var(--theme-btn);
+  box-shadow: 0 0 0 3px rgba(40, 95, 75, 0.14);
+}
+
+html[data-color-theme="blue"] .combo-wrap.is-open .combo-input {
+  box-shadow: 0 0 0 3px rgba(35, 103, 128, 0.16);
+}
+
+.combo-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: color 0.15s ease, transform 0.18s ease;
+}
+
+.combo-toggle svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.18s ease;
+}
+
+.combo-wrap.is-open .combo-toggle {
+  color: var(--theme-primary);
+}
+
+.combo-wrap.is-open .combo-toggle svg {
+  transform: rotate(180deg);
+}
+
+.combo-clear {
+  position: absolute;
+  top: 50%;
+  right: 30px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: var(--theme-soft);
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.combo-clear:hover {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+}
+
+.combo-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 100%;
+  max-height: 248px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  background: #ffffff;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(15, 35, 25, 0.16);
+  z-index: 600;
+  animation: modalIn 0.12s ease-out;
+}
+
+/* On narrow 2-column City/Delivery row, widen dropdown slightly without overflowing screen edge */
+.combo-wrap.combo-align-left .combo-menu {
+  right: auto;
+  min-width: max(100%, 190px);
+  max-width: min(280px, calc(100vw - 48px));
+}
+
+.combo-wrap.combo-align-right .combo-menu {
+  left: auto;
+  right: 0;
+  min-width: max(100%, 190px);
+  max-width: min(280px, calc(100vw - 48px));
+}
+
+.combo-item {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  padding: 11px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.4;
+  transition: background-color 0.12s ease;
+}
+
+.combo-item:last-child {
+  border-bottom: none;
+}
+
+.combo-item:hover,
+.combo-item:active {
+  background: var(--bg-hover);
+}
+
+.combo-item.is-selected {
+  background: var(--theme-soft);
+  font-weight: 700;
+  color: var(--theme-primary);
+}
+
+.combo-item-custom {
+  background: var(--theme-soft);
+  color: var(--theme-primary);
+  font-weight: 700;
+  padding: 12px 14px;
+}
+
+.combo-item-custom:hover {
+  filter: brightness(0.97);
+}
+
+.combo-custom-text {
+  word-break: break-word;
+  line-height: 1.45;
+}
+
+.combo-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.combo-item-label {
+  word-break: break-word;
+}
+
+.combo-item-sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.combo-item-check {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--theme-btn);
+  flex-shrink: 0;
+}
+
+.combo-empty {
+  padding: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+body.theme-dark .combo-menu {
+  background: var(--bg-card);
+  border-color: var(--border-strong);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
+}
+
+body.theme-dark .combo-item {
+  border-bottom-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+body.theme-dark .combo-item:hover,
+body.theme-dark .combo-item:active {
+  background: var(--bg-hover);
+}
+
+body.theme-dark .combo-item.is-selected,
+body.theme-dark .combo-item-custom {
+  background: var(--theme-soft);
+  color: var(--theme-primary);
+}
+
+body.theme-dark .combo-item-check {
+  color: var(--theme-primary);
+}
+
+body.theme-dark .combo-clear {
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}

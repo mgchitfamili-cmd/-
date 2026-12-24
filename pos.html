@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=48" />
-  <script src="sidebar.js?v=48" defer></script>
-  <script src="store.js?v=48" defer></script>
-  <script src="printer.js?v=48" defer></script>
-  <script src="pos.js?v=48" defer></script>
+  <link rel="stylesheet" href="style.css?v=49" />
+  <script src="sidebar.js?v=49" defer></script>
+  <script src="store.js?v=49" defer></script>
+  <script src="printer.js?v=49" defer></script>
+  <script src="pos.js?v=49" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -145,10 +145,15 @@
 
         <div class="pos-cust-body hidden" id="posCustomerBody">
           <div class="customer-select-row">
-            <div class="select-wrap flex-1">
-              <select id="savedCustomerSelect" class="pill-select full-width">
-                <option value="">သိမ်းထားသော ဖောက်သည်...</option>
-              </select>
+            <div class="combo-wrap flex-1" id="comboCustomerWrap">
+              <input type="text" id="savedCustomerSelect" class="form-control combo-input" placeholder="သိမ်းထားသော ဖောက်သည် ရွေး / ရိုက်ရှာ..." autocomplete="off" />
+              <button type="button" class="combo-clear hidden" aria-label="ရှင်းရန်" tabindex="-1">&times;</button>
+              <button type="button" class="combo-toggle" aria-label="ဖောက်သည်စာရင်းဖွင့်ရန်" tabindex="-1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="combo-menu hidden" role="listbox"></div>
             </div>
             <button type="button" class="icon-btn cust-save-circle-btn" id="btnSaveCustomer" title="ဖောက်သည်သိမ်းရန်" aria-label="ဖောက်သည်သိမ်းရန်">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -165,26 +170,34 @@
 
           <input type="text" id="custNote" class="form-control mt-8" placeholder="လိပ်စာ" />
 
-          <!-- Delivery City & Carrier Dropdowns -->
+          <!-- Searchable Delivery City & Carrier Comboboxes -->
           <div class="form-row-2 mt-8">
             <div class="form-group">
               <label for="posDeliveryCity">ပို့ရန်မြို့</label>
-              <div class="select-wrap full-width">
-                <select id="posDeliveryCity" class="form-control exp-select">
-                  <option value="">မြို့ ရွေးရန်...</option>
-                </select>
+              <div class="combo-wrap combo-align-left" id="comboCityWrap">
+                <input type="text" id="posDeliveryCity" class="form-control combo-input" placeholder="မြို့ ရွေး / ရိုက်..." autocomplete="off" />
+                <button type="button" class="combo-clear hidden" aria-label="ရှင်းရန်" tabindex="-1">&times;</button>
+                <button type="button" class="combo-toggle" aria-label="မြို့စာရင်းဖွင့်ရန်" tabindex="-1">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+                <div class="combo-menu hidden" role="listbox"></div>
               </div>
-              <input type="text" id="posDeliveryCityCustom" class="form-control mt-8 hidden" placeholder="မြို့အမည် ရိုက်ထည့်ပါ..." />
             </div>
 
             <div class="form-group">
               <label for="posDeliCarrierSelect">Delivery</label>
-              <div class="select-wrap full-width">
-                <select id="posDeliCarrierSelect" class="form-control exp-select">
-                  <option value="">မရွေးပါ (ဆိုင်ယူ)</option>
-                </select>
+              <div class="combo-wrap combo-align-right" id="comboCarrierWrap">
+                <input type="text" id="posDeliCarrierSelect" class="form-control combo-input" placeholder="Delivery ရွေး / ရိုက်..." autocomplete="off" />
+                <button type="button" class="combo-clear hidden" aria-label="ရှင်းရန်" tabindex="-1">&times;</button>
+                <button type="button" class="combo-toggle" aria-label="Delivery စာရင်းဖွင့်ရန်" tabindex="-1">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+                <div class="combo-menu hidden" role="listbox"></div>
               </div>
-              <input type="text" id="posDeliCarrierCustom" class="form-control mt-8 hidden" placeholder="Delivery အမည် ရိုက်ထည့်ပါ..." />
             </div>
           </div>
         </div>

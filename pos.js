@@ -10,8 +10,12 @@
 (function () {
   'use strict';
 
-  const CUSTOM_VAL = '__CUSTOM__';
   const DIGITAL_PAYMENTS = ['KBZ Pay', 'Wave Pay', 'AYA Pay', 'CB Pay', 'Bank Transfer'];
+  const allComboBoxes = [];
+  let customerCombo = null;
+  let cityCombo = null;
+  let carrierCombo = null;
+  let pickedSavedCustomerId = '';
 
   let products = [];
   let customers = [];
@@ -65,16 +69,17 @@
     customerCardBody: document.getElementById('posCustomerBody'),
     custSummaryText: document.getElementById('custSummaryText'),
 
+    comboCustomerWrap: document.getElementById('comboCustomerWrap'),
     savedCustomerSelect: document.getElementById('savedCustomerSelect'),
     btnSaveCustomer: document.getElementById('btnSaveCustomer'),
     custName: document.getElementById('custName'),
     custPhone: document.getElementById('custPhone'),
     custNote: document.getElementById('custNote'),
 
+    comboCityWrap: document.getElementById('comboCityWrap'),
     deliveryCity: document.getElementById('posDeliveryCity'),
-    deliveryCityCustom: document.getElementById('posDeliveryCityCustom'),
+    comboCarrierWrap: document.getElementById('comboCarrierWrap'),
     deliCarrierSelect: document.getElementById('posDeliCarrierSelect'),
-    deliCarrierCustom: document.getElementById('posDeliCarrierCustom'),
     posPayModeBadge: document.getElementById('posPayModeBadge'),
 
     shopSplitToggleRow: document.getElementById('shopSplitToggleRow'),
@@ -200,19 +205,11 @@
   }
 
   function getSelectedDeliveryCity() {
-    if (!els.deliveryCity) return '';
-    if (els.deliveryCity.value === CUSTOM_VAL) {
-      return els.deliveryCityCustom.value.trim();
-    }
-    return els.deliveryCity.value.trim();
+    return els.deliveryCity ? els.deliveryCity.value.trim() : '';
   }
 
   function getSelectedDeliveryCarrier() {
-    if (!els.deliCarrierSelect) return '';
-    if (els.deliCarrierSelect.value === CUSTOM_VAL) {
-      return els.deliCarrierCustom.value.trim();
-    }
-    return els.deliCarrierSelect.value.trim();
+    return els.deliCarrierSelect ? els.deliCarrierSelect.value.trim() : '';
   }
 
   function selectPaymentMethod(method) {
@@ -401,10 +398,10 @@
     if (!isOnline) {
       // Switching to Shop mode: clean out Online-only delivery state
       els.inputDelivery.value = 0;
-      if (els.deliCarrierSelect) {
+      if (carrierCombo) {
+        carrierCombo.setValue('');
+      } else if (els.deliCarrierSelect) {
         els.deliCarrierSelect.value = '';
-        els.deliCarrierCustom.value = '';
-        els.deliCarrierCustom.classList.add('hidden');
       }
       selectPaymentMethod('Cash');
     } else {
@@ -427,38 +424,333 @@
   }
 
   /* =======================================================
+     SEARCHABLE COMBOBOX ENGINE (Dropdown + Type Search + Free Text)
+     ======================================================= */
+  function syncCustomerCardComboLayer() {
+    const anyOpen = allComboBoxes.some(cb => cb.isOpen());
+    els.customerCard?.classList.toggle('has-combo-open', anyOpen);
+  }
+
+  function createComboBox({ wrapEl, inputEl, emptyText = 'စာရင်းမရှိသေးပါ', onSelect, onCustom, onClear, onInput }) {
+    if (!wrapEl || !inputEl) return null;
+    const clearBtn = wrapEl.querySelector('.combo-clear');
+    const toggleBtn = wrapEl.querySelector('.combo-toggle');
+    const menuEl = wrapEl.querySelector('.combo-menu');
+
+    let items = [];
+    let openState = false;
+    let isFiltering = false;
+    let renderedMatches = [];
+
+    function syncClearBtn() {
+      const hasVal = Boolean(inputEl.value.trim());
+      clearBtn?.classList.toggle('hidden', !hasVal);
+      wrapEl.classList.toggle('has-value', hasVal);
+    }
+
+    function renderMenu(showAll = false) {
+      const rawVal = inputEl.value.trim();
+      const q = showAll ? '' : rawVal.toLowerCase();
+
+      let matches = items;
+      if (q) {
+        const starts = [];
+        const contains = [];
+        items.forEach(it => {
+          const hay = (it.searchText || it.label || '').toLowerCase();
+          const lbl = (it.label || '').toLowerCase();
+          if (lbl.startsWith(q) || hay.startsWith(q)) starts.push(it);
+          else if (hay.includes(q)) contains.push(it);
+        });
+        matches = [...starts, ...contains];
+      }
+      renderedMatches = matches;
+
+      const exactMatch = rawVal
+        ? items.some(it =>
+            (it.label || '').toLowerCase() === rawVal.toLowerCase() ||
+            (it.value || '').toLowerCase() === rawVal.toLowerCase()
+          )
+        : false;
+
+      let html = '';
+      if (rawVal && !exactMatch) {
+        html += `
+          <button type="button" class="combo-item combo-item-custom" data-combo-custom="1" role="option">
+            <span class="combo-custom-text">「${escapeHtml(rawVal)}」 ဒီအတိုင်း သုံးမည်</span>
+          </button>
+        `;
+      }
+
+      if (matches.length) {
+        html += matches.map((it, idx) => {
+          const isSelected = rawVal && (
+            (it.label || '').toLowerCase() === rawVal.toLowerCase() ||
+            (it.value || '').toLowerCase() === rawVal.toLowerCase()
+          );
+          return `
+            <button type="button" class="combo-item ${isSelected ? 'is-selected' : ''}" data-combo-idx="${idx}" role="option" aria-selected="${isSelected}">
+              <div class="combo-item-main">
+                <span class="combo-item-label">${escapeHtml(it.label)}</span>
+                ${it.sub ? `<span class="combo-item-sub">${escapeHtml(it.sub)}</span>` : ''}
+              </div>
+              ${isSelected ? '<span class="combo-item-check">✓</span>' : ''}
+            </button>
+          `;
+        }).join('');
+      } else if (!rawVal) {
+        html += `<div class="combo-empty">${escapeHtml(emptyText)}</div>`;
+      }
+
+      menuEl.innerHTML = html;
+    }
+
+    function open(showAll = false) {
+      allComboBoxes.forEach(other => {
+        if (other !== api && other.isOpen()) other.close(true);
+      });
+      openState = true;
+      renderMenu(showAll);
+      menuEl.classList.remove('hidden');
+      wrapEl.classList.add('is-open');
+      syncCustomerCardComboLayer();
+    }
+
+    function close(commitFreeText = false) {
+      if (!openState) return;
+      openState = false;
+      menuEl.classList.add('hidden');
+      wrapEl.classList.remove('is-open');
+      syncCustomerCardComboLayer();
+      if (commitFreeText && isFiltering) {
+        isFiltering = false;
+        const val = inputEl.value.trim();
+        if (val && typeof onCustom === 'function') {
+          onCustom(val);
+        }
+      } else {
+        isFiltering = false;
+      }
+    }
+
+    inputEl.addEventListener('focus', () => {
+      const val = inputEl.value.trim();
+      const isExact = !val || items.some(it =>
+        (it.label || '').toLowerCase() === val.toLowerCase() ||
+        (it.value || '').toLowerCase() === val.toLowerCase()
+      );
+      open(isExact);
+    });
+
+    inputEl.addEventListener('click', () => {
+      if (!openState) {
+        const val = inputEl.value.trim();
+        const isExact = !val || items.some(it =>
+          (it.label || '').toLowerCase() === val.toLowerCase() ||
+          (it.value || '').toLowerCase() === val.toLowerCase()
+        );
+        open(isExact);
+      }
+    });
+
+    inputEl.addEventListener('input', () => {
+      isFiltering = true;
+      syncClearBtn();
+      open(false);
+      if (typeof onInput === 'function') onInput(inputEl.value.trim());
+    });
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        close(false);
+        inputEl.blur();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = inputEl.value.trim();
+        const exact = val
+          ? items.find(it =>
+              (it.label || '').toLowerCase() === val.toLowerCase() ||
+              (it.value || '').toLowerCase() === val.toLowerCase()
+            )
+          : null;
+        isFiltering = false;
+        close(false);
+        if (exact) {
+          inputEl.value = exact.label;
+          syncClearBtn();
+          if (typeof onSelect === 'function') onSelect(exact);
+        } else if (val && typeof onCustom === 'function') {
+          onCustom(val);
+        }
+        inputEl.blur();
+      } else if (e.key === 'Tab') {
+        close(true);
+      }
+    });
+
+    toggleBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (openState) {
+        close(false);
+      } else {
+        inputEl.focus();
+        open(true);
+      }
+    });
+
+    clearBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      inputEl.value = '';
+      isFiltering = false;
+      syncClearBtn();
+      close(false);
+      if (typeof onClear === 'function') onClear();
+    });
+
+    menuEl.addEventListener('click', (e) => {
+      const customBtn = e.target.closest('[data-combo-custom]');
+      if (customBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const val = inputEl.value.trim();
+        isFiltering = false;
+        syncClearBtn();
+        close(false);
+        if (typeof onCustom === 'function') onCustom(val);
+        return;
+      }
+      const itemBtn = e.target.closest('[data-combo-idx]');
+      if (!itemBtn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = Number(itemBtn.dataset.comboIdx);
+      const picked = renderedMatches[idx];
+      if (!picked) return;
+      inputEl.value = picked.label;
+      isFiltering = false;
+      syncClearBtn();
+      close(false);
+      if (typeof onSelect === 'function') onSelect(picked);
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (openState && !wrapEl.contains(e.target)) {
+        close(true);
+      }
+    });
+
+    const api = {
+      setItems(nextList) {
+        items = Array.isArray(nextList) ? nextList : [];
+        if (openState) renderMenu(!isFiltering);
+      },
+      setValue(val) {
+        inputEl.value = val || '';
+        isFiltering = false;
+        syncClearBtn();
+      },
+      getValue() {
+        return inputEl.value.trim();
+      },
+      open,
+      close,
+      isOpen() {
+        return openState;
+      }
+    };
+
+    syncClearBtn();
+    allComboBoxes.push(api);
+    return api;
+  }
+
+  function initCustomerAndDeliveryCombos() {
+    customerCombo = createComboBox({
+      wrapEl: els.comboCustomerWrap,
+      inputEl: els.savedCustomerSelect,
+      emptyText: 'သိမ်းထားသော ဖောက်သည် မရှိသေးပါ',
+      onSelect(item) {
+        const c = item.raw;
+        if (!c) return;
+        pickedSavedCustomerId = c.id;
+        els.custName.value = c.name || '';
+        els.custPhone.value = c.phone || '';
+        els.custNote.value = c.note || '';
+        updateCustomerSummary();
+      },
+      onCustom(val) {
+        if (!val) return;
+        const wasSaved = Boolean(pickedSavedCustomerId);
+        pickedSavedCustomerId = '';
+        const isPhoneLike = /^[+\d][\d\s\-]{5,}$/.test(val);
+        if (isPhoneLike) {
+          els.custPhone.value = val;
+          if (wasSaved) {
+            els.custName.value = '';
+            els.custNote.value = '';
+          }
+        } else {
+          els.custName.value = val;
+          if (wasSaved) {
+            els.custPhone.value = '';
+            els.custNote.value = '';
+          }
+        }
+        updateCustomerSummary();
+      },
+      onClear() {
+        pickedSavedCustomerId = '';
+        els.custName.value = '';
+        els.custPhone.value = '';
+        els.custNote.value = '';
+        updateCustomerSummary();
+      },
+      onInput() {
+        updateCustomerSummary();
+      }
+    });
+
+    cityCombo = createComboBox({
+      wrapEl: els.comboCityWrap,
+      inputEl: els.deliveryCity,
+      emptyText: 'မြို့စာရင်း မရှိသေးပါ',
+      onSelect() { updateCustomerSummary(); },
+      onCustom() { updateCustomerSummary(); },
+      onClear() { updateCustomerSummary(); },
+      onInput() { updateCustomerSummary(); }
+    });
+
+    carrierCombo = createComboBox({
+      wrapEl: els.comboCarrierWrap,
+      inputEl: els.deliCarrierSelect,
+      emptyText: 'Delivery စာရင်း မရှိသေးပါ',
+      onSelect() { syncDeliveryBoxVisibility(); },
+      onCustom() { syncDeliveryBoxVisibility(); },
+      onClear() { syncDeliveryBoxVisibility(); },
+      onInput() { syncDeliveryBoxVisibility(); }
+    });
+  }
+
+  /* =======================================================
      DELIVERY CITY & CARRIER DROPDOWNS
      ======================================================= */
   async function loadDeliveryDropdowns() {
     if (!window.DeliveryStore) return;
 
     const cities = await DeliveryStore.getCities();
-    const prevCity = els.deliveryCity.value;
-    els.deliveryCity.innerHTML =
-      '<option value="">မြို့ ရွေးရန်...</option>' +
-      cities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') +
-      `<option value="${CUSTOM_VAL}">+ အခြားမြို့ ထည့်ရန်...</option>`;
-    if (prevCity && (cities.includes(prevCity) || prevCity === CUSTOM_VAL)) {
-      els.deliveryCity.value = prevCity;
+    if (cityCombo) {
+      cityCombo.setItems(cities.map(c => ({ value: c, label: c, searchText: c })));
     }
 
     const carriers = await DeliveryStore.getCarriers();
-    const prevCarrier = els.deliCarrierSelect.value;
-    els.deliCarrierSelect.innerHTML =
-      '<option value="">မရွေးပါ (ဆိုင်ယူ)</option>' +
-      carriers.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') +
-      `<option value="${CUSTOM_VAL}">+ Delivery အသစ်ထည့်ရန်...</option>`;
-    if (prevCarrier && (carriers.includes(prevCarrier) || prevCarrier === CUSTOM_VAL)) {
-      els.deliCarrierSelect.value = prevCarrier;
+    if (carrierCombo) {
+      carrierCombo.setItems(carriers.map(c => ({ value: c, label: c, searchText: c })));
     }
   }
 
   function syncDeliveryBoxVisibility() {
-    const val = els.deliCarrierSelect.value;
-    const isCustom = val === CUSTOM_VAL;
-    els.deliCarrierCustom.classList.toggle('hidden', !isCustom);
-    if (isCustom) els.deliCarrierCustom.focus();
-
     receivedManuallyEdited = false;
     renderTotalsOnly();
   }
@@ -922,9 +1214,20 @@
   /* =======================================================
      CUSTOMERS & HELD CARTS
      ======================================================= */
+  function formatCustomerLabel(c) {
+    if (!c) return '';
+    return `${c.name || ''}${c.phone ? ' (' + c.phone + ')' : ''}`.trim();
+  }
+
   function renderCustomerDropdown() {
-    els.savedCustomerSelect.innerHTML = '<option value="">သိမ်းထားသော ဖောက်သည်...</option>' +
-      customers.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}${c.phone ? ' (' + escapeHtml(c.phone) + ')' : ''}</option>`).join('');
+    if (!customerCombo) return;
+    customerCombo.setItems(customers.map(c => ({
+      value: c.id,
+      label: formatCustomerLabel(c),
+      sub: [c.phone, c.note].filter(Boolean).join(' · '),
+      searchText: [c.name, c.phone, c.note].filter(Boolean).join(' '),
+      raw: c
+    })));
   }
 
   function updateHeldBadge() {
@@ -980,18 +1283,14 @@
     if (els.inputSplitDigital) els.inputSplitDigital.value = 0;
     splitLastEdited = 'cash';
 
-    els.savedCustomerSelect.value = '';
+    pickedSavedCustomerId = '';
+    customerCombo?.setValue('');
     els.custName.value = '';
     els.custPhone.value = '';
     els.custNote.value = '';
 
-    els.deliveryCity.value = '';
-    els.deliveryCityCustom.value = '';
-    els.deliveryCityCustom.classList.add('hidden');
-
-    els.deliCarrierSelect.value = '';
-    els.deliCarrierCustom.value = '';
-    els.deliCarrierCustom.classList.add('hidden');
+    cityCombo?.setValue('');
+    carrierCombo?.setValue('');
 
     renderExtraCharges();
     renderCart();
@@ -1010,17 +1309,11 @@
       return;
     }
 
+    allComboBoxes.forEach(cb => cb.close(true));
     const chosenCity = getSelectedDeliveryCity();
     const chosenCarrier = getSelectedDeliveryCarrier();
     const custNameVal = els.custName.value.trim();
     const custPhoneVal = els.custPhone.value.trim();
-
-    if (els.deliCarrierSelect.value === CUSTOM_VAL && !chosenCarrier) {
-      showToast('Delivery အမည် ရိုက်ထည့်ပါ');
-      setCustomerCardOpen(true);
-      els.deliCarrierCustom.focus();
-      return;
-    }
 
     const isCreditSale = !t.onlineMode && !t.shopSplit && paymentMethod === 'Credit';
 
@@ -1610,21 +1903,13 @@
       applyPosItemLayout(e.detail?.settings?.posItemLayout);
     });
 
-    [els.custName, els.custPhone, els.deliveryCityCustom, els.deliCarrierCustom].forEach(inp => {
+    [els.custName, els.custPhone].forEach(inp => {
       inp?.addEventListener('input', () => updateCustomerSummary());
     });
 
-    // Customer Save & Select
-    els.savedCustomerSelect.addEventListener('change', () => {
-      const c = customers.find(x => x.id === els.savedCustomerSelect.value);
-      if (!c) return;
-      els.custName.value = c.name || '';
-      els.custPhone.value = c.phone || '';
-      els.custNote.value = c.note || '';
-      updateCustomerSummary();
-    });
-
+    // Customer Save Button
     els.btnSaveCustomer.addEventListener('click', async () => {
+      allComboBoxes.forEach(cb => cb.close(true));
       const saved = await CustomerStore.save({
         name: els.custName.value,
         phone: els.custPhone.value,
@@ -1636,20 +1921,10 @@
       }
       customers = await CustomerStore.getAll();
       renderCustomerDropdown();
-      els.savedCustomerSelect.value = saved.id;
+      pickedSavedCustomerId = saved.id;
+      customerCombo?.setValue(formatCustomerLabel(saved));
       showToast('ဖောက်သည် သိမ်းဆည်းပြီးပါပြီ');
     });
-
-    // City Dropdown
-    els.deliveryCity.addEventListener('change', () => {
-      const isCustom = els.deliveryCity.value === CUSTOM_VAL;
-      els.deliveryCityCustom.classList.toggle('hidden', !isCustom);
-      if (isCustom) els.deliveryCityCustom.focus();
-      updateCustomerSummary();
-    });
-
-    // Delivery Carrier Dropdown
-    els.deliCarrierSelect.addEventListener('change', syncDeliveryBoxVisibility);
 
     // Single Payment Method Grid
     els.paymentMethodGrid.addEventListener('click', (e) => {
@@ -1752,29 +2027,14 @@
         onlinePayPreset = h.onlinePayPreset || 'cod_full';
         els.inputPaidNow.value = h.paidNow || 0;
 
-        if (h.deliveryCity) {
-          const hasCityOpt = [...els.deliveryCity.options].some(o => o.value === h.deliveryCity);
-          if (hasCityOpt) {
-            els.deliveryCity.value = h.deliveryCity;
-            els.deliveryCityCustom.classList.add('hidden');
-          } else {
-            els.deliveryCity.value = CUSTOM_VAL;
-            els.deliveryCityCustom.value = h.deliveryCity;
-            els.deliveryCityCustom.classList.remove('hidden');
-          }
-        }
-        if (h.deliveryCarrier) {
-          const hasCarOpt = [...els.deliCarrierSelect.options].some(o => o.value === h.deliveryCarrier);
-          if (hasCarOpt) {
-            els.deliCarrierSelect.value = h.deliveryCarrier;
-            els.deliCarrierCustom.classList.add('hidden');
-          } else {
-            els.deliCarrierSelect.value = CUSTOM_VAL;
-            els.deliCarrierCustom.value = h.deliveryCarrier;
-            els.deliCarrierCustom.classList.remove('hidden');
-          }
-          syncDeliveryBoxVisibility();
-        }
+        pickedSavedCustomerId = '';
+        const restoredCustLabel = h.customerName
+          ? `${h.customerName}${h.customerPhone ? ' (' + h.customerPhone + ')' : ''}`
+          : (h.customerPhone || '');
+        customerCombo?.setValue(restoredCustLabel);
+        cityCombo?.setValue(h.deliveryCity || '');
+        carrierCombo?.setValue(h.deliveryCarrier || '');
+        if (h.deliveryCarrier) syncDeliveryBoxVisibility();
 
         heldCarts = await HoldStore.remove(id);
         updateHeldBadge();
@@ -1825,6 +2085,7 @@
      INIT
      ======================================================= */
   async function init() {
+    initCustomerAndDeliveryCombos();
     bindEvents();
     products = await ProductStore.getAll();
     customers = await CustomerStore.getAll();
