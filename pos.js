@@ -67,6 +67,7 @@
     customerCard: document.getElementById('posCustomerCard'),
     btnToggleCustomerCard: document.getElementById('btnToggleCustomerCard'),
     customerCardBody: document.getElementById('posCustomerBody'),
+    custTitleText: document.getElementById('custTitleText'),
     custSummaryText: document.getElementById('custSummaryText'),
 
     comboCustomerWrap: document.getElementById('comboCustomerWrap'),
@@ -356,33 +357,31 @@
     );
   }
 
-  function updateCustomerSummary(latestTotals = null) {
+  function updateCustomerSummary() {
     if (!els.custSummaryText || !els.customerCard) return;
-    const parts = [];
     const name = els.custName.value.trim();
     const phone = els.custPhone.value.trim();
     const city = getSelectedDeliveryCity();
     const carrier = getSelectedDeliveryCarrier();
 
-    if (name) parts.push(name);
-    else if (phone) parts.push(phone);
-    if (city) parts.push(city);
-    if (carrier) {
-      if (isOnlineMode() && latestTotals) {
-        const tag = latestTotals.codAmount > 0
-          ? (latestTotals.paidNow > 0 ? 'တစ်ဝက် COD' : 'COD')
-          : 'Paid';
-        parts.push(`${carrier} (${tag})`);
-      } else {
-        parts.push(carrier);
-      }
-    }
+    const titleLabel = name || phone || '';
+    const deliveryParts = [];
+    if (city) deliveryParts.push(city);
+    if (carrier) deliveryParts.push(carrier);
 
-    const hasData = parts.length > 0;
+    const hasData = Boolean(titleLabel || deliveryParts.length);
     els.customerCard.classList.toggle('has-data', hasData);
 
-    if (hasData) {
-      els.custSummaryText.textContent = parts.join(' · ');
+    if (els.custTitleText) {
+      els.custTitleText.textContent = titleLabel || 'ဖောက်သည် နှင့် Delivery';
+    }
+
+    if (deliveryParts.length) {
+      els.custSummaryText.textContent = deliveryParts.join(' · ');
+    } else if (titleLabel) {
+      els.custSummaryText.textContent = (name && phone)
+        ? phone
+        : (isOnlineMode() ? 'ပို့ရန်မြို့ နှင့် Delivery ရွေးရန်' : 'ဖောက်သည် ထည့်ပြီး');
     } else {
       els.custSummaryText.textContent = isOnlineMode()
         ? 'အွန်လိုင်းဝယ်သူ အချက်အလက် ထည့်ရန်'
