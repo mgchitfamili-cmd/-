@@ -8334,3 +8334,118 @@ body.theme-dark .pos-stock-badge.is-out {
 .pos-search-row {
   gap: 8px;
 }
+
+/* =========================================================
+   36. SOFT PASTEL CIRCULAR ACTION BUTTONS (-, +, ×)
+   Matches macOS-style soft pastel circle reference
+   ========================================================= */
+.cart-item-remove {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: #ef9f98;
+  color: #8f0b07;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(239, 159, 152, 0.36);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.cart-item-remove:hover {
+  filter: brightness(0.96);
+}
+
+.cart-item-remove:active {
+  transform: scale(0.9);
+}
+
+.cart-item-remove svg {
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+}
+
+.qty-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  flex-shrink: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.qty-btn:hover {
+  filter: brightness(0.96);
+}
+
+.qty-btn:active {
+  transform: scale(0.9);
+}
+
+.qty-btn svg {
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+
+/* Minus (−): Soft Pastel Amber-Yellow */
+.qty-btn-dec,
+.qty-btn[data-cart-action="dec"],
+.qty-btn[data-bc-action="q-dec"],
+.qty-btn[data-q-act="dec"] {
+  background-color: #f3d18e;
+  color: #9c6c0a;
+  box-shadow: 0 2px 6px rgba(243, 209, 142, 0.38);
+}
+
+/* Plus (+): Soft Pastel Green */
+.qty-btn-inc,
+.qty-btn[data-cart-action="inc"],
+.qty-btn[data-bc-action="q-inc"],
+.qty-btn[data-q-act="inc"] {
+  background-color: #9ad691;
+  color: #096d09;
+  box-shadow: 0 2px 6px rgba(154, 214, 145, 0.38);
+}
+
+/* Dark mode shadow polish (keep vibrant soft pastel fills crisp on dark cards) */
+body.theme-dark .cart-item-remove {
+  background-color: #ef9f98;
+  color: #8f0b07;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+body.theme-dark .qty-btn-dec,
+body.theme-dark .qty-btn[data-cart-action="dec"],
+body.theme-dark .qty-btn[data-bc-action="q-dec"],
+body.theme-dark .qty-btn[data-q-act="dec"] {
+  background-color: #f3d18e;
+  color: #9c6c0a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+body.theme-dark .qty-btn-inc,
+body.theme-dark .qty-btn[data-cart-action="inc"],
+body.theme-dark .qty-btn[data-bc-action="q-inc"],
+body.theme-dark .qty-btn[data-q-act="inc"] {
+  background-color: #9ad691;
+  color: #096d09;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+.extra-charge-row {
+  grid-template-columns: 1fr 100px 30px;
+}

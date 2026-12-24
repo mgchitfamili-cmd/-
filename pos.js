@@ -852,13 +852,19 @@
                 <div class="cart-item-name">${escapeHtml(item.displayName)}</div>
                 <div class="cart-item-rate">${formatMMK(item.rate)}${badgeText}${item.qty > item.availStock ? ` <span class="cart-stock-warn">• လက်ကျန် ${item.availStock} ပဲရှိ</span>` : ''}</div>
               </div>
-              <button type="button" class="cart-item-remove" data-cart-action="remove" title="ဖယ်ရန်">&times;</button>
+              <button type="button" class="cart-item-remove" data-cart-action="remove" title="ဖယ်ရန်" aria-label="ဖယ်ရန်">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+              </button>
             </div>
             <div class="cart-item-bottom">
               <div class="qty-stepper">
-                <button type="button" class="qty-btn" data-cart-action="dec">−</button>
+                <button type="button" class="qty-btn qty-btn-dec" data-cart-action="dec" aria-label="လျှော့ရန်">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                </button>
                 <span class="qty-val-pill">${item.qty} ${unitWord}</span>
-                <button type="button" class="qty-btn" data-cart-action="inc">+</button>
+                <button type="button" class="qty-btn qty-btn-inc" data-cart-action="inc" aria-label="တိုးရန်">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="12" y1="6" x2="12" y2="18"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                </button>
               </div>
               <div class="cart-item-total">${formatMMK(item.total)}</div>
             </div>
@@ -890,7 +896,7 @@
       <div class="extra-charge-row" data-charge-id="${escapeHtml(ch.id)}">
         <input type="text" class="tier-input charge-label" placeholder="ခေါင်းစဉ် (ဥပမာ- ပါကင်ခ)" value="${escapeHtml(ch.label)}" />
         <input type="number" class="compact-num-input charge-amount" min="0" step="any" value="${ch.amount}" />
-        <button type="button" class="cart-item-remove charge-rm">&times;</button>
+        <button type="button" class="cart-item-remove charge-rm" aria-label="ဖယ်ရန်"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg></button>
       </div>
     `).join('');
   }
@@ -1541,7 +1547,7 @@
     });
 
     els.extraChargesList.addEventListener('click', (e) => {
-      if (!e.target.classList.contains('charge-rm')) return;
+      if (!e.target.closest('.charge-rm')) return;
       const row = e.target.closest('.extra-charge-row');
       extraCharges = extraCharges.filter(x => x.id !== row.dataset.chargeId);
       renderExtraCharges();
