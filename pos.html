@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=53" />
-  <script src="sidebar.js?v=53" defer></script>
-  <script src="store.js?v=53" defer></script>
-  <script src="printer.js?v=53" defer></script>
-  <script src="pos.js?v=53" defer></script>
+  <link rel="stylesheet" href="style.css?v=54" />
+  <script src="sidebar.js?v=54" defer></script>
+  <script src="store.js?v=54" defer></script>
+  <script src="printer.js?v=54" defer></script>
+  <script src="pos.js?v=54" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -223,11 +223,11 @@
         <div class="pos-shop-split-panel hidden" id="shopSplitPanel">
           <div class="form-row-2">
             <div class="form-group">
-              <label for="inputSplitCash">Cash ငွေသား (MMK)</label>
+              <label for="inputSplitCash">Cash ငွေသား</label>
               <input type="number" id="inputSplitCash" class="form-control" min="0" step="any" value="0" />
             </div>
             <div class="form-group">
-              <label for="inputSplitDigital">Online / Bank (MMK)</label>
+              <label for="inputSplitDigital">Online / Bank</label>
               <input type="number" id="inputSplitDigital" class="form-control" min="0" step="any" value="0" />
             </div>
           </div>
@@ -244,7 +244,7 @@
 
           <div class="split-summary-bar mt-10" id="shopSplitSummaryBar">
             <span>Cash + KBZ Pay</span>
-            <strong id="txtShopSplitCheck">MMK 0.00</strong>
+            <strong id="txtShopSplitCheck">0</strong>
           </div>
         </div>
 
@@ -257,13 +257,13 @@
           </div>
 
           <div class="form-group mt-10">
-            <label for="inputPaidNow">ကြိုရှင်းငွေ (Paid Now / စရန်) — MMK</label>
+            <label for="inputPaidNow">ကြိုရှင်းငွေ (Paid Now / စရန်)</label>
             <input type="number" id="inputPaidNow" class="form-control" min="0" step="any" value="0" />
           </div>
 
           <div class="cod-readout-box is-cod" id="codReadoutBox">
             <span id="codReadoutLabel">Deli ကောက်ရမည့် COD</span>
-            <strong id="txtCodReadout">MMK 0.00</strong>
+            <strong id="txtCodReadout">0</strong>
           </div>
 
           <div class="cod-only-hint" id="codOnlyHint">
@@ -301,7 +301,7 @@
 
           <div class="change-box">
             <span>ပြန်အမ်းငွေ</span>
-            <strong id="txtChange">MMK 0.00</strong>
+            <strong id="txtChange">0</strong>
           </div>
         </div>
 

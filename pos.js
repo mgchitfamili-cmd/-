@@ -1111,7 +1111,7 @@
         els.codReadoutLabel.textContent = codAmount > 0 ? 'Deli ကောက်ရမည့် COD' : 'COD ငွေကောက် (ပေးပြီး)';
       }
       if (els.txtCodReadout) {
-        els.txtCodReadout.textContent = formatMMK(codAmount);
+        els.txtCodReadout.textContent = formatCardPrice(codAmount);
       }
     } else {
       // SHOP MODE: NEVER show Online COD/Paid panel or badge
@@ -1149,7 +1149,7 @@
           if (lblSpan) {
             lblSpan.textContent = `Cash ${formatShortMMK(splitCash)} + ${splitDigitalMethod} ${formatShortMMK(splitDigital)}`;
           }
-          els.txtShopSplitCheck.textContent = formatMMK(paidNow);
+          els.txtShopSplitCheck.textContent = formatCardPrice(paidNow);
         }
       } else {
         // Shop Single Payment (Cash / KBZ Pay / Wave Pay / etc.)
@@ -1195,7 +1195,7 @@
     const t = calculateTotals();
     els.txtSubtotal.textContent = formatCardPrice(t.subtotal);
     els.txtGrandTotal.textContent = formatCardPrice(t.grandTotal);
-    els.txtChange.textContent = formatMMK(t.change);
+    els.txtChange.textContent = formatCardPrice(t.change);
     updatePresetButtonsUI();
     updateCustomerSummary(t);
     updateMobileCartBar(t);
