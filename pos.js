@@ -807,8 +807,8 @@
 
   function renderTotalsOnly() {
     const t = calculateTotals();
-    els.txtSubtotal.textContent = formatMMK(t.subtotal);
-    els.txtGrandTotal.textContent = formatMMK(t.grandTotal);
+    els.txtSubtotal.textContent = formatCardPrice(t.subtotal);
+    els.txtGrandTotal.textContent = formatCardPrice(t.grandTotal);
     els.txtChange.textContent = formatMMK(t.change);
     updatePresetButtonsUI();
     updateCustomerSummary(t);
@@ -850,7 +850,7 @@
             <div class="cart-item-top">
               <div>
                 <div class="cart-item-name">${escapeHtml(item.displayName)}</div>
-                <div class="cart-item-rate">${formatMMK(item.rate)}${badgeText}${item.qty > item.availStock ? ` <span class="cart-stock-warn">• လက်ကျန် ${item.availStock} ပဲရှိ</span>` : ''}</div>
+                <div class="cart-item-rate">${formatCardPrice(item.rate)}${badgeText}${item.qty > item.availStock ? ` <span class="cart-stock-warn">• လက်ကျန် ${item.availStock} ပဲရှိ</span>` : ''}</div>
               </div>
               <button type="button" class="cart-item-remove" data-cart-action="remove" title="ဖယ်ရန်" aria-label="ဖယ်ရန်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
@@ -866,7 +866,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="12" y1="6" x2="12" y2="18"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
                 </button>
               </div>
-              <div class="cart-item-total">${formatMMK(item.total)}</div>
+              <div class="cart-item-total">${formatCardPrice(item.total)}</div>
             </div>
             <div class="cart-item-note-bar">
               <button type="button" class="cart-note-btn ${hasNote ? 'has-note' : ''}" data-cart-action="toggle-note">

@@ -8449,3 +8449,17 @@ body.theme-dark .qty-btn[data-q-act="inc"] {
 .extra-charge-row {
   grid-template-columns: 1fr 100px 30px;
 }
+
+/* =========================================================
+   37. CUSTOMER & DELIVERY CARD INPUT HEIGHT (44px)
+   ========================================================= */
+.pos-cust-body .pill-select,
+.pos-cust-body .form-control {
+  height: 44px;
+  font-size: 14px;
+}
+
+.pos-cust-body .icon-btn {
+  width: 44px;
+  height: 44px;
+}
