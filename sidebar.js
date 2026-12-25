@@ -816,6 +816,26 @@
     document.getElementById('sbCloseBtn')?.addEventListener('click', closeSidebar);
     document.getElementById('sbBackdrop')?.addEventListener('click', closeSidebar);
 
+    // Swipe left on sidebar drawer to close smoothly on mobile/tablet
+    const sbDrawerEl = document.getElementById('sbDrawer');
+    if (sbDrawerEl) {
+      let swStartX = 0;
+      let swStartY = 0;
+      sbDrawerEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        swStartX = e.touches[0].clientX;
+        swStartY = e.touches[0].clientY;
+      }, { passive: true });
+      sbDrawerEl.addEventListener('touchend', (e) => {
+        if (!sbDrawerEl.classList.contains('open') || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - swStartX;
+        const dy = Math.abs(e.changedTouches[0].clientY - swStartY);
+        if (dx < -55 && Math.abs(dx) > dy * 1.2) {
+          closeSidebar();
+        }
+      }, { passive: true });
+    }
+
     // Desktop & iPad Mini-Rail Sidebar Collapse Toggle (Icon-only mode)
     document.getElementById('sbCollapseBtn')?.addEventListener('click', () => {
       const collapsed = document.body.classList.toggle('sb-collapsed');
