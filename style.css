@@ -9663,3 +9663,50 @@ body.theme-dark .top-nav .top-icon-btn:hover,
 body.theme-dark .top-nav .menu-toggle-btn:hover {
   background-color: rgba(255, 255, 255, 0.15);
 }
+
+/* =========================================================
+   48. POS OUT-OF-STOCK & MAX-STOCK VISUAL STATES
+   ========================================================= */
+.pos-prod-card.out-of-stock {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.pos-prod-card.out-of-stock:hover,
+.pos-prod-card.out-of-stock:active {
+  transform: none;
+  border-color: var(--border-color);
+  box-shadow: none;
+}
+
+.pos-prod-card.at-max-stock .pos-incart-badge {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.variant-pick-btn.is-out,
+.variant-pick-btn.is-maxed {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.variant-pick-btn.is-out:hover,
+.variant-pick-btn.is-out:active,
+.variant-pick-btn.is-maxed:hover,
+.variant-pick-btn.is-maxed:active {
+  transform: none;
+}
+
+.qty-btn.is-maxed,
+body.theme-dark .qty-btn.is-maxed {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+  box-shadow: none;
+}
+
+.qty-btn.is-maxed:hover,
+.qty-btn.is-maxed:active {
+  transform: none;
+  filter: grayscale(0.35);
+}

@@ -135,7 +135,7 @@
   }
 
   function parseCsvTextToObjects(csvText) {
-    const text = String(csvText || '').replace(/^﻿/, '');
+    const text = String(csvText || '').replace(/^\uFEFF/, '');
     const rows = [];
     let row = [];
     let field = '';
@@ -160,10 +160,8 @@
         } else if (ch === ',') {
           row.push(field);
           field = '';
-        } else if (ch === '' || ch === '
-') {
-          if (ch === '' && text[i + 1] === '
-') i++;
+        } else if (ch === '\r' || ch === '\n') {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
           row.push(field);
           field = '';
           if (row.some(cell => cell.trim() !== '')) rows.push(row);

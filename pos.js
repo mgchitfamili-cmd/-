@@ -914,8 +914,11 @@
         stockBadgeCls = 'is-low';
       }
 
+      const isOut = p.stock <= 0;
+      const isAtMax = !isVariant && !isOut && inCartQty >= p.stock;
+
       return `
-        <button type="button" class="pos-prod-card ${p.stock <= 0 ? 'out-of-stock' : ''}" data-prod-id="${escapeHtml(p.id)}">
+        <button type="button" class="pos-prod-card ${isOut ? 'out-of-stock' : (isAtMax ? 'at-max-stock' : '')}" data-prod-id="${escapeHtml(p.id)}" ${isOut ? 'aria-disabled="true"' : ''}>
           <span class="pos-stock-badge ${stockBadgeCls}" title="${escapeHtml(stockTitle)}">${escapeHtml(String(p.stock))}</span>
           <div class="pos-prod-img">
             ${imgHtml}
@@ -933,19 +936,48 @@
   }
 
   /* =======================================================
-     CART & VARIANT PICKER LOGIC
+     CART & VARIANT PICKER LOGIC (Strict Stock Guard)
      ======================================================= */
+  function getStockInfo(productId, variantId = null) {
+    const product = products.find(p => p.id === productId);
+    if (!product) return { product: null, variant: null, avail: 0, label: 'ကုန်ပစ္စည်း', unitWord: 'ခု' };
+    if (product.productType === 'variant' && variantId) {
+      const variant = (product.variants || []).find(v => v.id === variantId) || null;
+      const avail = variant ? Math.max(0, Number(variant.stock) || 0) : 0;
+      const label = variant ? `${product.name} (${variant.label})` : product.name;
+      return { product, variant, avail, label, unitWord: 'ထုပ်' };
+    }
+    const avail = Math.max(0, Number(product.stock) || 0);
+    return { product, variant: null, avail, label: product.name, unitWord: 'ခု' };
+  }
+
   function addToCart(productId, variantId = null, qtyToAdd = 1) {
+    const { product, avail, label, unitWord } = getStockInfo(productId, variantId);
+    if (!product) return false;
+
+    if (avail <= 0) {
+      showToast(`"${label}" လက်ကျန်ကုန်နေပါပြီ`);
+      return false;
+    }
+
     const key = makeCartKey(productId, variantId);
     const existing = cart.find(c => c.key === key);
+    const currentQty = existing ? (Number(existing.qty) || 0) : 0;
+
+    if (currentQty >= avail) {
+      showToast(`"${label}" လက်ကျန် ${avail} ${unitWord} သာ ရှိပါသည်`);
+      return false;
+    }
+
+    const nextQty = Math.min(avail, Number((currentQty + qtyToAdd).toFixed(2)));
     if (existing) {
-      existing.qty += qtyToAdd;
+      existing.qty = nextQty;
     } else {
       cart.push({
         key,
         productId,
         variantId,
-        qty: qtyToAdd,
+        qty: nextQty,
         flavor: '',
         note: '',
         editingNote: false
@@ -953,6 +985,7 @@
     }
     renderCart();
     pulseMobileCartBar();
+    return true;
   }
 
   function openVariantModal(product) {
@@ -962,20 +995,27 @@
 
     els.variantPickerList.innerHTML = product.variants.map(v => {
       const rate = (isWholesale && v.wholesalePrice > 0) ? v.wholesalePrice : v.sellPrice;
-      const isOut = v.stock <= 0;
+      const avail = Math.max(0, Number(v.stock) || 0);
+      const inCartItem = cart.find(c => c.key === makeCartKey(product.id, v.id));
+      const inCartQty = inCartItem ? (Number(inCartItem.qty) || 0) : 0;
+      const isOut = avail <= 0;
+      const isMaxed = !isOut && inCartQty >= avail;
       const whTag = isWholesale && v.wholesalePrice > 0
         ? '<span class="variant-pick-wh">လက်ကား</span>'
         : '';
-      const stockLabel = isOut ? 'ကုန်' : `ကျန် ${v.stock}`;
+      const stockLabel = isOut
+        ? 'ကုန်'
+        : (isMaxed ? `ပြည့် (${inCartQty}/${avail})` : (inCartQty > 0 ? `ကျန် ${avail} · ခြင်း ${inCartQty}` : `ကျန် ${avail}`));
+      const btnCls = isOut ? 'is-out' : (isMaxed ? 'is-maxed' : '');
       return `
-        <button type="button" class="variant-pick-btn ${isOut ? 'is-out' : ''}" data-variant-id="${escapeHtml(v.id)}">
+        <button type="button" class="variant-pick-btn ${btnCls}" data-variant-id="${escapeHtml(v.id)}" ${(isOut || isMaxed) ? 'aria-disabled="true"' : ''}>
           <div class="variant-pick-top">
             <span class="variant-pick-name">${escapeHtml(v.label)}</span>
             ${whTag}
           </div>
           <div class="variant-pick-bottom">
             <strong class="variant-pick-price">${formatShortMMK(rate)}</strong>
-            <span class="variant-pick-stock ${isOut ? 'is-zero' : ''}">${stockLabel}</span>
+            <span class="variant-pick-stock ${(isOut || isMaxed) ? 'is-zero' : ''}">${stockLabel}</span>
           </div>
         </button>
       `;
@@ -987,6 +1027,11 @@
   function handleProductTap(productId) {
     const product = products.find(p => p.id === productId);
     if (!product) return;
+
+    if ((Number(product.stock) || 0) <= 0) {
+      showToast(`"${product.name}" လက်ကျန်ကုန်နေပါပြီ`);
+      return;
+    }
 
     if (product.productType === 'variant' && product.variants.length) {
       openVariantModal(product);
@@ -1250,7 +1295,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="6" y1="12" x2="18" y2="12"></line></svg>
                 </button>
                 <span class="qty-val-pill">${item.qty} ${unitWord}</span>
-                <button type="button" class="qty-btn qty-btn-inc" data-cart-action="inc" aria-label="တိုးရန်">
+                <button type="button" class="qty-btn qty-btn-inc ${(item.availStock <= 0 || item.qty >= item.availStock) ? 'is-maxed' : ''}" data-cart-action="inc" aria-label="တိုးရန်" ${(item.availStock <= 0 || item.qty >= item.availStock) ? 'aria-disabled="true"' : ''}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="12" y1="6" x2="12" y2="18"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
                 </button>
               </div>
@@ -1430,12 +1475,20 @@
       return;
     }
 
-    // Validation 4 (Bug 6): Warn & confirm if any item qty exceeds current stock
-    const overStockItems = t.detailedItems.filter(it => it.qty > it.availStock);
+    // Validation 4: Hard-block checkout if any item is out of stock or exceeds latest available stock
+    const freshCheckProducts = await ProductStore.getAll();
+    products = freshCheckProducts;
+    const tFresh = calculateTotals();
+    const overStockItems = tFresh.detailedItems.filter(it => it.availStock <= 0 || it.qty > it.availStock);
     if (overStockItems.length > 0) {
-      const lines = overStockItems.map(it => `• ${it.displayName}: ရောင်း ${it.qty} / လက်ကျန် ${it.availStock}`).join('\n');
-      const proceed = confirm(`⚠️ လက်ကျန်ထက် ပိုနေသော ပစ္စည်းများ ရှိနေပါသည်:\n${lines}\n\nလက်ကျန်ထက်ပိုပြီး ဆက်ရောင်းမှာ သေချာပါသလား?`);
-      if (!proceed) return;
+      renderCatalog();
+      renderCart();
+      const first = overStockItems[0];
+      const msg = first.availStock <= 0
+        ? `"${first.displayName}" လက်ကျန်ကုန်နေပါပြီ — ဈေးခြင်းမှ ဖယ်ပြီးမှ ငွေရှင်းပါ`
+        : `"${first.displayName}" လက်ကျန် ${first.availStock} ပဲ ရှိပါသည် (ဈေးခြင်းထဲ ${first.qty}) — အရေအတွက် လျှော့ပြီးမှ ငွေရှင်းပါ`;
+      showToast(msg);
+      return;
     }
 
     const activeChannel = getActiveChannel();
@@ -1718,13 +1771,14 @@
       return false;
     }
     if (match.variant) {
-      addToCart(match.product.id, match.variant.id, 1);
-      showToast(`"${match.product.name} (${match.variant.label})" ထည့်ပြီးပါပြီ`);
+      const added = addToCart(match.product.id, match.variant.id, 1);
+      if (added) showToast(`"${match.product.name} (${match.variant.label})" ထည့်ပြီးပါပြီ`);
+      return added;
     } else {
-      addToCart(match.product.id, null, 1);
-      showToast(`"${match.product.name}" ထည့်ပြီးပါပြီ`);
+      const added = addToCart(match.product.id, null, 1);
+      if (added) showToast(`"${match.product.name}" ထည့်ပြီးပါပြီ`);
+      return added;
     }
-    return true;
   }
 
   function isAnyModalOpen() {
@@ -1821,8 +1875,10 @@
     els.variantPickerList.addEventListener('click', (e) => {
       const btn = e.target.closest('.variant-pick-btn');
       if (!btn || !activeVariantProduct) return;
-      addToCart(activeVariantProduct.id, btn.dataset.variantId, 1);
-      closeModal('variantModal');
+      const added = addToCart(activeVariantProduct.id, btn.dataset.variantId, 1);
+      if (added) {
+        closeModal('variantModal');
+      }
     });
 
     // Cart Actions
@@ -1837,7 +1893,16 @@
 
       const action = btn.dataset.cartAction;
       if (action === 'inc') {
-        item.qty += 1;
+        const { avail, label, unitWord } = getStockInfo(item.productId, item.variantId);
+        if (avail <= 0) {
+          showToast(`"${label}" လက်ကျန်ကုန်နေပါပြီ`);
+          return;
+        }
+        if ((Number(item.qty) || 0) >= avail) {
+          showToast(`"${label}" လက်ကျန် ${avail} ${unitWord} သာ ရှိပါသည်`);
+          return;
+        }
+        item.qty = Math.min(avail, Number(((Number(item.qty) || 0) + 1).toFixed(2)));
         renderCart();
       } else if (action === 'dec') {
         item.qty -= 1;
@@ -2117,15 +2182,29 @@
       if (!h) return;
 
       if (btn.dataset.heldAction === 'restore') {
-        cart = h.cart.map(c => ({
-          key: c.key || makeCartKey(c.productId, c.variantId),
-          productId: c.productId,
-          variantId: c.variantId || null,
-          qty: c.qty,
-          flavor: c.flavor || '',
-          note: c.note || '',
-          editingNote: false
-        }));
+        products = await ProductStore.getAll();
+        let stockAdjustedCount = 0;
+        let stockRemovedCount = 0;
+        cart = [];
+        (h.cart || []).forEach(c => {
+          const { product, avail } = getStockInfo(c.productId, c.variantId || null);
+          if (!product || avail <= 0) {
+            stockRemovedCount++;
+            return;
+          }
+          const reqQty = Math.max(1, Number(c.qty) || 1);
+          const safeQty = Math.min(avail, reqQty);
+          if (safeQty < reqQty) stockAdjustedCount++;
+          cart.push({
+            key: c.key || makeCartKey(c.productId, c.variantId),
+            productId: c.productId,
+            variantId: c.variantId || null,
+            qty: safeQty,
+            flavor: c.flavor || '',
+            note: c.note || '',
+            editingNote: false
+          });
+        });
         els.custName.value = h.customerName || '';
         els.custPhone.value = h.customerPhone || '';
         els.custNote.value = h.customerNote || '';
@@ -2167,7 +2246,11 @@
         renderCart();
         closeModal('heldModal');
         setMobileTab('cart');
-        showToast('ဘောင်ချာ ပြန်ယူပြီးပါပြီ');
+        if (stockRemovedCount > 0 || stockAdjustedCount > 0) {
+          showToast(`ဘောင်ချာ ပြန်ယူပြီး (လက်ကျန်မလောက်၍ ဖယ် ${stockRemovedCount} / လျှော့ ${stockAdjustedCount})`);
+        } else {
+          showToast('ဘောင်ချာ ပြန်ယူပြီးပါပြီ');
+        }
       } else if (btn.dataset.heldAction === 'delete') {
         heldCarts = await HoldStore.remove(id);
         updateHeldBadge();
