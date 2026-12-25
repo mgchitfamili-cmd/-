@@ -110,6 +110,23 @@
     shopCashCalcBlock: document.getElementById('shopCashCalcBlock'),
     inputReceived: document.getElementById('inputReceived'),
     txtChange: document.getElementById('txtChange'),
+    posPaymentCard: document.getElementById('posPaymentCard'),
+    posStickyCheckout: document.getElementById('posStickyCheckout'),
+    quickPayPopover: document.getElementById('quickPayPopover'),
+    btnQuickPayToggle: document.getElementById('btnQuickPayToggle'),
+    txtQuickPayLabel: document.getElementById('txtQuickPayLabel'),
+    txtStickyGrandTotal: document.getElementById('txtStickyGrandTotal'),
+    btnCloseQuickPay: document.getElementById('btnCloseQuickPay'),
+    qpShopSection: document.getElementById('qpShopSection'),
+    qpShopMethodGrid: document.getElementById('qpShopMethodGrid'),
+    btnQpShopSplit: document.getElementById('btnQpShopSplit'),
+    btnQpGoDetailShop: document.getElementById('btnQpGoDetailShop'),
+    qpOnlineSection: document.getElementById('qpOnlineSection'),
+    qpOnlinePresets: document.getElementById('qpOnlinePresets'),
+    qpOnlineMethodWrap: document.getElementById('qpOnlineMethodWrap'),
+    qpOnlineMethodGrid: document.getElementById('qpOnlineMethodGrid'),
+    btnQpGoDetailOnline: document.getElementById('btnQpGoDetailOnline'),
+
     btnCheckout: document.getElementById('btnCheckout'),
     btnHoldCart: document.getElementById('btnHoldCart'),
 
@@ -236,6 +253,92 @@
   }
 
   /* =======================================================
+     STICKY CHECKOUT BAR & QUICK PAYMENT SWITCHER
+     ======================================================= */
+  function setQuickPayOpen(isOpen) {
+    if (!els.quickPayPopover || !els.btnQuickPayToggle) return;
+    const next = Boolean(isOpen);
+    els.quickPayPopover.classList.toggle('hidden', !next);
+    els.btnQuickPayToggle.classList.toggle('is-open', next);
+    els.btnQuickPayToggle.setAttribute('aria-expanded', String(next));
+  }
+
+  function syncStickyCheckoutBar(t) {
+    if (!t) return;
+    if (els.txtStickyGrandTotal) {
+      els.txtStickyGrandTotal.textContent = formatCardPrice(t.grandTotal);
+    }
+
+    // Build concise, clear label for Quick Payment pill
+    let payLabel = paymentMethod || 'Cash';
+    if (t.onlineMode) {
+      if (t.codAmount > 0 && t.paidNow <= 0) {
+        payLabel = 'COD အပြည့်';
+      } else if (t.codAmount > 0 && t.paidNow > 0) {
+        const shortM = paymentMethod === 'Bank Transfer' ? 'Bank' : paymentMethod;
+        payLabel = `${shortM} + COD`;
+      } else {
+        const shortM = paymentMethod === 'Bank Transfer' ? 'Bank' : paymentMethod;
+        payLabel = `${shortM} (Paid)`;
+      }
+    } else if (t.shopSplit) {
+      const shortDig = splitDigitalMethod === 'Bank Transfer' ? 'Bank' : splitDigitalMethod;
+      payLabel = `Cash + ${shortDig}`;
+    } else if (paymentMethod === 'Bank Transfer') {
+      payLabel = 'Bank';
+    }
+
+    if (els.txtQuickPayLabel) {
+      els.txtQuickPayLabel.textContent = payLabel;
+    }
+
+    // Sync Quick Payment Popover content with current mode & selections
+    if (els.qpShopSection && els.qpOnlineSection) {
+      els.qpShopSection.classList.toggle('hidden', Boolean(t.onlineMode));
+      els.qpOnlineSection.classList.toggle('hidden', !t.onlineMode);
+    }
+
+    if (els.qpShopMethodGrid) {
+      els.qpShopMethodGrid.querySelectorAll('[data-qp-method]').forEach(btn => {
+        btn.classList.toggle('active', !t.shopSplit && btn.dataset.qpMethod === paymentMethod);
+      });
+    }
+    if (els.btnQpShopSplit) {
+      els.btnQpShopSplit.classList.toggle('active', Boolean(t.shopSplit));
+    }
+
+    if (els.qpOnlinePresets) {
+      els.qpOnlinePresets.querySelectorAll('[data-qp-preset]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.qpPreset === onlinePayPreset);
+      });
+    }
+    if (els.qpOnlineMethodWrap) {
+      els.qpOnlineMethodWrap.classList.toggle('hidden', !(t.paidNow > 0));
+    }
+    if (els.qpOnlineMethodGrid) {
+      els.qpOnlineMethodGrid.querySelectorAll('[data-qp-method]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.qpMethod === paymentMethod);
+      });
+    }
+  }
+
+  function scrollToPaymentDetails(focusTarget = null) {
+    setQuickPayOpen(false);
+    const targetEl = focusTarget || els.posPaymentCard;
+    if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (focusTarget && typeof focusTarget.focus === 'function') {
+      setTimeout(() => {
+        try {
+          focusTarget.focus();
+          if (typeof focusTarget.select === 'function') focusTarget.select();
+        } catch {}
+      }, 220);
+    }
+  }
+
+  /* =======================================================
      MOBILE 2-TAB SWITCHER & FLOATING CART BAR (< 1024px)
      ======================================================= */
   function isMobileViewport() {
@@ -301,6 +404,7 @@
     }
 
     mobileTab = target;
+    setQuickPayOpen(false);
     document.body.classList.toggle('pos-mob-tab-catalog', target === 'catalog');
     document.body.classList.toggle('pos-mob-tab-cart', target === 'cart');
 
@@ -1250,6 +1354,7 @@
     updatePresetButtonsUI();
     updateCustomerSummary(t);
     updateMobileCartBar(t);
+    syncStickyCheckoutBar(t);
     syncCatalogInCartBadges();
   }
 
@@ -1366,7 +1471,7 @@
     if (els.btnHoldCart) {
       els.btnHoldCart.textContent = heldCarts.length > 0
         ? `ခေတ္တသိမ်း (${heldCarts.length})`
-        : 'ခေတ္တသိမ်းထားမည်';
+        : 'ခေတ္တသိမ်း';
     }
     updateMobileCartBar(calculateTotals());
   }
@@ -2149,8 +2254,86 @@
       renderTotalsOnly();
     });
 
+    // Sticky Bar: Quick Payment Popover Events
+    els.btnQuickPayToggle?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = els.quickPayPopover?.classList.contains('hidden');
+      setQuickPayOpen(willOpen);
+    });
+
+    els.btnCloseQuickPay?.addEventListener('click', () => setQuickPayOpen(false));
+
+    els.qpShopMethodGrid?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-qp-method]');
+      if (!btn) return;
+      if (els.toggleShopSplit) els.toggleShopSplit.checked = false;
+      selectPaymentMethod(btn.dataset.qpMethod);
+      renderTotalsOnly();
+      setQuickPayOpen(false);
+    });
+
+    els.btnQpShopSplit?.addEventListener('click', () => {
+      if (!els.toggleShopSplit) return;
+      const next = !els.toggleShopSplit.checked;
+      els.toggleShopSplit.checked = next;
+      if (next) {
+        splitLastEdited = 'cash';
+        if (els.inputSplitCash) els.inputSplitCash.value = 0;
+      }
+      renderTotalsOnly();
+      if (next) {
+        scrollToPaymentDetails(els.inputSplitCash);
+      } else {
+        setQuickPayOpen(false);
+      }
+    });
+
+    els.btnQpGoDetailShop?.addEventListener('click', () => {
+      const target = isShopSplitActive() ? els.inputSplitCash : (els.shopCashCalcBlock && !els.shopCashCalcBlock.classList.contains('hidden') ? els.inputReceived : els.posPaymentCard);
+      scrollToPaymentDetails(target);
+    });
+
+    els.qpOnlinePresets?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-qp-preset]');
+      if (!btn) return;
+      onlinePayPreset = btn.dataset.qpPreset;
+      if (onlinePayPreset !== 'cod_full' && paymentMethod === 'Cash') {
+        selectPaymentMethod('KBZ Pay');
+      }
+      renderTotalsOnly();
+      if (onlinePayPreset === 'cod_full') {
+        setQuickPayOpen(false);
+      }
+    });
+
+    els.qpOnlineMethodGrid?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-qp-method]');
+      if (!btn) return;
+      selectPaymentMethod(btn.dataset.qpMethod);
+      renderTotalsOnly();
+      setQuickPayOpen(false);
+    });
+
+    els.btnQpGoDetailOnline?.addEventListener('click', () => {
+      scrollToPaymentDetails(els.inputPaidNow || els.posPaymentCard);
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!els.quickPayPopover || els.quickPayPopover.classList.contains('hidden')) return;
+      if (els.posStickyCheckout && !els.posStickyCheckout.contains(e.target)) {
+        setQuickPayOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') setQuickPayOpen(false);
+    });
+
     // Checkout & Hold
-    els.btnCheckout.addEventListener('click', handleCheckout);
+    els.btnCheckout.addEventListener('click', () => {
+      setQuickPayOpen(false);
+      handleCheckout();
+    });
     els.btnHoldCart.addEventListener('click', async () => {
       if (!cart.length) {
         if (heldCarts.length) {

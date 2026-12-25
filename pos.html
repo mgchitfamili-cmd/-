@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=71" />
-  <script src="sidebar.js?v=71" defer></script>
-  <script src="store.js?v=71" defer></script>
-  <script src="printer.js?v=71" defer></script>
-  <script src="pos.js?v=71" defer></script>
+  <link rel="stylesheet" href="style.css?v=72" />
+  <script src="sidebar.js?v=72" defer></script>
+  <script src="store.js?v=72" defer></script>
+  <script src="printer.js?v=72" defer></script>
+  <script src="pos.js?v=72" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -204,7 +204,7 @@
       </div>
 
       <!-- Payment & Checkout Card -->
-      <div class="card pos-payment-card">
+      <div class="card pos-payment-card" id="posPaymentCard">
         <div class="pos-pay-header-row">
           <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
           <span class="deli-pay-badge hidden" id="posPayModeBadge">Cash on Delivery</span>
@@ -305,9 +305,82 @@
           </div>
         </div>
 
-        <div class="checkout-actions">
-          <button type="button" class="btn-checkout" id="btnCheckout">ငွေရှင်းမည်</button>
-          <button type="button" class="btn-hold" id="btnHoldCart">ခေတ္တသိမ်းထားမည်</button>
+      </div>
+
+      <!-- STICKY CHECKOUT BAR + QUICK PAYMENT SWITCHER (iPad Right Pane & Mobile Cart) -->
+      <div class="pos-sticky-checkout" id="posStickyCheckout">
+        <!-- Quick Payment Popover (Opens upward right above the sticky bar) -->
+        <div class="qp-popover hidden" id="quickPayPopover" role="dialog" aria-label="ငွေပေးချေမှု အမြန်ရွေးရန်">
+          <div class="qp-popover-head">
+            <span class="qp-popover-title">ငွေပေးချေမှု အမြန်ရွေးရန်</span>
+            <button type="button" class="qp-close-btn" id="btnCloseQuickPay" aria-label="ပိတ်ရန်">&times;</button>
+          </div>
+
+          <!-- SHOP MODE QUICK PAYMENT -->
+          <div class="qp-section" id="qpShopSection">
+            <div class="qp-method-grid" id="qpShopMethodGrid">
+              <button type="button" class="qp-pill active" data-qp-method="Cash">Cash</button>
+              <button type="button" class="qp-pill" data-qp-method="KBZ Pay">KBZ Pay</button>
+              <button type="button" class="qp-pill" data-qp-method="Wave Pay">Wave Pay</button>
+              <button type="button" class="qp-pill" data-qp-method="AYA Pay">AYA Pay</button>
+              <button type="button" class="qp-pill" data-qp-method="CB Pay">CB Pay</button>
+              <button type="button" class="qp-pill" data-qp-method="Bank Transfer">Bank</button>
+              <button type="button" class="qp-pill" data-qp-method="Card">Card</button>
+              <button type="button" class="qp-pill" data-qp-method="Credit">Credit</button>
+            </div>
+            <div class="qp-footer-row">
+              <button type="button" class="qp-aux-btn" id="btnQpShopSplit">ခွဲရှင်းမည် (Cash + Pay)</button>
+              <button type="button" class="qp-detail-btn" id="btnQpGoDetailShop">ပြန်အမ်းငွေ / အသေးစိတ် ↓</button>
+            </div>
+          </div>
+
+          <!-- ONLINE MODE QUICK PAYMENT -->
+          <div class="qp-section hidden" id="qpOnlineSection">
+            <div class="qp-preset-row" id="qpOnlinePresets">
+              <button type="button" class="qp-pill active" data-qp-preset="cod_full">COD အပြည့်</button>
+              <button type="button" class="qp-pill" data-qp-preset="items_paid">ပစ္စည်းဖိုးရှင်း</button>
+              <button type="button" class="qp-pill" data-qp-preset="full_paid">Paid အပြည့်</button>
+            </div>
+
+            <div class="qp-online-methods hidden" id="qpOnlineMethodWrap">
+              <div class="qp-sublabel">ကြိုရှင်းငွေ လက်ခံနည်းလမ်း</div>
+              <div class="qp-method-grid" id="qpOnlineMethodGrid">
+                <button type="button" class="qp-pill active" data-qp-method="KBZ Pay">KBZ Pay</button>
+                <button type="button" class="qp-pill" data-qp-method="Wave Pay">Wave Pay</button>
+                <button type="button" class="qp-pill" data-qp-method="AYA Pay">AYA Pay</button>
+                <button type="button" class="qp-pill" data-qp-method="CB Pay">CB Pay</button>
+                <button type="button" class="qp-pill" data-qp-method="Bank Transfer">Bank</button>
+                <button type="button" class="qp-pill" data-qp-method="Cash">Cash</button>
+                <button type="button" class="qp-pill" data-qp-method="Card">Card</button>
+              </div>
+            </div>
+
+            <div class="qp-footer-row">
+              <button type="button" class="qp-detail-btn full" id="btnQpGoDetailOnline">စရံ / ငွေလွှဲနံပါတ် အသေးစိတ် ↓</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Always-visible Sticky Bar -->
+        <div class="pos-sticky-bar">
+          <div class="pos-sticky-top">
+            <button type="button" class="qp-trigger-btn" id="btnQuickPayToggle" aria-expanded="false" aria-controls="quickPayPopover">
+              <span class="qp-trigger-dot"></span>
+              <span class="qp-trigger-label" id="txtQuickPayLabel">Cash</span>
+              <svg class="qp-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="18 15 12 9 6 15"></polyline>
+              </svg>
+            </button>
+            <div class="pos-sticky-total">
+              <span class="pos-sticky-total-lbl">စုစုပေါင်း</span>
+              <strong class="pos-sticky-total-val" id="txtStickyGrandTotal">0</strong>
+            </div>
+          </div>
+
+          <div class="pos-sticky-actions">
+            <button type="button" class="btn-hold pos-sticky-hold" id="btnHoldCart">ခေတ္တသိမ်း</button>
+            <button type="button" class="btn-checkout pos-sticky-pay" id="btnCheckout">ငွေရှင်းမည်</button>
+          </div>
         </div>
       </div>
     </aside>
