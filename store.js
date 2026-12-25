@@ -920,9 +920,69 @@
       return { products: savedProducts, items: updatedItems };
     },
 
+    async checkPurchaseReversalShortages(purchaseItems) {
+      const all = await this.getAll();
+      const neededMap = new Map();
+      const labelMap = new Map();
+
+      (purchaseItems || []).forEach(pi => {
+        if (!pi || !pi.productId) return;
+        const qty = Math.max(0, Number(pi.qty) || 0);
+        if (qty <= 0) return;
+        const key = pi.variantId ? `${pi.productId}__${pi.variantId}` : String(pi.productId);
+        neededMap.set(key, Number(((neededMap.get(key) || 0) + qty).toFixed(2)));
+        if (!labelMap.has(key)) {
+          labelMap.set(key, pi.name || 'ကုန်ပစ္စည်း');
+        }
+      });
+
+      const shortages = [];
+      for (const [key, purchasedQty] of neededMap.entries()) {
+        const [pid, vid] = key.split('__');
+        const p = all.find(x => x.id === pid);
+        let currentStock = 0;
+        let displayName = labelMap.get(key) || 'ကုန်ပစ္စည်း';
+        if (p) {
+          if (p.productType === 'variant' && vid) {
+            const v = (p.variants || []).find(vx => vx.id === vid);
+            currentStock = v ? Math.max(0, Number(v.stock) || 0) : 0;
+            displayName = v ? `${p.name} (${v.label})` : p.name;
+          } else {
+            currentStock = Math.max(0, Number(p.stock) || 0);
+            displayName = p.name;
+          }
+        }
+        if (currentStock < purchasedQty) {
+          shortages.push({
+            productId: pid,
+            variantId: vid || null,
+            name: displayName,
+            purchasedQty,
+            currentStock,
+            soldOrUsedQty: Number((purchasedQty - currentStock).toFixed(2))
+          });
+        }
+      }
+      return shortages;
+    },
+
     async applyPurchaseStock(purchaseItems, opts = {}) {
       const direction = opts.direction === -1 ? -1 : 1;
       const updateBuyPrice = Boolean(opts.updateBuyPrice) && direction === 1;
+
+      if (direction === -1 && opts.enforceStock) {
+        const shortages = await this.checkPurchaseReversalShortages(purchaseItems);
+        if (shortages.length > 0) {
+          const lines = shortages
+            .map(s => `• ${s.name}: ဝယ် ${s.purchasedQty} / လက်ရှိကျန် ${s.currentStock}`)
+            .join('\n');
+          const err = new Error(`ရောင်း/သုံးပြီးသား ပစ္စည်းပါနေ၍ Stock ပြန်နှုတ်မရပါ:\n${lines}`);
+          err.code = 'PURCHASE_STOCK_SOLD';
+          err.shortages = shortages;
+          throw err;
+        }
+      }
+
       const all = await this.getAll();
 
       (purchaseItems || []).forEach(pi => {

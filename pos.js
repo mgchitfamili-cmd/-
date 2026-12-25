@@ -2343,6 +2343,15 @@
       document.fonts.ready.then(syncStickyOffsets).catch(() => {});
     }
     document.dispatchEvent(new CustomEvent('app:rolechange', { detail: { role: window.AppSession ? window.AppSession.getRole() : 'admin' } }));
+
+    // Auto-sync POS catalog when another tab edits products, records purchases, or edits/refunds orders
+    window.addEventListener('storage', async (e) => {
+      if (e.key !== 'pos_products_v3') return;
+      products = await ProductStore.getAll();
+      updateCategoryOptions();
+      renderCatalog();
+      renderCart();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);

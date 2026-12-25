@@ -12,6 +12,9 @@
   let currentPage = 1;
   let pendingImageBase64 = '';
   let toastTimer = null;
+  let editingOriginalType = '';
+  let editingOriginalSimpleStock = null;
+  let editingOriginalVariantStocks = new Map();
 
   const els = {
     tableBody: document.getElementById('productTableBody'),
@@ -185,7 +188,7 @@
     });
   }
 
-  function findDuplicateBarcode(codesToCheck, excludeProductId = '') {
+  function findDuplicateBarcode(codesToCheck, excludeProductId = '', list = products) {
     const seenLocal = new Set();
     for (const raw of codesToCheck) {
       const c = String(raw || '').trim().toLowerCase();
@@ -194,7 +197,7 @@
       seenLocal.add(c);
     }
 
-    for (const p of products) {
+    for (const p of (list || [])) {
       if (excludeProductId && p.id === excludeProductId) continue;
       if (p.productType === 'variant' && Array.isArray(p.variants)) {
         for (const v of p.variants) {
@@ -604,6 +607,9 @@
       showToast('ကုန်ပစ္စည်းအသစ်ထည့်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
       return;
     }
+    editingOriginalType = '';
+    editingOriginalSimpleStock = null;
+    editingOriginalVariantStocks = new Map();
     els.modalTitle.textContent = 'ကုန်ပစ္စည်းအသစ်ထည့်ရန်';
     els.productForm.reset();
     els.prodId.value = '';
@@ -689,13 +695,32 @@
     openModal('detailModal');
   }
 
-  function editProduct(id) {
+  async function editProduct(id) {
     if (!isAdminUser()) {
       showToast('ကုန်ပစ္စည်းပြင်ဆင်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
       return;
     }
+    // Always load latest stock & product data from storage before opening Edit Modal
+    products = await ProductStore.getAll();
+    updateCategoryOptions();
+    renderTable();
+
     const item = products.find(p => p.id === id);
-    if (!item) return;
+    if (!item) {
+      showToast('ဤကုန်ပစ္စည်းကို မတွေ့တော့ပါ');
+      return;
+    }
+
+    editingOriginalType = item.productType === 'variant' ? 'variant' : 'simple';
+    editingOriginalSimpleStock = Math.max(0, Number(item.stock) || 0);
+    editingOriginalVariantStocks = new Map();
+    if (Array.isArray(item.variants)) {
+      item.variants.forEach(v => {
+        if (v && v.id) {
+          editingOriginalVariantStocks.set(v.id, Math.max(0, Number(v.stock) || 0));
+        }
+      });
+    }
 
     els.modalTitle.textContent = 'ကုန်ပစ္စည်းပြင်ဆင်ရန်';
     els.prodId.value = item.id;
@@ -731,6 +756,7 @@
       showToast('ကုန်ပစ္စည်းကူးယူခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
       return;
     }
+    products = await ProductStore.getAll();
     const item = products.find(p => p.id === id);
     if (!item) return;
 
@@ -760,10 +786,11 @@
       showToast('ကုန်ပစ္စည်းဖျက်ခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
       return;
     }
+    products = await ProductStore.getAll();
     const item = products.find(p => p.id === id);
     if (!item) return;
     if (!confirm(`"${item.name}" ကို ဖျက်မှာ သေချာပါသလား?`)) return;
-    products = products.filter(p => p.id !== id);
+    products = (await ProductStore.getAll()).filter(p => p.id !== id);
     products = await ProductStore.saveAll(products);
     updateCategoryOptions();
     renderTable();
@@ -953,6 +980,7 @@
         );
       }
 
+      products = await ProductStore.getAll();
       let added = 0;
       let updated = 0;
       let skipped = 0;
@@ -1169,6 +1197,9 @@
       const id = els.prodId.value;
       const prodType = els.prodType.value;
 
+      // Always re-read fresh products from storage so stale tabs never overwrite sales/stock changes
+      const freshProducts = await ProductStore.getAll();
+
       const basePayload = {
         name: els.prodName.value.trim(),
         productType: prodType,
@@ -1184,7 +1215,7 @@
           showToast('အထုပ်ခွဲ အမည် အနည်းဆုံး ၁ ခု ထည့်ပါ');
           return;
         }
-        const dup = findDuplicateBarcode(variants.map(v => v.barcode), id);
+        const dup = findDuplicateBarcode(variants.map(v => v.barcode), id, freshProducts);
         if (dup) {
           showToast(`ဘားကုဒ် "${dup.code}" ထပ်နေပါသည် (${dup.conflictName})`);
           return;
@@ -1192,7 +1223,7 @@
         payload = { ...basePayload, variants };
       } else {
         const singleBc = els.prodBarcode.value.trim();
-        const dup = findDuplicateBarcode([singleBc], id);
+        const dup = findDuplicateBarcode([singleBc], id, freshProducts);
         if (dup) {
           showToast(`ဘားကုဒ် "${dup.code}" ထပ်နေပါသည် (${dup.conflictName})`);
           els.prodBarcode.focus();
@@ -1212,14 +1243,41 @@
         };
       }
 
+      let preservedLatestStock = false;
       if (id) {
-        const idx = products.findIndex(p => p.id === id);
+        const idx = freshProducts.findIndex(p => p.id === id);
         if (idx !== -1) {
-          products[idx] = ProductStore.normalizeProduct({ ...products[idx], ...payload });
-          showToast('ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ');
+          const latest = freshProducts[idx];
+          // Preserve latest stock from other tabs if user did NOT manually change the stock field
+          if (prodType === 'simple' && editingOriginalType === 'simple' && editingOriginalSimpleStock !== null) {
+            if (payload.stock === editingOriginalSimpleStock && Number(latest.stock) !== editingOriginalSimpleStock) {
+              payload.stock = Math.max(0, Number(latest.stock) || 0);
+              preservedLatestStock = true;
+            }
+          } else if (prodType === 'variant' && editingOriginalType === 'variant' && Array.isArray(latest.variants)) {
+            const latestVarMap = new Map(latest.variants.map(v => [v.id, v]));
+            payload.variants = payload.variants.map(v => {
+              if (v.id && editingOriginalVariantStocks.has(v.id)) {
+                const origStock = editingOriginalVariantStocks.get(v.id);
+                const latestV = latestVarMap.get(v.id);
+                if (latestV && Number(v.stock) === origStock && Number(latestV.stock) !== origStock) {
+                  preservedLatestStock = true;
+                  return { ...v, stock: Math.max(0, Number(latestV.stock) || 0) };
+                }
+              }
+              return v;
+            });
+          }
+
+          freshProducts[idx] = ProductStore.normalizeProduct({ ...latest, ...payload });
+          showToast(preservedLatestStock
+            ? 'ပြင်ဆင်သိမ်းဆည်းပြီး (တခြား Tab မှ လက်ကျန်အသစ်ကို ထိန်းသိမ်းထားသည်)'
+            : 'ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ');
+        } else {
+          showToast('ဤကုန်ပစ္စည်းကို တခြား Tab တွင် ဖျက်လိုက်ပြီးဖြစ်ပါသည်');
         }
       } else {
-        products.unshift(ProductStore.normalizeProduct({
+        freshProducts.unshift(ProductStore.normalizeProduct({
           ...payload,
           id: '',
           createdAt: Date.now()
@@ -1228,7 +1286,7 @@
         showToast('ကုန်ပစ္စည်းအသစ် ထည့်ပြီးပါပြီ');
       }
 
-      products = await ProductStore.saveAll(products);
+      products = await ProductStore.saveAll(freshProducts);
       updateCategoryOptions();
       renderTable();
       closeModal('productModal');
@@ -1262,6 +1320,14 @@
     products = await ProductStore.getAll();
     updateCategoryOptions();
     renderTable();
+
+    // Auto-sync product list when another tab (POS / Purchases / Orders) updates stock
+    window.addEventListener('storage', async (e) => {
+      if (e.key !== 'pos_products_v3') return;
+      products = await ProductStore.getAll();
+      updateCategoryOptions();
+      renderTable();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);

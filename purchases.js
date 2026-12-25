@@ -742,12 +742,38 @@
   }
 
   async function deletePurchase(id) {
+    // Always load fresh purchases & products before checking stock reversal safety
+    [purchases, products] = await Promise.all([
+      PurchaseStore.getAll(),
+      ProductStore.getAll()
+    ]);
+    buildFlatCatalog();
+
     const p = purchases.find(x => x.id === id);
     if (!p) return;
-    if (!confirm(`"${p.id} (${p.supplierName})" ဝယ်ယူမှုဘောင်ချာကို ဖျက်မှာ သေချာပါသလား?`)) return;
 
     const remaining = purchases.filter(x => x.id !== id);
     const hasItems = Array.isArray(p.items) && p.items.length > 0;
+
+    // Prevent deleting a purchase whose stock has already been sold or deducted (avoids phantom stock on future refunds)
+    if (hasItems && p.stockAdded && typeof ProductStore.checkPurchaseReversalShortages === 'function') {
+      const shortages = await ProductStore.checkPurchaseReversalShortages(p.items);
+      if (shortages.length > 0) {
+        window.AppSound?.play('error');
+        const detailLines = shortages
+          .map(s => `• ${s.name}: ဝယ် ${s.purchasedQty} / လက်ရှိကျန် ${s.currentStock} (ရောင်း/သုံးပြီး ${s.soldOrUsedQty})`)
+          .join('\n');
+        alert(
+          `⚠️ "${p.id}" ဝယ်ယူမှုဘောင်ချာထဲမှ ပစ္စည်းများကို ရောင်းချ/အသုံးပြုပြီးသား ဖြစ်နေ၍ ဖျက်ခွင့်မရှိပါ:\n\n` +
+          `${detailLines}\n\n` +
+          `(ရောင်းပြီးသား အဝယ်ဘောင်ချာကို ဖျက်ပါက လက်ကျန်စာရင်းနှင့် Refund စာရင်းများ မှားယွင်းနိုင်ပါသည်။)`
+        );
+        return;
+      }
+    }
+
+    if (!confirm(`"${p.id} (${p.supplierName})" ဝယ်ယူမှုဘောင်ချာကို ဖျက်မှာ သေချာပါသလား?`)) return;
+
     let revertedBuyPrice = false;
 
     if (hasItems && p.stockAdded) {
@@ -755,7 +781,13 @@
         ? 'ဒီဝယ်ယူမှုကနေ ပေါင်းတိုးထားတဲ့ Stock ကို ပြန်နှုတ်ပြီး ပြောင်းထားတဲ့ ဝယ်ဈေးတွေကိုပါ မူလအတိုင်း ပြန်ပြောင်းမလား?'
         : 'ဒီဝယ်ယူမှုကနေ ပေါင်းတိုးထားတဲ့ ကုန်ပစ္စည်းလက်ကျန် (Stock) တွေကို ပြန်နှုတ်မလား?';
       if (confirm(msg)) {
-        products = await ProductStore.applyPurchaseStock(p.items, { direction: -1 });
+        try {
+          products = await ProductStore.applyPurchaseStock(p.items, { direction: -1, enforceStock: true });
+        } catch (err) {
+          window.AppSound?.play('error');
+          alert(err?.message || 'ရောင်းပြီးသား ပစ္စည်းပါနေ၍ Stock ပြန်နှုတ်မရပါ');
+          return;
+        }
         if (p.updateBuyPrice) {
           products = await ProductStore.revertPurchaseBuyPrices(p, remaining);
           revertedBuyPrice = true;
@@ -1002,6 +1034,16 @@
     if (preSup) {
       openNewPurchaseModal(preSup);
     }
+
+    window.addEventListener('storage', async (e) => {
+      if (e.key === 'pos_products_v3') {
+        products = await ProductStore.getAll();
+        buildFlatCatalog();
+      } else if (e.key === 'pos_purchases_v1') {
+        purchases = await PurchaseStore.getAll();
+        renderTable();
+      }
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);
