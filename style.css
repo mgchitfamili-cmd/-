@@ -9831,3 +9831,393 @@ body.theme-dark .receipt-btn-close {
   border-color: var(--border-strong);
   color: var(--text-primary);
 }
+
+/* =========================================================
+   50. MULTI-PRINTER POOL CARDS & IN-APP PRINTER PICKER MODAL
+   ========================================================= */
+.saved-printer-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saved-prn-empty {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-input-soft);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.saved-prn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-input-soft);
+  border: 1.5px solid var(--border-color);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.saved-prn-card.is-live {
+  border-color: var(--theme-btn);
+  background: var(--theme-soft);
+}
+
+.saved-prn-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.saved-prn-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.saved-prn-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.saved-prn-rm {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: #ef9f98;
+  color: #8f0b07;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.saved-prn-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-prn-paper {
+  display: inline-flex;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mini-paper-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mini-paper-btn.active {
+  background: var(--theme-btn);
+  color: #ffffff;
+}
+
+.saved-prn-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saved-prn-btns .pill-btn.is-connect {
+  background: var(--theme-btn);
+  border-color: var(--theme-btn);
+  color: #ffffff;
+}
+
+/* Shared Status Dot & Tags */
+.prn-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.prn-live-dot.is-on {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+}
+
+.prn-live-dot.is-sys {
+  background: var(--theme-btn);
+}
+
+.prn-pick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.prn-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.prn-tag.is-default {
+  background: var(--theme-btn);
+  border-color: var(--theme-btn);
+  color: #ffffff;
+}
+
+/* In-App Printer Picker Modal */
+.prn-picker-backdrop {
+  z-index: 1200;
+}
+
+.prn-picker-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.prn-picker-body {
+  padding: 14px 16px;
+}
+
+.prn-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prn-pick-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--bg-input-soft);
+  border: 1.5px solid var(--border-color);
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.prn-pick-card:hover {
+  border-color: var(--theme-btn);
+}
+
+.prn-pick-card:active {
+  transform: scale(0.985);
+}
+
+.prn-pick-card.is-live {
+  background: var(--theme-soft);
+  border-color: var(--theme-btn);
+}
+
+.prn-pick-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.prn-pick-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.prn-pick-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.prn-pick-state {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.prn-pick-state.is-on {
+  color: var(--theme-primary);
+  font-weight: 600;
+}
+
+.prn-conn-chip {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1.5px solid var(--theme-btn);
+  background: var(--theme-btn);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.prn-conn-chip.is-live {
+  background: var(--bg-card);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+
+.prn-picker-empty {
+  padding: 14px;
+  border-radius: 13px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-input-soft);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.prn-picker-msg {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.prn-picker-msg.is-error {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+}
+
+.modal-footer.prn-picker-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 16px 14px 16px;
+}
+
+.prn-picker-add-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.prn-add-mini-btn {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 11px;
+  border: 1.5px dashed var(--theme-btn);
+  background: var(--theme-soft);
+  color: var(--theme-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.prn-add-mini-btn:hover {
+  background: var(--bg-hover);
+}
+
+body.theme-dark .saved-prn-card,
+body.theme-dark .prn-pick-card {
+  background: var(--bg-input-soft);
+  border-color: var(--border-color);
+}
+
+body.theme-dark .saved-prn-card.is-live,
+body.theme-dark .prn-pick-card.is-live {
+  background: var(--theme-soft);
+  border-color: var(--theme-primary);
+}
+
+/* =========================================================
+   51. TOUCH SOUND SETTING BOX
+   ========================================================= */
+.sound-setting-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-input-soft);
+  border: 1px solid var(--border-color);
+}
+
+.sound-toggle-row {
+  padding: 0;
+  border: none;
+  background: transparent;
+  margin: 0;
+}
+
+.sound-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+  transition: opacity 0.16s ease;
+}
+
+.sound-controls-body.is-muted {
+  opacity: 0.45;
+}
+
+.sound-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sound-preview-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.sound-preview-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

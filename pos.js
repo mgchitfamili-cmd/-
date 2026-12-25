@@ -956,6 +956,7 @@
     if (!product) return false;
 
     if (avail <= 0) {
+      window.AppSound?.play('error');
       showToast(`"${label}" လက်ကျန်ကုန်နေပါပြီ`);
       return false;
     }
@@ -965,6 +966,7 @@
     const currentQty = existing ? (Number(existing.qty) || 0) : 0;
 
     if (currentQty >= avail) {
+      window.AppSound?.play('error');
       showToast(`"${label}" လက်ကျန် ${avail} ${unitWord} သာ ရှိပါသည်`);
       return false;
     }
@@ -985,6 +987,7 @@
     }
     renderCart();
     pulseMobileCartBar();
+    window.AppSound?.play('add');
     return true;
   }
 
@@ -1029,11 +1032,13 @@
     if (!product) return;
 
     if ((Number(product.stock) || 0) <= 0) {
+      window.AppSound?.play('error');
       showToast(`"${product.name}" လက်ကျန်ကုန်နေပါပြီ`);
       return;
     }
 
     if (product.productType === 'variant' && product.variants.length) {
+      window.AppSound?.play('tap');
       openVariantModal(product);
     } else {
       addToCart(product.id, null, 1);
@@ -1433,6 +1438,7 @@
     if (isCheckingOut) return;
     const t = calculateTotals();
     if (!t.detailedItems.length) {
+      window.AppSound?.play('error');
       showToast('ဈေးခြင်းထဲ ကုန်ပစ္စည်း အရင်ထည့်ပါ');
       return;
     }
@@ -1447,6 +1453,7 @@
 
     // Validation 1 (Bug 6): Credit sale requires customer name or phone
     if (isCreditSale && !custNameVal && !custPhoneVal) {
+      window.AppSound?.play('error');
       showToast('အကြွေး (Credit) ရောင်းရန် ဖောက်သည်အမည် သို့မဟုတ် ဖုန်းနံပါတ် ထည့်ပါ');
       setCustomerCardOpen(true);
       els.custName.focus();
@@ -1455,6 +1462,7 @@
 
     // Validation 2 (Bug 4): Online COD > 0 requires selecting Delivery carrier so COD is never lost
     if (t.onlineMode && t.codAmount > 0 && !chosenCarrier) {
+      window.AppSound?.play('error');
       showToast('COD အော်ဒါအတွက် Delivery ကုမ္ပဏီ (သို့) ကိုယ်ပိုင်ကား ရွေးပေးပါ');
       setCustomerCardOpen(true);
       els.deliCarrierSelect.focus();
@@ -1463,6 +1471,7 @@
 
     // Validation 3 (Bug 6): Shop cash/single payment must cover grand total
     if (!t.onlineMode && !t.shopSplit && !isCreditSale && t.received < t.grandTotal) {
+      window.AppSound?.play('error');
       showToast(`လက်ခံရရှိငွေ မလောက်ပါ (လိုငွေ ${formatShortMMK(t.grandTotal - t.received)} MMK)`);
       els.inputReceived.focus();
       els.inputReceived.select();
@@ -1470,6 +1479,7 @@
     }
 
     if (t.shopSplit && (t.splitCash + t.splitDigital) < t.grandTotal) {
+      window.AppSound?.play('error');
       showToast('ခွဲရှင်းငွေ စုစုပေါင်း မပြည့်သေးပါ');
       els.inputSplitCash.focus();
       return;
@@ -1487,6 +1497,7 @@
       const msg = first.availStock <= 0
         ? `"${first.displayName}" လက်ကျန်ကုန်နေပါပြီ — ဈေးခြင်းမှ ဖယ်ပြီးမှ ငွေရှင်းပါ`
         : `"${first.displayName}" လက်ကျန် ${first.availStock} ပဲ ရှိပါသည် (ဈေးခြင်းထဲ ${first.qty}) — အရေအတွက် လျှော့ပြီးမှ ငွေရှင်းပါ`;
+      window.AppSound?.play('error');
       showToast(msg);
       return;
     }
@@ -1653,6 +1664,7 @@
         } catch {}
       }
 
+      window.AppSound?.play('checkout');
       showReceiptModal(savedOrder, savedDelivery);
       resetPosForm();
       renderCatalog();
@@ -1662,6 +1674,7 @@
         showToast(savedDelivery ? 'ငွေရှင်းပြီး Delivery စာရင်းထဲ ထည့်ပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
       }
     } catch (err) {
+      window.AppSound?.play('error');
       showToast(err?.message || 'ငွေရှင်းသိမ်းဆည်းရာတွင် အမှားဖြစ်နေပါသည်');
       return;
     } finally {
@@ -1767,6 +1780,7 @@
     if (!code) return false;
     const match = ProductStore.findByBarcodeOrSku(products, code);
     if (!match) {
+      window.AppSound?.play('error');
       showToast(`ဘားကုဒ် "${code}" နဲ့ ပစ္စည်းမတွေ့ပါ`);
       return false;
     }
@@ -1895,21 +1909,30 @@
       if (action === 'inc') {
         const { avail, label, unitWord } = getStockInfo(item.productId, item.variantId);
         if (avail <= 0) {
+          window.AppSound?.play('error');
           showToast(`"${label}" လက်ကျန်ကုန်နေပါပြီ`);
           return;
         }
         if ((Number(item.qty) || 0) >= avail) {
+          window.AppSound?.play('error');
           showToast(`"${label}" လက်ကျန် ${avail} ${unitWord} သာ ရှိပါသည်`);
           return;
         }
         item.qty = Math.min(avail, Number(((Number(item.qty) || 0) + 1).toFixed(2)));
+        window.AppSound?.play('add');
         renderCart();
       } else if (action === 'dec') {
         item.qty -= 1;
-        if (item.qty <= 0) cart = cart.filter(c => c.key !== key);
+        if (item.qty <= 0) {
+          cart = cart.filter(c => c.key !== key);
+          window.AppSound?.play('remove');
+        } else {
+          window.AppSound?.play('minus');
+        }
         renderCart();
       } else if (action === 'remove') {
         cart = cart.filter(c => c.key !== key);
+        window.AppSound?.play('remove');
         renderCart();
       } else if (action === 'toggle-note') {
         item.editingNote = !item.editingNote;
@@ -1947,9 +1970,13 @@
     });
 
     els.btnClearCart.addEventListener('click', () => {
-      if (!cart.length) return;
+      if (!cart.length) {
+        window.AppSound?.play('error');
+        return;
+      }
       cart = [];
       receivedManuallyEdited = false;
+      window.AppSound?.play('remove');
       renderCart();
     });
 
@@ -2127,9 +2154,11 @@
     els.btnHoldCart.addEventListener('click', async () => {
       if (!cart.length) {
         if (heldCarts.length) {
+          window.AppSound?.play('tap');
           renderHeldModal();
           openModal('heldModal');
         } else {
+          window.AppSound?.play('error');
           showToast('သိမ်းစရာ ပစ္စည်းမရှိပါ');
         }
         return;
@@ -2170,6 +2199,7 @@
       });
       updateHeldBadge();
       resetPosForm();
+      window.AppSound?.play('hold');
       showToast('ဘောင်ချာ ခေတ္တသိမ်းထားပြီးပါပြီ');
     });
 
@@ -2246,6 +2276,7 @@
         renderCart();
         closeModal('heldModal');
         setMobileTab('cart');
+        window.AppSound?.play('hold');
         if (stockRemovedCount > 0 || stockAdjustedCount > 0) {
           showToast(`ဘောင်ချာ ပြန်ယူပြီး (လက်ကျန်မလောက်၍ ဖယ် ${stockRemovedCount} / လျှော့ ${stockAdjustedCount})`);
         } else {

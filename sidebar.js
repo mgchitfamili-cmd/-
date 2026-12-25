@@ -1051,8 +1051,169 @@
     }, { passive: false });
   }
 
+  /* =========================================================
+     WEB AUDIO TOUCH SOUND ENGINE (100% Offline, Zero Latency)
+     - 'add'      : Crisp soft ascending pop (Product tap / + / Barcode)
+     - 'minus'    : Gentle soft downward tap (− qty)
+     - 'remove'   : Soft muted drop (× remove / clear cart)
+     - 'checkout' : Warm cash-register 3-note chime (Checkout success)
+     - 'hold'     : Neutral 2-note chime (Hold / Restore cart)
+     - 'error'    : Soft low double-tone (Out of stock / Validation warn)
+     - 'tap'      : Ultra-subtle micro-click (General UI controls)
+     ========================================================= */
+  const AppSound = (() => {
+    let ctx = null;
+    let lastSpecificAt = 0;
+    let lastAnyAt = 0;
+
+    function getAudioCtx() {
+      const Ctx = global.AudioContext || global.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!ctx) {
+        try {
+          ctx = new Ctx();
+        } catch {
+          return null;
+        }
+      }
+      if (ctx.state === 'suspended') {
+        try { ctx.resume().catch(() => {}); } catch {}
+      }
+      return ctx;
+    }
+
+    function getSoundPrefs() {
+      const s = readSettingsSync();
+      const enabled = s.soundEnabled !== undefined ? Boolean(s.soundEnabled) : true;
+      const vol = ['soft', 'normal', 'loud'].includes(s.soundVolume) ? s.soundVolume : 'normal';
+      const mult = vol === 'soft' ? 0.5 : (vol === 'loud' ? 1.5 : 1.0);
+      return { enabled, vol, mult };
+    }
+
+    function tone(c, { type = 'sine', f1 = 660, f2 = null, start = 0, dur = 0.06, gain = 0.08 }) {
+      const now = c.currentTime + start;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f1, now);
+      if (f2 !== null && f2 !== f1) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), now + dur);
+      }
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(Math.min(0.42, gain), now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.012);
+    }
+
+    function play(kind = 'tap', opts = {}) {
+      const prefs = getSoundPrefs();
+      if (!prefs.enabled && !opts.force) return;
+
+      const nowMs = Date.now();
+      // Suppress generic 'tap' if a specific POS sound just played
+      if (kind === 'tap' && (nowMs - lastSpecificAt < 90 || nowMs - lastAnyAt < 35)) {
+        return;
+      }
+      if (kind !== 'tap') {
+        lastSpecificAt = nowMs;
+      }
+      lastAnyAt = nowMs;
+
+      const c = getAudioCtx();
+      if (!c) return;
+      const m = prefs.mult;
+
+      try {
+        switch (kind) {
+          case 'add':
+          case 'pop':
+            tone(c, { type: 'sine', f1: 587, f2: 880, start: 0, dur: 0.068, gain: 0.11 * m });
+            break;
+          case 'minus':
+            tone(c, { type: 'sine', f1: 440, f2: 315, start: 0, dur: 0.06, gain: 0.095 * m });
+            break;
+          case 'remove':
+            tone(c, { type: 'triangle', f1: 360, f2: 210, start: 0, dur: 0.08, gain: 0.095 * m });
+            break;
+          case 'checkout':
+          case 'success':
+            tone(c, { type: 'sine', f1: 880, f2: 880, start: 0, dur: 0.11, gain: 0.11 * m });
+            tone(c, { type: 'sine', f1: 1174.66, f2: 1174.66, start: 0.075, dur: 0.14, gain: 0.115 * m });
+            tone(c, { type: 'sine', f1: 1567.98, f2: 1567.98, start: 0.15, dur: 0.22, gain: 0.12 * m });
+            break;
+          case 'hold':
+            tone(c, { type: 'sine', f1: 523.25, f2: 523.25, start: 0, dur: 0.075, gain: 0.09 * m });
+            tone(c, { type: 'sine', f1: 659.25, f2: 659.25, start: 0.07, dur: 0.11, gain: 0.09 * m });
+            break;
+          case 'error':
+          case 'warn':
+            tone(c, { type: 'triangle', f1: 230, f2: 185, start: 0, dur: 0.085, gain: 0.13 * m });
+            tone(c, { type: 'triangle', f1: 185, f2: 155, start: 0.095, dur: 0.105, gain: 0.12 * m });
+            break;
+          case 'tap':
+          default:
+            tone(c, { type: 'sine', f1: 680, f2: 520, start: 0, dur: 0.032, gain: 0.048 * m });
+            break;
+        }
+      } catch {
+        // Ignore audio errors on restricted devices
+      }
+    }
+
+    function unlock() {
+      const prefs = getSoundPrefs();
+      if (!prefs.enabled) return;
+      getAudioCtx();
+    }
+
+    function isEnabled() {
+      return getSoundPrefs().enabled;
+    }
+
+    function getVolume() {
+      return getSoundPrefs().vol;
+    }
+
+    return { play, unlock, isEnabled, getVolume };
+  })();
+
+  global.AppSound = AppSound;
+
+  function initGlobalTouchSounds() {
+    const unlockOnce = () => {
+      AppSound.unlock();
+    };
+    document.addEventListener('pointerdown', unlockOnce, { passive: true, capture: true });
+    document.addEventListener('touchstart', unlockOnce, { passive: true, capture: true });
+
+    // Subtle micro-tap for general buttons, switches, tabs, pills & menu items
+    // Dedicated POS actions (product cards, +/-, remove, checkout, hold, test sound) handle their own rich sounds
+    const DEDICATED_SEL = '.pos-prod-card, .variant-pick-btn, .qty-btn, .cart-item-remove, #btnCheckout, #btnClearCart, #btnHoldCart, [data-test-sound], [data-sound="none"]';
+    const CLICKABLE_SEL = 'button, .sb-item, .prn-pick-card, .combo-item, .dash-ch-tab, .ch-split-card, label.switch';
+
+    document.addEventListener('click', (e) => {
+      const target = e.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest(DEDICATED_SEL)) return;
+
+      const el = target.closest(CLICKABLE_SEL);
+      if (!el) return;
+      if (el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+
+      // Avoid double click from label.switch forwarding click to its checkbox input
+      if (target.tagName === 'INPUT' && target.closest('label.switch')) return;
+
+      const customKind = el.dataset?.sound;
+      AppSound.play(customKind || 'tap');
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initPullToRefreshGuard();
+    initGlobalTouchSounds();
     applyRoleClass(AppSession.getRole());
     renderTopBar();
     renderSidebar();

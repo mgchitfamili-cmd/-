@@ -83,12 +83,14 @@
     paperSize: '80mm',
     printerType: 'browser',
     printerName: '',
+    receiptPrinterId: '',
     savedPrinters: [],
     autoPrint: false,
     printCopies: 1,
     receiptPromptEveryTime: true,
     deliPrinterType: '',
     deliPrinterName: '',
+    deliPrinterId: '',
     deliPaperSize: '80mm',
     deliPromptEveryTime: true,
     deliStickerShowShop: true,
@@ -98,6 +100,8 @@
     deliOverdueDays: 7,
     expiryWarnDays: 30,
     posItemLayout: 'normal',
+    soundEnabled: true,
+    soundVolume: 'normal',
     colorTheme: 'green',
     theme: 'light'
   };
@@ -371,14 +375,26 @@
       const name = String(p.name || '').trim();
       if (!name) return;
       const type = ['bluetooth', 'usb', 'browser'].includes(p.type) ? p.type : 'browser';
-      const key = `${type}__${name.toLowerCase()}`;
+      const btDeviceId = String(p.btDeviceId || '').trim();
+      const deviceName = String(p.deviceName || name).trim();
+      const usbVendorId = p.usbVendorId !== undefined && p.usbVendorId !== null && p.usbVendorId !== '' ? Number(p.usbVendorId) : null;
+      const usbProductId = p.usbProductId !== undefined && p.usbProductId !== null && p.usbProductId !== '' ? Number(p.usbProductId) : null;
+      const usbSerialNumber = String(p.usbSerialNumber || '').trim();
+      const key = btDeviceId
+        ? `${type}__id__${btDeviceId}`
+        : `${type}__${name.toLowerCase()}`;
       if (seen.has(key)) return;
       seen.add(key);
       out.push({
         id: String(p.id || ('prn_' + idx + '_' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8))),
         name,
+        deviceName,
         type,
-        paperSize: p.paperSize === '58mm' ? '58mm' : '80mm'
+        paperSize: p.paperSize === '58mm' ? '58mm' : '80mm',
+        btDeviceId,
+        usbVendorId,
+        usbProductId,
+        usbSerialNumber
       });
     });
     return out;
@@ -420,12 +436,14 @@
       paperSize: s.paperSize === '58mm' ? '58mm' : '80mm',
       printerType,
       printerName: String(s.printerName || '').trim(),
+      receiptPrinterId: String(s.receiptPrinterId || '').trim(),
       savedPrinters: normalizeSavedPrinters(s.savedPrinters),
       autoPrint: Boolean(s.autoPrint),
       printCopies,
       receiptPromptEveryTime: s.receiptPromptEveryTime !== undefined ? Boolean(s.receiptPromptEveryTime) : DEFAULT_SETTINGS.receiptPromptEveryTime,
       deliPrinterType,
       deliPrinterName: String(s.deliPrinterName || '').trim(),
+      deliPrinterId: String(s.deliPrinterId || '').trim(),
       deliPaperSize: s.deliPaperSize === '58mm' ? '58mm' : '80mm',
       deliPromptEveryTime: s.deliPromptEveryTime !== undefined ? Boolean(s.deliPromptEveryTime) : DEFAULT_SETTINGS.deliPromptEveryTime,
       deliStickerShowShop: s.deliStickerShowShop !== undefined ? Boolean(s.deliStickerShowShop) : DEFAULT_SETTINGS.deliStickerShowShop,
@@ -435,6 +453,8 @@
       deliOverdueDays: overdue,
       expiryWarnDays: expiryWarn,
       posItemLayout,
+      soundEnabled: s.soundEnabled !== undefined ? Boolean(s.soundEnabled) : true,
+      soundVolume: ['soft', 'normal', 'loud'].includes(s.soundVolume) ? s.soundVolume : 'normal',
       colorTheme: s.colorTheme === 'blue' ? 'blue' : 'green',
       theme: s.theme === 'dark' ? 'dark' : 'light'
     };

@@ -19,6 +19,7 @@
   let activePosLayout = 'normal';
   let activeColorTheme = 'green';
   let activeTheme = 'light';
+  let activeSoundVolume = 'normal';
   let activeListTab = 'carriers'; // 'carriers' | 'cities' | 'expCats'
   let rcptStyle = {
     logoSize: 64,
@@ -89,26 +90,22 @@
     btnBoldFooter: document.getElementById('btnBoldFooter'),
     receiptLivePreview: document.getElementById('receiptLivePreview'),
 
-    // Printer Setting
+    // Printer Setting (Multi-Printer Pool)
     printerStatusPill: document.getElementById('printerStatusPill'),
     printerStatusText: document.getElementById('printerStatusText'),
-    printerTypeSegment: document.getElementById('printerTypeSegment'),
     printerTypeHint: document.getElementById('printerTypeHint'),
-    txtActivePrinterName: document.getElementById('txtActivePrinterName'),
-    btnConnectPrinter: document.getElementById('btnConnectPrinter'),
-    btnDisconnectPrinter: document.getElementById('btnDisconnectPrinter'),
+    btnAddBtPrinter: document.getElementById('btnAddBtPrinter'),
+    btnAddUsbPrinter: document.getElementById('btnAddUsbPrinter'),
     btnTestPrint: document.getElementById('btnTestPrint'),
-    selectSavedPrinter: document.getElementById('selectSavedPrinter'),
-    savedPrintersWrap: document.getElementById('savedPrintersWrap'),
-    addPrinterManualForm: document.getElementById('addPrinterManualForm'),
-    inputManualPrinterName: document.getElementById('inputManualPrinterName'),
+    savedPrintersList: document.getElementById('savedPrintersList'),
+    selectReceiptPrinter: document.getElementById('selectReceiptPrinter'),
+    selectDeliPrinter: document.getElementById('selectDeliPrinter'),
     paperSizeSegment: document.getElementById('paperSizeSegment'),
     printCopiesSegment: document.getElementById('printCopiesSegment'),
     toggleAutoPrint: document.getElementById('toggleAutoPrint'),
     toggleReceiptPrompt: document.getElementById('toggleReceiptPrompt'),
     deliPrinterStatusPill: document.getElementById('deliPrinterStatusPill'),
     deliPrinterStatusText: document.getElementById('deliPrinterStatusText'),
-    deliPrinterTypeSegment: document.getElementById('deliPrinterTypeSegment'),
     deliPaperSizeSegment: document.getElementById('deliPaperSizeSegment'),
     deliCopiesSegment: document.getElementById('deliCopiesSegment'),
     toggleDeliPrompt: document.getElementById('toggleDeliPrompt'),
@@ -133,6 +130,9 @@
     posLayoutSegment: document.getElementById('posLayoutSegment'),
     colorThemeSegment: document.getElementById('colorThemeSegment'),
     themeSegment: document.getElementById('themeSegment'),
+    toggleSoundEnabled: document.getElementById('toggleSoundEnabled'),
+    soundControlsBody: document.getElementById('soundControlsBody'),
+    soundVolumeSegment: document.getElementById('soundVolumeSegment'),
     setDeliOverdueDays: document.getElementById('setDeliOverdueDays'),
     setExpiryWarnDays: document.getElementById('setExpiryWarnDays'),
 
@@ -289,83 +289,114 @@
   }
 
   /* =======================================================
-     2. PRINTER SETTING UI
+     2. PRINTER SETTING UI (Multi-Printer Pool)
      ======================================================= */
   function syncPrinterUI() {
-    const type = currentSettings.printerType || 'browser';
     const caps = window.PosPrinter ? PosPrinter.getCapabilities() : { bluetooth: false, usb: false };
-    const status = window.PosPrinter ? PosPrinter.getStatus() : { type, connected: type === 'browser', deviceName: currentSettings.printerName };
+    const pool = window.PosPrinter ? PosPrinter.getPrintersWithStatus() : [];
+    const hwPrinters = pool.filter(p => p.type !== 'browser');
+    const liveCount = hwPrinters.filter(p => p.connected).length;
 
-    // Mode segment buttons
-    els.printerTypeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.ptype === type);
-    });
-
-    // Status pill & hint
-    els.printerStatusPill.classList.remove('status-ok', 'status-low', 'status-out');
-    if (type === 'browser') {
-      els.printerStatusPill.classList.add('status-ok');
-      els.printerStatusText.textContent = 'System Print အသင့်';
-      els.printerTypeHint.textContent = 'ဖုန်း / iPad AirPrint / Windows-Mac စနစ်ထဲက Printer ဖြင့် Print ထုတ်မည်';
-      els.btnConnectPrinter.classList.add('hidden');
-      els.btnDisconnectPrinter.classList.add('hidden');
-    } else if (type === 'bluetooth') {
-      els.btnConnectPrinter.classList.remove('hidden');
-      els.btnConnectPrinter.textContent = status.connected ? 'Bluetooth ပြန်ချိတ်မည်' : 'Bluetooth Printer ချိတ်မည်';
-      els.btnDisconnectPrinter.classList.toggle('hidden', !status.connected);
-      if (status.connected) {
-        els.printerStatusPill.classList.add('status-ok');
-        els.printerStatusText.textContent = 'ချိတ်ဆက်ပြီး ✓';
-      } else {
-        els.printerStatusPill.classList.add('status-low');
-        els.printerStatusText.textContent = 'မချိတ်ရသေး';
-      }
-      els.printerTypeHint.textContent = caps.bluetooth
-        ? 'BLE Thermal Printer ကို တိုက်ရိုက်ချိတ်ပြီး မြန်မာစာ + Logo ပါ Print ထုတ်နိုင်သည်'
-        : '⚠️ ဒီ Browser မှာ Bluetooth တိုက်ရိုက်ချိတ်မရပါ (Android/PC Chrome သုံးပါ သို့မဟုတ် System Print ရွေးပါ)';
-    } else {
-      els.btnConnectPrinter.classList.remove('hidden');
-      els.btnConnectPrinter.textContent = status.connected ? 'USB ပြန်ချိတ်မည်' : 'USB Printer ချိတ်မည်';
-      els.btnDisconnectPrinter.classList.toggle('hidden', !status.connected);
-      if (status.connected) {
-        els.printerStatusPill.classList.add('status-ok');
-        els.printerStatusText.textContent = 'ချိတ်ဆက်ပြီး ✓';
-      } else {
-        els.printerStatusPill.classList.add('status-low');
-        els.printerStatusText.textContent = 'မချိတ်ရသေး';
-      }
-      els.printerTypeHint.textContent = caps.usb
-        ? 'USB Thermal Printer ကို ကြိုးချိတ်ပြီး တိုက်ရိုက် Print ထုတ်နိုင်သည်'
-        : '⚠️ ဒီ Browser မှာ USB တိုက်ရိုက်ချိတ်မရပါ (PC/Android Chrome သုံးပါ သို့မဟုတ် System Print ရွေးပါ)';
+    if (els.btnAddBtPrinter) {
+      els.btnAddBtPrinter.disabled = !caps.bluetooth;
+      els.btnAddBtPrinter.title = caps.bluetooth ? 'Bluetooth Printer အသစ်ရှာချိတ်မည်' : 'Android / PC Chrome မှာပဲ Bluetooth တိုက်ရိုက်ချိတ်နိုင်ပါသည်';
+    }
+    if (els.btnAddUsbPrinter) {
+      els.btnAddUsbPrinter.disabled = !caps.usb;
+      els.btnAddUsbPrinter.title = caps.usb ? 'USB Printer အသစ်ရှာချိတ်မည်' : 'PC / Android Chrome မှာပဲ USB တိုက်ရိုက်ချိတ်နိုင်ပါသည်';
     }
 
-    els.txtActivePrinterName.textContent = status.deviceName || currentSettings.printerName || 'System / Browser Print';
-
-    // Saved printers dropdown & removable chips
-    const saved = Array.isArray(currentSettings.savedPrinters) ? currentSettings.savedPrinters : [];
-    els.selectSavedPrinter.innerHTML =
-      '<option value="">System / Default Printer</option>' +
-      saved.map(p => {
-        const tag = PRINTER_TYPE_LABEL[p.type] || 'System';
-        return `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${tag} · ${p.paperSize})</option>`;
-      }).join('');
-
-    const matched = saved.find(p => p.type === type && p.name.toLowerCase() === (currentSettings.printerName || '').toLowerCase());
-    els.selectSavedPrinter.value = matched ? matched.id : '';
-
-    if (saved.length) {
-      els.savedPrintersWrap.innerHTML = saved.map(p => {
-        const isActive = matched && matched.id === p.id;
-        const tag = PRINTER_TYPE_LABEL[p.type] || 'System';
-        return `
-          <span class="managed-tag-chip ${isActive ? 'is-active-printer' : ''}" data-pick-printer="${escapeHtml(p.id)}">
-            <span>${escapeHtml(p.name)} <small>(${tag})</small></span>
-            <button type="button" class="managed-tag-rm" data-rm-printer="${escapeHtml(p.id)}" title="ဖယ်ရန်">&times;</button>
-          </span>
-        `;
-      }).join('');
+    // Header Status Pill
+    els.printerStatusPill.classList.remove('status-ok', 'status-low', 'status-out');
+    if (liveCount > 0) {
+      els.printerStatusPill.classList.add('status-ok');
+      els.printerStatusText.textContent = `ချိတ်ထားပြီး ${liveCount} / ${hwPrinters.length} လုံး`;
+    } else if (hwPrinters.length > 0) {
+      els.printerStatusPill.classList.add('status-low');
+      els.printerStatusText.textContent = `သိမ်းထားပြီး ${hwPrinters.length} လုံး`;
     } else {
-      els.savedPrintersWrap.innerHTML = '';
+      els.printerStatusPill.classList.add('status-ok');
+      els.printerStatusText.textContent = 'System Print';
+    }
+
+    if (els.printerTypeHint) {
+      if (!caps.bluetooth && !caps.usb) {
+        els.printerTypeHint.textContent = 'iPad / Safari တွင် System / AirPrint ဖြင့် Print ထုတ်မည် (Bluetooth/USB တိုက်ရိုက်ချိတ်ရန် Android/PC Chrome သုံးပါ)';
+      } else {
+        els.printerTypeHint.textContent = 'Printer ၂ လုံး၊ ၃ လုံး အစောတည်းက ချိတ်သိမ်းထားပြီး Print ထုတ်ချိန်တွင် ချိတ်ထားသည့်စက်များထဲမှသာ ရွေးထုတ်နိုင်ပါသည်';
+      }
+    }
+
+    // Render Saved / Connected Printer Cards
+    if (els.savedPrintersList) {
+      if (!hwPrinters.length) {
+        els.savedPrintersList.innerHTML = `
+          <div class="saved-prn-empty">
+            သိမ်းထားသော Bluetooth / USB Printer မရှိသေးပါ။ အပေါ်က <strong>+ Bluetooth ရှာချိတ်</strong> (သို့) <strong>+ USB ရှာချိတ်</strong> ဖြင့် Printer များ ကြိုထည့်ထားနိုင်ပါသည်။
+          </div>
+        `;
+      } else {
+        els.savedPrintersList.innerHTML = hwPrinters.map(p => {
+          const tag = PRINTER_TYPE_LABEL[p.type] || 'Printer';
+          const isDefA = p.id === currentSettings.receiptPrinterId;
+          const isDefB = p.id === currentSettings.deliPrinterId;
+          return `
+            <div class="saved-prn-card ${p.connected ? 'is-live' : ''}" data-prn-id="${escapeHtml(p.id)}">
+              <div class="saved-prn-top">
+                <div class="saved-prn-title-wrap">
+                  <span class="prn-live-dot ${p.connected ? 'is-on' : ''}"></span>
+                  <div style="min-width:0;">
+                    <div class="saved-prn-name">${escapeHtml(p.name)}</div>
+                    <div class="prn-pick-tags">
+                      <span class="prn-tag">${tag}</span>
+                      <span class="prn-tag">${p.connected ? 'ချိတ်ထားပြီး ✓' : 'မချိတ်ရသေး'}</span>
+                      ${isDefA ? '<span class="prn-tag is-default">ဘောင်ချာ Default</span>' : ''}
+                      ${isDefB ? '<span class="prn-tag is-default">Delivery Default</span>' : ''}
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="saved-prn-rm" data-prn-act="remove" title="ဖယ်ရှားရန်" aria-label="ဖယ်ရှားရန်">&times;</button>
+              </div>
+              <div class="saved-prn-actions">
+                <div class="saved-prn-paper">
+                  <button type="button" class="mini-paper-btn ${p.paperSize === '58mm' ? 'active' : ''}" data-prn-act="paper" data-paper="58mm">58mm</button>
+                  <button type="button" class="mini-paper-btn ${p.paperSize === '80mm' ? 'active' : ''}" data-prn-act="paper" data-paper="80mm">80mm</button>
+                </div>
+                <div class="saved-prn-btns">
+                  <button type="button" class="pill-btn pill-btn-xs ${p.connected ? 'btn-danger-outline' : 'is-connect'}" data-prn-act="toggle-conn">
+                    ${p.connected ? 'ဖြုတ်မည်' : 'ချိတ်မည်'}
+                  </button>
+                  <button type="button" class="pill-btn pill-btn-xs" data-prn-act="test">စမ်းထုတ်</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // Default Receipt Printer (Printer A) & Delivery Printer (Printer B) Dropdowns
+    if (els.selectReceiptPrinter) {
+      els.selectReceiptPrinter.innerHTML =
+        '<option value="">System / AirPrint</option>' +
+        hwPrinters.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${PRINTER_TYPE_LABEL[p.type] || ''} · ${p.paperSize})</option>`).join('');
+      els.selectReceiptPrinter.value = hwPrinters.some(p => p.id === currentSettings.receiptPrinterId)
+        ? currentSettings.receiptPrinterId
+        : '';
+    }
+
+    if (els.selectDeliPrinter) {
+      els.selectDeliPrinter.innerHTML =
+        '<option value="">Printer A အတိုင်း</option>' +
+        '<option value="__BROWSER__">System / AirPrint</option>' +
+        hwPrinters.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${PRINTER_TYPE_LABEL[p.type] || ''} · ${p.paperSize})</option>`).join('');
+      if (currentSettings.deliPrinterId && hwPrinters.some(p => p.id === currentSettings.deliPrinterId)) {
+        els.selectDeliPrinter.value = currentSettings.deliPrinterId;
+      } else if (currentSettings.deliPrinterType === 'browser') {
+        els.selectDeliPrinter.value = '__BROWSER__';
+      } else {
+        els.selectDeliPrinter.value = '';
+      }
     }
 
     // Paper size, Copies, Auto Print
@@ -385,13 +416,9 @@
       els.toggleReceiptPrompt.checked = currentSettings.receiptPromptEveryTime !== false;
     }
 
-    // Printer B (Delivery Sticker ESC/POS) UI
-    const dType = currentSettings.deliPrinterType || '';
+    // Delivery Sticker UI
     const dPaper = currentSettings.deliPaperSize === '58mm' ? '58mm' : '80mm';
     const dCopies = Number(currentSettings.deliStickerCopies) === 2 ? 2 : 1;
-    els.deliPrinterTypeSegment?.querySelectorAll('.segment-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.dptype === dType);
-    });
     els.deliPaperSizeSegment?.querySelectorAll('.segment-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.dpaper === dPaper);
     });
@@ -401,12 +428,18 @@
     if (els.toggleDeliPrompt) els.toggleDeliPrompt.checked = currentSettings.deliPromptEveryTime !== false;
     if (els.chkDeliShowShop) els.chkDeliShowShop.checked = currentSettings.deliStickerShowShop !== false;
     if (els.chkDeliShowItems) els.chkDeliShowItems.checked = Boolean(currentSettings.deliStickerShowItems);
+
+    const deliRec = hwPrinters.find(p => p.id === currentSettings.deliPrinterId);
     if (els.deliPrinterStatusText) {
-      els.deliPrinterStatusText.textContent = dType === 'bluetooth' ? 'Bluetooth' : dType === 'usb' ? 'USB' : dType === 'browser' ? 'System' : 'A အတိုင်း';
+      els.deliPrinterStatusText.textContent = deliRec
+        ? (deliRec.connected ? 'ချိတ်ပြီး ✓' : PRINTER_TYPE_LABEL[deliRec.type])
+        : (currentSettings.deliPrinterType === 'browser' ? 'System' : 'A အတိုင်း');
     }
     if (els.txtDeliPrinterName) {
-      const effectiveName = currentSettings.deliPrinterName || (dType ? `${dType} (Print နှိပ်မှရွေးမည်)` : 'Printer A အတိုင်း');
-      els.txtDeliPrinterName.textContent = `လက်ရှိ: ${effectiveName}`;
+      const effectiveName = deliRec
+        ? deliRec.name
+        : (currentSettings.deliPrinterType === 'browser' ? 'System / AirPrint' : 'Printer A အတိုင်း');
+      els.txtDeliPrinterName.textContent = `Default: ${effectiveName}`;
     }
   }
 
@@ -449,6 +482,16 @@
     });
   }
 
+  function syncSoundUI() {
+    const enabled = currentSettings.soundEnabled !== false;
+    activeSoundVolume = currentSettings.soundVolume || 'normal';
+    if (els.toggleSoundEnabled) els.toggleSoundEnabled.checked = enabled;
+    els.soundControlsBody?.classList.toggle('is-muted', !enabled);
+    els.soundVolumeSegment?.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.soundVol === activeSoundVolume);
+    });
+  }
+
   function populateAlertsForm() {
     activePosLayout = currentSettings.posItemLayout || 'normal';
     activeColorTheme = currentSettings.colorTheme || 'green';
@@ -458,6 +501,7 @@
     syncPosLayoutSegmentUI();
     syncColorThemeSegmentUI();
     syncThemeSegmentUI();
+    syncSoundUI();
   }
 
   /* =======================================================
@@ -640,36 +684,31 @@
       showToast('ဆိုင်အချက်အလက်နှင့် ဘောင်ချာပုံစံ သိမ်းဆည်းပြီးပါပြီ');
     });
 
-    // 2. Printer Setting Events
-    els.printerTypeSegment?.addEventListener('click', async (e) => {
-      const btn = e.target.closest('.segment-btn');
-      if (!btn) return;
-      const nextType = btn.dataset.ptype;
-      currentSettings = await SettingsStore.save({ printerType: nextType });
-      syncPrinterUI();
-    });
-
-    els.btnConnectPrinter?.addEventListener('click', async () => {
+    // 2. Printer Setting Events (Multi-Printer Pool)
+    els.btnAddBtPrinter?.addEventListener('click', async () => {
       if (!window.PosPrinter) return;
-      const type = currentSettings.printerType;
       try {
-        const name = type === 'bluetooth'
-          ? await PosPrinter.connectBluetooth()
-          : await PosPrinter.connectUsb();
+        const rec = await PosPrinter.addNewBluetoothPrinter({ paperSize: activePaperSize });
         currentSettings = await SettingsStore.get();
         syncPrinterUI();
-        showToast(`"${name}" ချိတ်ဆက်ပြီးပါပြီ`);
+        showToast(`"${rec.name}" Bluetooth Printer ချိတ်ဆက်ပြီး စာရင်းထဲသိမ်းပြီးပါပြီ`);
       } catch (err) {
-        if (err && err.name === 'NotFoundError') return; // user closed picker
-        showToast(err?.message || 'Printer ချိတ်ဆက်မရပါ');
+        if (err && err.name === 'NotFoundError') return;
+        showToast(err?.message || 'Bluetooth Printer ချိတ်ဆက်မရပါ');
       }
     });
 
-    els.btnDisconnectPrinter?.addEventListener('click', async () => {
+    els.btnAddUsbPrinter?.addEventListener('click', async () => {
       if (!window.PosPrinter) return;
-      await PosPrinter.disconnect();
-      syncPrinterUI();
-      showToast('Printer ချိတ်ဆက်မှု ဖြုတ်လိုက်ပါပြီ');
+      try {
+        const rec = await PosPrinter.addNewUsbPrinter({ paperSize: activePaperSize });
+        currentSettings = await SettingsStore.get();
+        syncPrinterUI();
+        showToast(`"${rec.name}" USB Printer ချိတ်ဆက်ပြီး စာရင်းထဲသိမ်းပြီးပါပြီ`);
+      } catch (err) {
+        if (err && err.name === 'NotFoundError') return;
+        showToast(err?.message || 'USB Printer ချိတ်ဆက်မရပါ');
+      }
     });
 
     els.btnTestPrint?.addEventListener('click', async () => {
@@ -679,46 +718,42 @@
       }
       try {
         const res = await PosPrinter.testPrint();
+        if (res && res.mode === 'canceled') return;
         if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
-          showToast('စမ်းသပ် Print ထုတ်ပြီးပါပြီ');
+          currentSettings = await SettingsStore.get();
+          syncPrinterUI();
+          showToast(`စမ်းသပ် Print ထုတ်ပြီးပါပြီ (${res.deviceName || ''})`);
         }
       } catch (err) {
         showToast(err?.message || 'စမ်းသပ် Print မအောင်မြင်ပါ');
       }
     });
 
-    els.selectSavedPrinter?.addEventListener('change', async () => {
-      const pickedId = els.selectSavedPrinter.value;
-      const saved = currentSettings.savedPrinters || [];
-      if (!pickedId) {
-        currentSettings = await SettingsStore.save({
-          printerType: 'browser',
-          printerName: ''
-        });
-      } else {
-        const found = saved.find(p => p.id === pickedId);
-        if (found) {
-          currentSettings = await SettingsStore.save({
-            printerType: found.type,
-            printerName: found.name,
-            paperSize: found.paperSize
-          });
-        }
-      }
-      syncPrinterUI();
-      renderReceiptPreview();
-      showToast('Printer ရွေးချယ်ပြီးပါပြီ');
-    });
+    // Individual Saved Printer Card Actions (Connect/Disconnect, Test, Paper Size, Remove)
+    els.savedPrintersList?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-prn-act]');
+      if (!btn) return;
+      const card = btn.closest('[data-prn-id]');
+      if (!card) return;
+      const pid = card.dataset.prnId;
+      const act = btn.dataset.prnAct;
 
-    els.savedPrintersWrap?.addEventListener('click', async (e) => {
-      const rmBtn = e.target.closest('[data-rm-printer]');
-      if (rmBtn) {
-        const id = rmBtn.dataset.rmPrinter;
-        const nextList = (currentSettings.savedPrinters || []).filter(p => p.id !== id);
-        const removed = (currentSettings.savedPrinters || []).find(p => p.id === id);
+      if (act === 'remove') {
+        const target = (currentSettings.savedPrinters || []).find(p => p.id === pid);
+        if (!target) return;
+        if (!confirm(`"${target.name}" ကို Printer စာရင်းမှ ဖယ်ရှားမလား?`)) return;
+        if (window.PosPrinter) await PosPrinter.disconnectPrinter(pid);
+        const nextList = (currentSettings.savedPrinters || []).filter(p => p.id !== pid);
         const patch = { savedPrinters: nextList };
-        if (removed && removed.name === currentSettings.printerName) {
+        if (currentSettings.receiptPrinterId === pid) {
+          patch.receiptPrinterId = '';
+          patch.printerType = 'browser';
           patch.printerName = '';
+        }
+        if (currentSettings.deliPrinterId === pid) {
+          patch.deliPrinterId = '';
+          patch.deliPrinterType = '';
+          patch.deliPrinterName = '';
         }
         currentSettings = await SettingsStore.save(patch);
         syncPrinterUI();
@@ -726,43 +761,101 @@
         return;
       }
 
-      const chip = e.target.closest('[data-pick-printer]');
-      if (chip) {
-        const found = (currentSettings.savedPrinters || []).find(p => p.id === chip.dataset.pickPrinter);
-        if (found) {
-          currentSettings = await SettingsStore.save({
-            printerType: found.type,
-            printerName: found.name,
-            paperSize: found.paperSize
-          });
+      if (act === 'paper') {
+        const nextPaper = btn.dataset.paper === '58mm' ? '58mm' : '80mm';
+        const nextList = (currentSettings.savedPrinters || []).map(p =>
+          p.id === pid ? { ...p, paperSize: nextPaper } : p
+        );
+        currentSettings = await SettingsStore.save({ savedPrinters: nextList });
+        syncPrinterUI();
+        showToast(`စက္ကူဆိုဒ် ${nextPaper} ပြောင်းပြီးပါပြီ`);
+        return;
+      }
+
+      if (act === 'toggle-conn' && window.PosPrinter) {
+        if (PosPrinter.isPrinterConnected(pid)) {
+          await PosPrinter.disconnectPrinter(pid);
           syncPrinterUI();
-          renderReceiptPreview();
-          showToast(`"${found.name}" ရွေးပြီးပါပြီ`);
+          showToast('Printer ချိတ်ဆက်မှု ဖြုတ်လိုက်ပါပြီ');
+        } else {
+          try {
+            const rec = await PosPrinter.connectSavedPrinter(pid, { allowTargetedPrompt: true });
+            currentSettings = await SettingsStore.get();
+            syncPrinterUI();
+            showToast(`"${rec.name}" ချိတ်ဆက်ပြီးပါပြီ ✓`);
+          } catch (err) {
+            if (err && err.name === 'NotFoundError') return;
+            showToast(err?.message || 'Printer ချိတ်ဆက်မရပါ');
+          }
+        }
+        return;
+      }
+
+      if (act === 'test' && window.PosPrinter) {
+        try {
+          const res = await PosPrinter.testPrintOnPrinter(pid);
+          if (res && res.mode === 'canceled') return;
+          currentSettings = await SettingsStore.get();
+          syncPrinterUI();
+          showToast(`"${res.deviceName || 'Printer'}" ဖြင့် စမ်းသပ် Print ထုတ်ပြီးပါပြီ`);
+        } catch (err) {
+          showToast(err?.message || 'စမ်းသပ် Print မအောင်မြင်ပါ');
         }
       }
     });
 
-    els.addPrinterManualForm?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = els.inputManualPrinterName.value.trim();
-      if (!name) {
-        els.inputManualPrinterName.focus();
-        return;
+    // Default Receipt Printer (Printer A)
+    els.selectReceiptPrinter?.addEventListener('change', async () => {
+      const pid = els.selectReceiptPrinter.value;
+      const found = (currentSettings.savedPrinters || []).find(p => p.id === pid);
+      if (found) {
+        currentSettings = await SettingsStore.save({
+          receiptPrinterId: found.id,
+          printerType: found.type,
+          printerName: found.name,
+          paperSize: found.paperSize
+        });
+        showToast(`ဘောင်ချာ Default ကို "${found.name}" သတ်မှတ်ပြီးပါပြီ`);
+      } else {
+        currentSettings = await SettingsStore.save({
+          receiptPrinterId: '',
+          printerType: 'browser',
+          printerName: ''
+        });
+        showToast('ဘောင်ချာ Default ကို System / AirPrint သတ်မှတ်ပြီးပါပြီ');
       }
-      const list = Array.isArray(currentSettings.savedPrinters) ? [...currentSettings.savedPrinters] : [];
-      list.unshift({
-        id: 'prn_' + Date.now().toString(36),
-        name,
-        type: currentSettings.printerType || 'browser',
-        paperSize: activePaperSize
-      });
-      currentSettings = await SettingsStore.save({
-        printerName: name,
-        savedPrinters: list
-      });
-      els.inputManualPrinterName.value = '';
       syncPrinterUI();
-      showToast(`"${name}" Printer စာရင်းထဲ သိမ်းပြီးပါပြီ`);
+      renderReceiptPreview();
+    });
+
+    // Default Delivery Printer (Printer B)
+    els.selectDeliPrinter?.addEventListener('change', async () => {
+      const val = els.selectDeliPrinter.value;
+      if (val === '__BROWSER__') {
+        currentSettings = await SettingsStore.save({
+          deliPrinterId: '',
+          deliPrinterType: 'browser',
+          deliPrinterName: ''
+        });
+      } else if (!val) {
+        currentSettings = await SettingsStore.save({
+          deliPrinterId: '',
+          deliPrinterType: '',
+          deliPrinterName: ''
+        });
+      } else {
+        const found = (currentSettings.savedPrinters || []).find(p => p.id === val);
+        if (found) {
+          currentSettings = await SettingsStore.save({
+            deliPrinterId: found.id,
+            deliPrinterType: found.type,
+            deliPrinterName: found.name,
+            deliPaperSize: found.paperSize
+          });
+        }
+      }
+      syncPrinterUI();
+      showToast('Delivery Sticker Default Printer သတ်မှတ်ပြီးပါပြီ');
     });
 
     els.paperSizeSegment?.addEventListener('click', async (e) => {
@@ -793,14 +886,7 @@
     els.toggleReceiptPrompt?.addEventListener('change', async () => {
       const next = Boolean(els.toggleReceiptPrompt.checked);
       currentSettings = await SettingsStore.save({ receiptPromptEveryTime: next });
-      showToast(next ? 'ဘောင်ချာ Print နှိပ်တိုင်း Printer A ရွေးခိုင်းပါမည်' : 'Printer A ကို ချိတ်ထားသည့်အတိုင်း ဆက်သုံးပါမည်');
-    });
-
-    els.deliPrinterTypeSegment?.addEventListener('click', async (e) => {
-      const btn = e.target.closest('.segment-btn');
-      if (!btn) return;
-      currentSettings = await SettingsStore.save({ deliPrinterType: btn.dataset.dptype });
-      syncPrinterUI();
+      showToast(next ? 'ဘောင်ချာ Print နှိပ်တိုင်း သိမ်းထားသော Printer များထဲမှ ရွေးခိုင်းပါမည်' : 'ဘောင်ချာ Default Printer ဖြင့် တန်းထုတ်ပါမည်');
     });
 
     els.deliPaperSizeSegment?.addEventListener('click', async (e) => {
@@ -821,7 +907,7 @@
     els.toggleDeliPrompt?.addEventListener('change', async () => {
       const next = Boolean(els.toggleDeliPrompt.checked);
       currentSettings = await SettingsStore.save({ deliPromptEveryTime: next });
-      showToast(next ? 'Sticker Print နှိပ်တိုင်း Printer B ရွေးခိုင်းပါမည်' : 'Printer B ကို ချိတ်ထားသည့်အတိုင်း ဆက်သုံးပါမည်');
+      showToast(next ? 'Sticker Print နှိပ်တိုင်း သိမ်းထားသော Printer များထဲမှ ရွေးခိုင်းပါမည်' : 'Delivery Default Printer ဖြင့် တန်းထုတ်ပါမည်');
     });
 
     [els.chkDeliShowShop, els.chkDeliShowItems].forEach(chk => {
@@ -841,7 +927,7 @@
         if (res && (res.mode === 'bluetooth' || res.mode === 'usb')) {
           currentSettings = await SettingsStore.get();
           syncPrinterUI();
-          showToast('စမ်းသပ် Delivery Sticker Print ထုတ်ပြီးပါပြီ');
+          showToast(`စမ်းသပ် Delivery Sticker Print ထုတ်ပြီးပါပြီ (${res.deviceName || ''})`);
         }
       } catch (err) {
         showToast(err?.message || 'စမ်းသပ် Sticker Print မအောင်မြင်ပါ');
@@ -919,6 +1005,32 @@
       syncThemeSegmentUI();
       currentSettings = await SettingsStore.save({ theme: activeTheme });
       showToast(activeTheme === 'dark' ? 'Dark Mode ပြောင်းပြီးပါပြီ' : 'Light Mode ပြောင်းပြီးပါပြီ');
+    });
+
+    // Touch Sound Toggle, Volume & Test Previews
+    els.toggleSoundEnabled?.addEventListener('change', async () => {
+      const next = Boolean(els.toggleSoundEnabled.checked);
+      currentSettings = await SettingsStore.save({ soundEnabled: next });
+      syncSoundUI();
+      if (next) window.AppSound?.play('add', { force: true });
+      showToast(next ? 'Touch Sound ဖွင့်ထားပြီးပါပြီ' : 'Touch Sound ပိတ်ထားပြီးပါပြီ');
+    });
+
+    els.soundVolumeSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      activeSoundVolume = btn.dataset.soundVol || 'normal';
+      currentSettings = await SettingsStore.save({ soundVolume: activeSoundVolume });
+      syncSoundUI();
+      window.AppSound?.play('add', { force: true });
+      const volLbl = { soft: 'တိုး', normal: 'ပုံမှန်', loud: 'ကျယ်' };
+      showToast(`အသံအတိုးအကျယ် "${volLbl[activeSoundVolume] || activeSoundVolume}" ပြောင်းပြီးပါပြီ`);
+    });
+
+    els.soundControlsBody?.addEventListener('click', (e) => {
+      const testBtn = e.target.closest('[data-test-sound]');
+      if (!testBtn) return;
+      window.AppSound?.play(testBtn.dataset.testSound, { force: true });
     });
 
     els.alertsDisplayForm?.addEventListener('submit', async (e) => {
