@@ -833,6 +833,93 @@
       return this.saveAll(all, { silent: true });
     },
 
+    async reconcileOrderStock(prevItems, nextItems, opts = {}) {
+      const restorePrev = opts.restorePrev !== false;
+      const deductNext = opts.deductNext !== false;
+      const all = await this.getAll();
+
+      // 1. Restore previously deducted quantities in memory
+      if (restorePrev) {
+        (prevItems || []).forEach(ci => {
+          const p = all.find(x => x.id === ci.productId);
+          if (!p) return;
+          const qty = (ci.deductedQty !== undefined && ci.deductedQty !== null)
+            ? Math.max(0, Number(ci.deductedQty) || 0)
+            : Math.max(0, Number(ci.qty) || 0);
+          if (qty <= 0) return;
+          if (p.productType === 'variant' && ci.variantId) {
+            const v = p.variants.find(vx => vx.id === ci.variantId);
+            if (v) v.stock = Math.max(0, Number((v.stock + qty).toFixed(2)));
+            p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
+          } else {
+            p.stock = Math.max(0, Number((p.stock + qty).toFixed(2)));
+          }
+        });
+      }
+
+      // 2. Validate nextItems total qty per product/variant against available stock pool
+      if (deductNext && opts.enforceStock) {
+        const needed = new Map();
+        const labelMap = new Map();
+        (nextItems || []).forEach(ci => {
+          const qty = Math.max(0, Number(ci.qty) || 0);
+          if (!ci.productId || qty <= 0) return;
+          const key = ci.variantId ? `${ci.productId}__${ci.variantId}` : ci.productId;
+          needed.set(key, Number(((needed.get(key) || 0) + qty).toFixed(2)));
+          if (!labelMap.has(key)) labelMap.set(key, ci.name || 'ကုန်ပစ္စည်း');
+        });
+
+        for (const [key, reqQty] of needed.entries()) {
+          const [pid, vid] = key.split('__');
+          const p = all.find(x => x.id === pid);
+          if (!p) continue;
+          let avail = 0;
+          if (p.productType === 'variant' && vid) {
+            const v = p.variants.find(vx => vx.id === vid);
+            avail = v ? Math.max(0, Number(v.stock) || 0) : 0;
+          } else {
+            avail = Math.max(0, Number(p.stock) || 0);
+          }
+          if (reqQty > avail) {
+            const err = new Error(`"${labelMap.get(key)}" လက်ကျန်မလောက်ပါ (အများဆုံး ${avail} သာ ထည့်နိုင်သည်)`);
+            err.code = 'INSUFFICIENT_STOCK';
+            throw err;
+          }
+        }
+      }
+
+      // 3. Deduct nextItems and record exact deductedQty
+      let updatedItems = (nextItems || []).map(ci => ({ ...ci }));
+      if (deductNext) {
+        updatedItems = updatedItems.map(ci => {
+          const qty = Math.max(0, Number(ci.qty) || 0);
+          let deductedQty = 0;
+          const p = all.find(x => x.id === ci.productId);
+          if (p && qty > 0) {
+            if (p.productType === 'variant' && ci.variantId) {
+              const v = p.variants.find(vx => vx.id === ci.variantId);
+              if (v) {
+                const before = Math.max(0, Number(v.stock) || 0);
+                const after = Math.max(0, Number((before - qty).toFixed(2)));
+                deductedQty = Number((before - after).toFixed(2));
+                v.stock = after;
+              }
+              p.stock = p.variants.reduce((sum, vx) => sum + vx.stock, 0);
+            } else {
+              const before = Math.max(0, Number(p.stock) || 0);
+              const after = Math.max(0, Number((before - qty).toFixed(2)));
+              deductedQty = Number((before - after).toFixed(2));
+              p.stock = after;
+            }
+          }
+          return { ...ci, deductedQty };
+        });
+      }
+
+      const savedProducts = await this.saveAll(all, { silent: true });
+      return { products: savedProducts, items: updatedItems };
+    },
+
     async applyPurchaseStock(purchaseItems, opts = {}) {
       const direction = opts.direction === -1 ? -1 : 1;
       const updateBuyPrice = Boolean(opts.updateBuyPrice) && direction === 1;

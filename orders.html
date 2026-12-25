@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=65" />
-  <script src="sidebar.js?v=65" defer></script>
-  <script src="store.js?v=65" defer></script>
-  <script src="printer.js?v=65" defer></script>
-  <script src="orders.js?v=65" defer></script>
+  <link rel="stylesheet" href="style.css?v=66" />
+  <script src="sidebar.js?v=66" defer></script>
+  <script src="store.js?v=66" defer></script>
+  <script src="printer.js?v=66" defer></script>
+  <script src="orders.js?v=66" defer></script>
 </head>
 <body data-page="orders">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -284,6 +284,21 @@
                 <input type="text" id="editOrderCarrier" class="form-control" list="orderEditCarrierList" placeholder="မရှိပါက ဗလာထားပါ" />
                 <datalist id="orderEditCarrierList"></datalist>
               </div>
+            </div>
+
+            <!-- Editable Order Items Section (Add / Qty +- / Rate / Note / Remove) -->
+            <div class="form-section-box order-edit-items-box">
+              <div class="order-edit-items-head">
+                <div class="section-box-title" style="margin-bottom:0;">ကုန်ပစ္စည်းစာရင်း</div>
+                <span class="order-edit-items-count" id="editOrderItemsCount">0 မျိုး</span>
+              </div>
+
+              <div class="order-item-add-wrap" id="editItemAddWrap">
+                <input type="text" id="editItemSearchInput" class="form-control" placeholder="+ ပစ္စည်းအမည် / ဘားကုဒ် ရိုက်ရှာပြီး ထပ်ထည့်..." autocomplete="off" />
+                <div class="order-item-picker-menu hidden" id="editItemPickerMenu" role="listbox"></div>
+              </div>
+
+              <div class="order-edit-items-list" id="editOrderItemsList"></div>
             </div>
 
             <div class="form-section-box">
