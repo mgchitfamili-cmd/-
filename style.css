@@ -10556,3 +10556,261 @@ body.theme-dark .order-retained-box {
 body.theme-dark .order-retained-box .form-control {
   background: var(--bg-card);
 }
+
+/* =========================================================
+   54. VISUAL POLISH: CORAL CLOSE BUTTONS, BORDERLESS PILLS,
+       MATCHING SPLIT TOGGLE BAR & COLORFUL TABLE ACTION ICONS
+   ========================================================= */
+
+/* 1. Close (×) buttons across Modals & Sidebar matching Cart Remove coral circle */
+.modal-close,
+body.theme-dark .modal-close,
+.sb-close-btn,
+body.theme-dark .sb-close-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: #ef9f98;
+  color: #8f0b07;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(239, 159, 152, 0.36);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.modal-close:hover,
+body.theme-dark .modal-close:hover,
+.sb-close-btn:hover,
+body.theme-dark .sb-close-btn:hover {
+  background-color: #ef9f98;
+  filter: brightness(0.95);
+}
+
+.modal-close:active,
+body.theme-dark .modal-close:active,
+.sb-close-btn:active,
+body.theme-dark .sb-close-btn:active {
+  transform: scale(0.9);
+}
+
+body.theme-dark .modal-close,
+body.theme-dark .sb-close-btn {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+/* 2. Remove borders on ဖယ်ရန် (.cart-hdr-clear) & Quantity Pill (.qty-val-pill / .order-edit-qval) */
+.cart-hdr-clear,
+body.theme-dark .cart-hdr-clear {
+  border: none;
+}
+
+.qty-val-pill,
+body.theme-dark .qty-val-pill,
+.order-edit-qval,
+body.theme-dark .order-edit-qval {
+  border: none;
+}
+
+body.theme-dark .order-edit-qval {
+  background: var(--theme-btn);
+  color: #ffffff;
+}
+
+/* 3. Match ခွဲရှင်းမည် (.shop-split-toggle-row) identically to ဖောက်သည်ဈေး (.wholesale-bar) */
+.shop-split-toggle-row,
+.pos-payment-card .shop-split-toggle-row,
+body.theme-dark .shop-split-toggle-row,
+body.theme-dark .pos-payment-card .shop-split-toggle-row {
+  background: var(--cat-bg);
+  border: none;
+  border-radius: var(--radius-inner);
+  padding: 10px 14px;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.shop-split-label,
+body.theme-dark .shop-split-label {
+  color: var(--cat-text);
+}
+
+@media (max-width: 480px) {
+  body[data-page="pos"] .pos-payment-card .shop-split-toggle-row {
+    padding: 9px 11px;
+    gap: 8px;
+  }
+}
+
+/* 4. Colorful Circular Table Action Icons (Orders & All Tables — Light & Dark) */
+/* View / History -> Soft Sky Blue */
+.action-group .icon-btn[data-order-action="view"],
+.action-group .icon-btn[data-action="view"],
+.action-group .icon-btn[data-po-action="view"],
+.action-group .icon-btn[data-cust-action="history"],
+.action-group .icon-btn[data-sup-action="history"] {
+  border: none;
+  background-color: #dff2fe;
+  color: #0369a1;
+}
+.action-group .icon-btn[data-order-action="view"]:hover,
+.action-group .icon-btn[data-action="view"]:hover,
+.action-group .icon-btn[data-po-action="view"]:hover,
+.action-group .icon-btn[data-cust-action="history"]:hover,
+.action-group .icon-btn[data-sup-action="history"]:hover {
+  background-color: #bae6fd;
+}
+body.theme-dark .action-group .icon-btn[data-order-action="view"],
+body.theme-dark .action-group .icon-btn[data-action="view"],
+body.theme-dark .action-group .icon-btn[data-po-action="view"],
+body.theme-dark .action-group .icon-btn[data-cust-action="history"],
+body.theme-dark .action-group .icon-btn[data-sup-action="history"] {
+  border: none;
+  background-color: rgba(56, 189, 248, 0.17);
+  color: #7dd3fc;
+}
+body.theme-dark .action-group .icon-btn[data-order-action="view"]:hover,
+body.theme-dark .action-group .icon-btn[data-action="view"]:hover,
+body.theme-dark .action-group .icon-btn[data-po-action="view"]:hover,
+body.theme-dark .action-group .icon-btn[data-cust-action="history"]:hover,
+body.theme-dark .action-group .icon-btn[data-sup-action="history"]:hover {
+  background-color: rgba(56, 189, 248, 0.28);
+}
+
+/* Edit -> Soft Warm Amber */
+.action-group .icon-btn[data-order-action="edit"],
+.action-group .icon-btn[data-action="edit"],
+.action-group .icon-btn[data-deli-action="edit"],
+.action-group .icon-btn[data-cust-action="edit"],
+.action-group .icon-btn[data-exp-action="edit"],
+.action-group .icon-btn[data-staff-action="edit"],
+.action-group .icon-btn[data-sup-action="edit"] {
+  border: none;
+  background-color: #fef0c7;
+  color: #b45309;
+}
+.action-group .icon-btn[data-order-action="edit"]:hover,
+.action-group .icon-btn[data-action="edit"]:hover,
+.action-group .icon-btn[data-deli-action="edit"]:hover,
+.action-group .icon-btn[data-cust-action="edit"]:hover,
+.action-group .icon-btn[data-exp-action="edit"]:hover,
+.action-group .icon-btn[data-staff-action="edit"]:hover,
+.action-group .icon-btn[data-sup-action="edit"]:hover {
+  background-color: #fde68a;
+}
+body.theme-dark .action-group .icon-btn[data-order-action="edit"],
+body.theme-dark .action-group .icon-btn[data-action="edit"],
+body.theme-dark .action-group .icon-btn[data-deli-action="edit"],
+body.theme-dark .action-group .icon-btn[data-cust-action="edit"],
+body.theme-dark .action-group .icon-btn[data-exp-action="edit"],
+body.theme-dark .action-group .icon-btn[data-staff-action="edit"],
+body.theme-dark .action-group .icon-btn[data-sup-action="edit"] {
+  border: none;
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+body.theme-dark .action-group .icon-btn[data-order-action="edit"]:hover,
+body.theme-dark .action-group .icon-btn[data-action="edit"]:hover,
+body.theme-dark .action-group .icon-btn[data-deli-action="edit"]:hover,
+body.theme-dark .action-group .icon-btn[data-cust-action="edit"]:hover,
+body.theme-dark .action-group .icon-btn[data-exp-action="edit"]:hover,
+body.theme-dark .action-group .icon-btn[data-staff-action="edit"]:hover,
+body.theme-dark .action-group .icon-btn[data-sup-action="edit"]:hover {
+  background-color: rgba(245, 158, 11, 0.29);
+}
+
+/* Refund -> Soft Violet / Purple */
+.action-group .icon-btn[data-order-action="refund"] {
+  border: none;
+  background-color: #f3e8ff;
+  color: #7e22ce;
+}
+.action-group .icon-btn[data-order-action="refund"]:hover {
+  background-color: #e9d5ff;
+}
+body.theme-dark .action-group .icon-btn[data-order-action="refund"] {
+  border: none;
+  background-color: rgba(168, 85, 247, 0.19);
+  color: #d8b4fe;
+}
+body.theme-dark .action-group .icon-btn[data-order-action="refund"]:hover {
+  background-color: rgba(168, 85, 247, 0.30);
+}
+
+/* Complete / Pay / Switch -> Soft Emerald Green */
+.action-group .icon-btn.btn-ok,
+.action-group .icon-btn[data-order-action="complete"],
+.action-group .icon-btn[data-po-action="pay"],
+.action-group .icon-btn[data-staff-action="switch"] {
+  border: none;
+  background-color: #dcfce7;
+  color: #15803d;
+}
+.action-group .icon-btn.btn-ok:hover,
+.action-group .icon-btn[data-order-action="complete"]:hover,
+.action-group .icon-btn[data-po-action="pay"]:hover,
+.action-group .icon-btn[data-staff-action="switch"]:hover {
+  background-color: #bbf7d0;
+}
+body.theme-dark .action-group .icon-btn.btn-ok,
+body.theme-dark .action-group .icon-btn[data-order-action="complete"],
+body.theme-dark .action-group .icon-btn[data-po-action="pay"],
+body.theme-dark .action-group .icon-btn[data-staff-action="switch"] {
+  border: none;
+  background-color: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+body.theme-dark .action-group .icon-btn.btn-ok:hover,
+body.theme-dark .action-group .icon-btn[data-order-action="complete"]:hover,
+body.theme-dark .action-group .icon-btn[data-po-action="pay"]:hover,
+body.theme-dark .action-group .icon-btn[data-staff-action="switch"]:hover {
+  background-color: rgba(34, 197, 94, 0.30);
+}
+
+/* Duplicate / Sticker Print -> Soft Indigo */
+.action-group .icon-btn[data-action="duplicate"],
+.action-group .icon-btn[data-deli-action="print"] {
+  border: none;
+  background-color: #e0e7ff;
+  color: #4338ca;
+}
+.action-group .icon-btn[data-action="duplicate"]:hover,
+.action-group .icon-btn[data-deli-action="print"]:hover {
+  background-color: #c7d2fe;
+}
+body.theme-dark .action-group .icon-btn[data-action="duplicate"],
+body.theme-dark .action-group .icon-btn[data-deli-action="print"] {
+  border: none;
+  background-color: rgba(99, 102, 241, 0.19);
+  color: #a5b4fc;
+}
+body.theme-dark .action-group .icon-btn[data-action="duplicate"]:hover,
+body.theme-dark .action-group .icon-btn[data-deli-action="print"]:hover {
+  background-color: rgba(99, 102, 241, 0.30);
+}
+
+/* Delete / Danger -> Soft Coral Red */
+.action-group .icon-btn.danger,
+.action-group .icon-btn[data-order-action="delete"] {
+  border: none;
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+.action-group .icon-btn.danger:hover,
+.action-group .icon-btn[data-order-action="delete"]:hover {
+  background-color: #fecaca;
+}
+body.theme-dark .action-group .icon-btn.danger,
+body.theme-dark .action-group .icon-btn[data-order-action="delete"] {
+  border: none;
+  background-color: rgba(239, 68, 68, 0.19);
+  color: #fca5a5;
+}
+body.theme-dark .action-group .icon-btn.danger:hover,
+body.theme-dark .action-group .icon-btn[data-order-action="delete"]:hover {
+  background-color: rgba(239, 68, 68, 0.30);
+}
