@@ -136,6 +136,11 @@
     return 'MMK ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  function formatShortMMK(val) {
+    const num = Math.round(Number(val) || 0);
+    return num.toLocaleString('en-US');
+  }
+
   function escapeHtml(str = '') {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -854,6 +859,8 @@
     if (!order) return;
     editingOrder = order;
 
+    try {
+
     // Load fresh products & linked delivery so available stock limits are 100% accurate
     const [freshProducts, existingDeliveries] = await Promise.all([
       window.ProductStore ? ProductStore.getAll() : Promise.resolve([]),
@@ -936,6 +943,11 @@
     const gt = updateEditTotalsPreview();
     syncEditSplitUI(gt, true);
     els.editModal.classList.add('open');
+    } catch (err) {
+      console.error('openEditModal error:', err);
+      editingOrder = null;
+      showToast(err?.message || 'အော်ဒါပြင်ဆင်ရန် ဖွင့်မရပါ');
+    }
   }
 
   async function saveOrderEdit(e) {
