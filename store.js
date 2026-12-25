@@ -1167,6 +1167,10 @@
         digitalMethod: String(o.paymentBreakdown.digitalMethod || '').trim()
       } : null,
       stockRestored: Boolean(o.stockRestored),
+      retainedDeposit: status === 'returned' ? Math.max(0, Number(o.retainedDeposit) || 0) : 0,
+      retainedDepositMethod: status === 'returned'
+        ? String(o.retainedDepositMethod || o.paidMethod || '').replace(/\s*\+\s*COD$/i, '').replace(/\s*\(Paid\)$/i, '').trim()
+        : '',
       customer: o.customer || { name: '', phone: '', note: '' },
       items: Array.isArray(o.items) ? o.items : []
     };
@@ -1236,13 +1240,19 @@
       });
       writeJson(KEYS.ORDERS, list);
       const isRefund = nextStatus === 'refunded';
+      const isReturn = nextStatus === 'returned';
+      const depNote = (isReturn && list[idx].retainedDeposit > 0)
+        ? ` · စရံသိမ်း MMK ${fmtLogNum(list[idx].retainedDeposit)}`
+        : '';
       ActivityStore.log({
         module: 'order',
-        action: isRefund ? 'alert' : 'update',
-        unusual: isRefund,
+        action: (isRefund || isReturn) ? 'alert' : 'update',
+        unusual: isRefund || isReturn,
         refId: id,
-        title: isRefund ? `ငွေပြန်အမ်း (Refund) — ${id}` : `အော်ဒါအခြေအနေပြောင်း — ${id}`,
-        detail: `${prevStatus} → ${nextStatus} · MMK ${fmtLogNum(list[idx].grandTotal)}`
+        title: isRefund
+          ? `ငွေပြန်အမ်း (Refund) — ${id}`
+          : (isReturn ? `Return ဖြစ် — ${id}` : `အော်ဒါအခြေအနေပြောင်း — ${id}`),
+        detail: `${prevStatus} → ${nextStatus} · MMK ${fmtLogNum(list[idx].grandTotal)}${depNote}`
       });
       return list[idx];
     },
@@ -1397,6 +1407,7 @@
       feePaidAt: d.feePaidAt || '',
       status,
       stockRestored: Boolean(d.stockRestored),
+      retainedDeposit: status === 'returned' ? Math.max(0, Number(d.retainedDeposit) || 0) : 0,
       complaint: String(d.complaint || '').trim(),
       createdAt: Number(d.createdAt) || Date.now(),
       updatedAt: Number(d.updatedAt) || Date.now()

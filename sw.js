@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ssm-pos-cache-v69';
+const CACHE_NAME = 'ssm-pos-cache-v70';
 const CORE_ASSETS = [
   './',
   './pos.html',

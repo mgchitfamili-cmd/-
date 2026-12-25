@@ -106,7 +106,7 @@
     const cName = (cust.name || '').trim().toLowerCase();
 
     return orders.filter(o => {
-      if (o.status === 'refunded') return false;
+      if (o.status === 'refunded' || o.status === 'returned') return false;
       const oPhone = (o.customer?.phone || '').trim();
       const oName = (o.customer?.name || '').trim().toLowerCase();
       if (cPhone && oPhone && cPhone === oPhone) return true;

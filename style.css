@@ -10497,3 +10497,62 @@ body.theme-dark .order-edit-item-row {
   border-radius: 9px;
   font-size: 12px;
 }
+
+/* =========================================================
+   53. RETURNED STATUS PILL & RETAINED DEPOSIT UI
+   ========================================================= */
+.status-pill.status-returned {
+  background: #fff1e6;
+  color: #b45309;
+  border: 1px solid #f6c99f;
+}
+
+.status-pill.status-returned .dot {
+  background: #ea580c;
+}
+
+body.theme-dark .status-pill.status-returned {
+  background: rgba(234, 88, 12, 0.18);
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.35);
+}
+
+.deli-retained-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--status-ok-bg);
+  color: var(--status-ok-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  margin-top: 3px;
+}
+
+.order-retained-box {
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: var(--theme-soft);
+  border: 1.5px solid var(--border-strong);
+}
+
+.order-retained-head {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--theme-primary);
+  margin-bottom: 8px;
+}
+
+.order-retained-box .form-control {
+  background: #ffffff;
+}
+
+body.theme-dark .order-retained-box {
+  background: var(--bg-input-soft);
+  border-color: var(--border-strong);
+}
+
+body.theme-dark .order-retained-box .form-control {
+  background: var(--bg-card);
+}

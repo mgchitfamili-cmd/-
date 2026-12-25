@@ -90,6 +90,9 @@
     editSplitCash: document.getElementById('editOrderSplitCash'),
     editSplitDigital: document.getElementById('editOrderSplitDigital'),
     lblEditSplitDigital: document.getElementById('lblEditOrderSplitDigital'),
+    editRetainedBox: document.getElementById('editOrderRetainedBox'),
+    editRetainedDeposit: document.getElementById('editOrderRetainedDeposit'),
+    editRetainedMethod: document.getElementById('editOrderRetainedMethod'),
     editSubtotalTxt: document.getElementById('editOrderSubtotalTxt'),
     editGrandTotalTxt: document.getElementById('editOrderGrandTotalTxt'),
 
@@ -156,8 +159,24 @@
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2300);
   }
 
+  function isInactiveOrderStatus(status) {
+    return status === 'refunded' || status === 'returned';
+  }
+
+  function cleanDepositMethod(raw) {
+    const cleaned = String(raw || '')
+      .replace(/\s*\+\s*COD$/i, '')
+      .replace(/\s*\(Paid\)$/i, '')
+      .trim();
+    if (!cleaned || /^Cash on Delivery$/i.test(cleaned) || /^COD$/i.test(cleaned) || /^Credit$/i.test(cleaned)) {
+      return 'Cash';
+    }
+    return cleaned;
+  }
+
   function getStatusMeta(status) {
     if (status === 'pending') return { cls: 'status-low', text: 'Pending' };
+    if (status === 'returned') return { cls: 'status-returned', text: 'Return ဖြစ်' };
     if (status === 'refunded') return { cls: 'status-out', text: 'ငွေပြန်အမ်း' };
     return { cls: 'status-ok', text: 'ရောင်းပြီး' };
   }
@@ -193,6 +212,7 @@
     const st = els.statusFilter.value;
     if (st === 'completed') parts.push('ရောင်းပြီး');
     else if (st === 'pending') parts.push('Pending');
+    else if (st === 'returned') parts.push('Return ဖြစ်');
     else if (st === 'refunded') parts.push('ငွေပြန်အမ်း');
 
     const q = els.searchInput.value.trim();
@@ -361,7 +381,7 @@
               </button>`
         : '';
 
-      const refundBtn = (canRefund && o.status !== 'refunded')
+      const refundBtn = (canRefund && !isInactiveOrderStatus(o.status))
         ? `<button class="icon-btn" type="button" title="ငွေပြန်အမ်းရန်" data-order-action="refund">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="1 4 1 10 7 10"></polyline>
@@ -397,6 +417,7 @@
               <span class="dot"></span>
               <span>${st.text}</span>
             </span>
+            ${(o.status === 'returned' && (Number(o.retainedDeposit) || 0) > 0) ? `<div class="deli-retained-tag mt-4">စရံသိမ်း +${formatShortMMK(o.retainedDeposit)}</div>` : ''}
           </td>
           <td class="text-right">
             <div class="action-group">
@@ -490,6 +511,10 @@
           ${order.paidNow > 0 ? `<div class="receipt-row"><span>ကြိုရှင်းပြီး (${escapeHtml(order.paidMethod || '')})</span><span>${formatMMK(order.paidNow)}</span></div>` : ''}
           <div class="receipt-row"><span>Deli ကောက်ရမည့် COD</span><strong>${formatMMK(order.codAmount)}</strong></div>
         ` : (order.received > 0 ? `<div class="receipt-row"><span>လက်ခံငွေ / ပြန်အမ်း</span><span>${formatMMK(order.received)} / ${formatMMK(order.change)}</span></div>` : ''))}
+        ${(order.status === 'returned' && (Number(order.retainedDeposit) || 0) > 0) ? `
+          <div class="receipt-divider"></div>
+          <div class="receipt-row"><span>Return စရံသိမ်းငွေ (${escapeHtml(order.retainedDepositMethod || 'Cash')})</span><strong class="net-pos">+ ${formatMMK(order.retainedDeposit)}</strong></div>
+        ` : ''}
         ${receiptFooterHtml}
       </div>
     `;
@@ -575,7 +600,7 @@
     if (!els.editItemPickerMenu || !els.editItemSearchInput) return;
     const q = els.editItemSearchInput.value.trim().toLowerCase();
     const isWholesale = Boolean(editingOrder && editingOrder.isWholesale);
-    const isRefunded = els.editStatus && els.editStatus.value === 'refunded';
+    const isRefunded = els.editStatus && isInactiveOrderStatus(els.editStatus.value);
 
     let matches = flatCatalog;
     if (q) {
@@ -628,7 +653,7 @@
     const cat = flatCatalog.find(x => x.key === key);
     if (!cat || !editingOrder) return false;
 
-    const isRefunded = els.editStatus && els.editStatus.value === 'refunded';
+    const isRefunded = els.editStatus && isInactiveOrderStatus(els.editStatus.value);
     const maxAllowed = getEditItemMaxAllowed(cat.productId, cat.variantId);
     const usedQty = getDraftQtyForKey(cat.key);
 
@@ -678,7 +703,7 @@
 
   function renderEditItemsList() {
     if (!els.editItemsList) return;
-    const isRefunded = els.editStatus && els.editStatus.value === 'refunded';
+    const isRefunded = els.editStatus && isInactiveOrderStatus(els.editStatus.value);
 
     if (els.editItemsCount) {
       const totalQty = editItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
@@ -742,6 +767,29 @@
     const digital = m[1].trim();
     if (!digital || /^COD$/i.test(digital)) return '';
     return digital;
+  }
+
+  function setRetainedMethodSelectValue(method) {
+    if (!els.editRetainedMethod) return;
+    const clean = cleanDepositMethod(method);
+    const hasOpt = Array.from(els.editRetainedMethod.options).some(opt => opt.value === clean);
+    els.editRetainedMethod.value = hasOpt ? clean : 'Cash';
+  }
+
+  function syncEditRetainedUI(source = 'open') {
+    if (!els.editRetainedBox) return;
+    const isReturned = els.editStatus && els.editStatus.value === 'returned';
+    els.editRetainedBox.classList.toggle('hidden', !isReturned);
+    if (!isReturned) return;
+
+    if (source === 'status' && editingOrder) {
+      const curDep = Math.max(0, Number(els.editRetainedDeposit?.value) || 0);
+      if (curDep <= 0) {
+        const paid = Math.max(0, Number(els.editPaidNow?.value) || Number(editingOrder.paidNow) || 0);
+        if (els.editRetainedDeposit) els.editRetainedDeposit.value = paid;
+      }
+      setRetainedMethodSelectValue(editingOrder.retainedDepositMethod || editingOrder.paidMethod || els.editPayMethod.value);
+    }
   }
 
   function syncEditSplitUI(grandTotal, preserveSplit = false) {
@@ -916,8 +964,10 @@
     els.editStatus.value = order.status || 'completed';
     const allowRefund = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canRefund');
     const refundOpt = els.editStatus.querySelector('option[value="refunded"]');
+    const returnOpt = els.editStatus.querySelector('option[value="returned"]');
     if (refundOpt) refundOpt.disabled = !allowRefund && order.status !== 'refunded';
-    els.editStatus.disabled = !allowRefund && order.status === 'refunded';
+    if (returnOpt) returnOpt.disabled = !allowRefund && order.status !== 'returned';
+    els.editStatus.disabled = !allowRefund && isInactiveOrderStatus(order.status);
     els.editCashier.value = order.soldByRole === 'staff' ? 'staff' : 'admin';
     els.editCustName.value = order.customer?.name || '';
     els.editCustPhone.value = order.customer?.phone || '';
@@ -938,10 +988,15 @@
       els.editSplitCash.value = order.paymentBreakdown ? (order.paymentBreakdown.cash || 0) : 0;
       els.editSplitDigital.value = order.paymentBreakdown ? (order.paymentBreakdown.digital || 0) : 0;
     }
+    if (els.editRetainedDeposit) {
+      els.editRetainedDeposit.value = order.status === 'returned' ? (Number(order.retainedDeposit) || 0) : 0;
+    }
+    setRetainedMethodSelectValue(order.retainedDepositMethod || order.paidMethod || order.paymentMethod || 'Cash');
 
     renderEditItemsList();
     const gt = updateEditTotalsPreview();
     syncEditSplitUI(gt, true);
+    syncEditRetainedUI('open');
     els.editModal.classList.add('open');
     } catch (err) {
       console.error('openEditModal error:', err);
@@ -997,9 +1052,9 @@
     const grandTotal = updateEditTotalsPreview();
     const nextStatus = els.editStatus.value;
     const canRefund = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canRefund');
-    if (!canRefund && nextStatus !== prevOrder.status && (nextStatus === 'refunded' || prevOrder.status === 'refunded')) {
+    if (!canRefund && nextStatus !== prevOrder.status && (isInactiveOrderStatus(nextStatus) || isInactiveOrderStatus(prevOrder.status))) {
       window.AppSound?.play('error');
-      showToast('ငွေပြန်အမ်း (Refund) ခွင့် ပိတ်ထားပါသည်');
+      showToast('Return / ငွေပြန်အမ်း (Refund) ခွင့် ပိတ်ထားပါသည်');
       return;
     }
 
@@ -1060,25 +1115,36 @@
       }
     }
 
+    const retainedDeposit = nextStatus === 'returned'
+      ? Math.max(0, Number(els.editRetainedDeposit?.value) || 0)
+      : 0;
+    const retainedDepositMethod = (nextStatus === 'returned' && retainedDeposit > 0)
+      ? cleanDepositMethod(els.editRetainedMethod?.value || paidMethod || nextPayMethod || 'Cash')
+      : '';
+
     const existingDeliveries = window.DeliveryStore ? await DeliveryStore.getAll() : [];
     const linkedDelivery = existingDeliveries.find(d => d.orderId === id) || null;
     let stockRestoredFlag = Boolean(prevOrder.stockRestored || (linkedDelivery && linkedDelivery.stockRestored));
     let updatedItems = cleanDraftItems;
     let stockNote = '';
 
+    const wasInactive = isInactiveOrderStatus(prevOrder.status);
+    const willBeInactive = isInactiveOrderStatus(nextStatus);
+
     try {
-      // Case A: Non-refunded -> Refunded (restore PREVIOUSLY deducted items once if confirmed)
-      if (nextStatus === 'refunded' && prevOrder.status !== 'refunded') {
+      // Case A: Active -> Returned / Refunded (restore PREVIOUSLY deducted items once if confirmed)
+      if (willBeInactive && !wasInactive) {
         if (!stockRestoredFlag && (prevOrder.items || []).length) {
-          if (confirm('ငွေပြန်အမ်း (Refunded) ပြောင်းလိုက်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?')) {
+          const stLabel = nextStatus === 'returned' ? 'Return ဖြစ်' : 'ငွေပြန်အမ်း (Refunded)';
+          if (confirm(`${stLabel} ပြောင်းလိုက်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?`)) {
             await ProductStore.restoreStock(prevOrder.items);
             stockRestoredFlag = true;
             stockNote = 'လက်ကျန်ပြန်ပေါင်းပြီး';
           }
         }
       }
-      // Case B: Refunded (already restored) -> Active (deduct edited items with strict stock check)
-      else if (prevOrder.status === 'refunded' && nextStatus !== 'refunded' && stockRestoredFlag) {
+      // Case B: Returned / Refunded (already restored) -> Active (deduct edited items with strict stock check)
+      else if (wasInactive && !willBeInactive && stockRestoredFlag) {
         const res = await ProductStore.reconcileOrderStock([], cleanDraftItems, {
           restorePrev: false,
           deductNext: true,
@@ -1088,8 +1154,8 @@
         stockRestoredFlag = false;
         stockNote = 'လက်ကျန်ပြန်နှုတ်ပြီး';
       }
-      // Case C: Active -> Active (or un-restored Refunded -> Active): reconcile item qty deltas atomically
-      else if (nextStatus !== 'refunded') {
+      // Case C: Active -> Active (or un-restored Inactive -> Active): reconcile item qty deltas atomically
+      else if (!willBeInactive) {
         const res = await ProductStore.reconcileOrderStock(prevOrder.items || [], cleanDraftItems, {
           restorePrev: !stockRestoredFlag,
           deductNext: true,
@@ -1130,6 +1196,8 @@
       channel: els.editChannel.value === 'online' ? 'online' : 'shop',
       status: nextStatus,
       stockRestored: stockRestoredFlag,
+      retainedDeposit,
+      retainedDepositMethod,
       items: updatedItems,
       subtotal,
       soldByRole: nextRole,
@@ -1176,17 +1244,18 @@
           codAmount: updated.codAmount,
           paidNow: updated.paidNow,
           customerDeliFee: updated.delivery,
-          stockRestored: stockRestoredFlag
+          stockRestored: stockRestoredFlag,
+          retainedDeposit: nextStatus === 'returned' ? retainedDeposit : 0
         };
-        if (nextStatus === 'refunded' && linkedDelivery.status !== 'returned') {
+        if (willBeInactive && linkedDelivery.status !== 'returned') {
           deliPatch.status = 'returned';
           deliPatch.settled = (Number(linkedDelivery.deliFee) || 0) === 0;
-        } else if (prevOrder.status === 'refunded' && nextStatus !== 'refunded' && linkedDelivery.status === 'returned') {
+        } else if (wasInactive && !willBeInactive && linkedDelivery.status === 'returned') {
           deliPatch.status = 'handed';
           deliPatch.settled = (updated.codAmount - (Number(linkedDelivery.deliFee) || 0)) === 0;
         }
         await DeliveryStore.update(linkedDelivery.id, deliPatch);
-      } else if (updated.deliveryCarrier && nextStatus !== 'refunded') {
+      } else if (updated.deliveryCarrier && !willBeInactive) {
         const isOwnCar = updated.deliveryCarrier.includes('ကိုယ်ပိုင်');
         const actualFee = isOwnCar ? 0 : (Number(updated.delivery) || 0);
         await DeliveryStore.add({
@@ -1237,7 +1306,7 @@
       return;
     }
     const order = orders.find(o => o.id === id);
-    if (!order || order.status === 'refunded') return;
+    if (!order || isInactiveOrderStatus(order.status)) return;
 
     const deliveries = window.DeliveryStore ? await DeliveryStore.getAll() : [];
     const linked = deliveries.find(d => d.orderId === id) || null;
@@ -1251,7 +1320,7 @@
     if (!alreadyRestored) {
       await ProductStore.restoreStock(order.items);
     }
-    await OrderStore.updateStatus(id, 'refunded', { stockRestored: true });
+    await OrderStore.updateStatus(id, 'refunded', { stockRestored: true, retainedDeposit: 0, retainedDepositMethod: '' });
 
     // Sync linked Delivery so COD does not remain active and stock cannot be restored twice
     if (linked && window.DeliveryStore) {
@@ -1282,7 +1351,7 @@
     const alreadyRestored = Boolean(order.stockRestored || (linked && linked.stockRestored));
     let didRestoreStock = alreadyRestored;
 
-    if (!alreadyRestored && order.status !== 'refunded' && Array.isArray(order.items) && order.items.length) {
+    if (!alreadyRestored && !isInactiveOrderStatus(order.status) && Array.isArray(order.items) && order.items.length) {
       if (confirm('ဖျက်လိုက်တဲ့ ဘောင်ချာထဲက ပစ္စည်းလက်ကျန်တွေကို ပြန်ပေါင်းထည့်မလား?')) {
         await ProductStore.restoreStock(order.items);
         didRestoreStock = true;
@@ -1320,7 +1389,7 @@
     const headers = [
       'Invoice', 'Date', 'Channel', 'Cashier', 'Customer', 'Phone',
       'DeliveryCarrier', 'DeliveryCity', 'Payment', 'TxRef', 'Status',
-      'Subtotal', 'Discount', 'DeliveryFee', 'GrandTotal', 'PaidNow', 'COD'
+      'Subtotal', 'Discount', 'DeliveryFee', 'GrandTotal', 'PaidNow', 'COD', 'RetainedDeposit'
     ];
     const rows = filtered.map(o => [
       o.id,
@@ -1339,7 +1408,8 @@
       o.delivery || 0,
       o.grandTotal || 0,
       o.paidNow || 0,
-      o.codAmount || 0
+      o.codAmount || 0,
+      o.status === 'returned' ? (o.retainedDeposit || 0) : 0
     ]);
 
     const csvContent = '\uFEFF' + [headers, ...rows]
@@ -1481,7 +1551,7 @@
       const key = makeItemKey(item.productId, item.variantId);
       const cat = getCatalogEntry(item.productId, item.variantId);
       const isWholesale = Boolean(editingOrder.isWholesale);
-      const isRefunded = els.editStatus && els.editStatus.value === 'refunded';
+      const isRefunded = els.editStatus && isInactiveOrderStatus(els.editStatus.value);
 
       if (act === 'inc') {
         const maxAllowed = getEditItemMaxAllowed(item.productId, item.variantId);
@@ -1554,6 +1624,7 @@
     els.editStatus?.addEventListener('change', () => {
       renderEditItemsList();
       updateEditTotalsPreview({ syncPayments: true, source: 'status' });
+      syncEditRetainedUI('status');
     });
     els.editPayMethod?.addEventListener('input', () => {
       updateEditTotalsPreview({ syncPayments: true, source: 'method' });

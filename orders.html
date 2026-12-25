@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=67" />
-  <script src="sidebar.js?v=67" defer></script>
-  <script src="store.js?v=67" defer></script>
-  <script src="printer.js?v=67" defer></script>
-  <script src="orders.js?v=67" defer></script>
+  <link rel="stylesheet" href="style.css?v=68" />
+  <script src="sidebar.js?v=68" defer></script>
+  <script src="store.js?v=68" defer></script>
+  <script src="printer.js?v=68" defer></script>
+  <script src="orders.js?v=68" defer></script>
 </head>
 <body data-page="orders">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -125,6 +125,7 @@
               <option value="ALL">အခြေအနေအားလုံး</option>
               <option value="completed">ရောင်းပြီး (Completed)</option>
               <option value="pending">Pending</option>
+              <option value="returned">Return ဖြစ် (Returned)</option>
               <option value="refunded">ငွေပြန်အမ်း (Refunded)</option>
             </select>
           </div>
@@ -245,7 +246,8 @@
                 <select id="editOrderStatus" class="form-control">
                   <option value="completed">ရောင်းပြီး (Completed)</option>
                   <option value="pending">Pending</option>
-                  <option value="refunded">ငွေပြန်အမ်း (Refunded)</option>
+                  <option value="returned">Return ဖြစ် (Returned)</option>
+              <option value="refunded">ငွေပြန်အမ်း (Refunded)</option>
                 </select>
               </div>
               <div class="form-group">
@@ -365,6 +367,30 @@
                   <label for="editOrderSplitDigital" id="lblEditOrderSplitDigital">Online / Bank (MMK)</label>
                   <input type="number" id="editOrderSplitDigital" class="form-control" min="0" step="any" value="0" />
                 </div>
+              </div>
+
+              <!-- Retained Deposit Box (Shown when Status is Return ဖြစ်) -->
+              <div class="order-retained-box mt-10 hidden" id="editOrderRetainedBox">
+                <div class="order-retained-head">Return စရံသိမ်းငွေ (ပြန်မအမ်းသည့် စရံ)</div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="editOrderRetainedDeposit">သိမ်းထားမည့် စရံ (MMK)</label>
+                    <input type="number" id="editOrderRetainedDeposit" class="form-control" min="0" step="any" value="0" />
+                  </div>
+                  <div class="form-group">
+                    <label for="editOrderRetainedMethod">စရံဝင်ထားသည့် နည်းလမ်း</label>
+                    <select id="editOrderRetainedMethod" class="form-control">
+                      <option value="KBZ Pay">KBZ Pay</option>
+                      <option value="Wave Pay">Wave Pay</option>
+                      <option value="AYA Pay">AYA Pay</option>
+                      <option value="CB Pay">CB Pay</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Card">Card</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-hint">စရံပြန်မအမ်းပါက Report ဝင်ငွေ/အမြတ် နှင့် သက်ဆိုင်ရာ ငွေဝင်စာရင်းထဲ ထည့်တွက်ပေးပါမည် (စရံမရှိပါက 0 ထားပါ)</div>
               </div>
 
               <div class="order-edit-totals mt-10">

@@ -169,6 +169,7 @@
 
     const completedOrders = periodOrders.filter(o => o.status === 'completed');
     const pendingOrders = periodOrders.filter(o => o.status === 'pending');
+    const returnedOrders = periodOrders.filter(o => o.status === 'returned');
     const refundedOrders = periodOrders.filter(o => o.status === 'refunded');
 
     let grossItemsSales = 0;
@@ -265,6 +266,25 @@
       }
     });
 
+    // Retained deposits from Returned orders (non-refundable စရံ kept by shop -> add to real Payment bucket & P&L)
+    let totalRetainedDeposits = 0;
+    let retainedDepositCount = 0;
+    returnedOrders.forEach(o => {
+      const dep = Math.max(0, Number(o.retainedDeposit) || 0);
+      if (dep <= 0) return;
+      totalRetainedDeposits += dep;
+      retainedDepositCount += 1;
+      const rawMethod = o.retainedDepositMethod || o.paidMethod || o.paymentMethod || 'Cash';
+      const cleanMethod = String(rawMethod)
+        .replace(/\s*\+\s*COD$/i, '')
+        .replace(/\s*\(Paid\)$/i, '')
+        .trim();
+      const targetBucket = (!cleanMethod || /^Cash on Delivery$/i.test(cleanMethod) || /^COD$/i.test(cleanMethod) || /^Credit$/i.test(cleanMethod))
+        ? 'Cash'
+        : cleanMethod;
+      addPayBucket(targetBucket, dep, 1);
+    });
+
     // Include pending/credit orders in payment reconciliation separately as Credit Pending
     const pendingCreditTotal = pendingOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0);
     if (pendingCreditTotal > 0) {
@@ -272,7 +292,7 @@
     }
 
     const netProductRevenue = Math.max(0, grossItemsSales - totalDiscount + totalExtraCharges);
-    const totalRevenue = netProductRevenue + totalDeliveryRevenue;
+    const totalRevenue = netProductRevenue + totalDeliveryRevenue + totalRetainedDeposits;
     const grossProfit = totalRevenue - totalCogs - totalDeliverySubsidy;
     const grossMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
 
@@ -331,8 +351,11 @@
       range,
       completedCount: completedOrders.length,
       pendingCount: pendingOrders.length,
+      returnedCount: returnedOrders.length,
       refundedCount: refundedOrders.length,
       refundedTotal: refundedOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0),
+      totalRetainedDeposits,
+      retainedDepositCount,
       grossItemsSales,
       totalDiscount,
       totalExtraCharges,
@@ -379,7 +402,7 @@
 
     // 4 Hero KPIs
     els.kpiRevenue.textContent = formatMMK(s.totalRevenue);
-    els.subOrders.textContent = `ပြီးဆုံး ${s.completedCount} · Pending ${s.pendingCount} · Refund ${s.refundedCount}`;
+    els.subOrders.textContent = `ပြီးဆုံး ${s.completedCount} · Pending ${s.pendingCount} · Return ${s.returnedCount} · Refund ${s.refundedCount}`;
 
     els.kpiGrossProfit.textContent = formatMMK(s.grossProfit);
     els.subGrossMargin.textContent = `Margin ${s.grossMargin.toFixed(1)}% · အရင်း ${formatShortMMK(s.totalCogs)}`;
@@ -415,6 +438,11 @@
       <div class="rpt-pnl-row is-sub">
         <span>(+) ကိုယ်ပိုင်ကား / ပို့ဆောင်ခ ဝင်ငွေ</span>
         <span class="net-pos">+ ${formatMMK(s.totalDeliveryRevenue)}</span>
+      </div>` : ''}
+      ${s.totalRetainedDeposits > 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>(+) Return စရံသိမ်းငွေ (${s.retainedDepositCount} ခု)</span>
+        <span class="net-pos">+ ${formatMMK(s.totalRetainedDeposits)}</span>
       </div>` : ''}
       <div class="rpt-pnl-row is-divider">
         <span>အသားတင် ဝင်ငွေ (Net Revenue)</span>
@@ -457,7 +485,7 @@
         <strong class="${s.netProfit >= 0 ? 'net-pos' : 'net-neg'}">${formatMMK(s.netProfit)}</strong>
       </div>
       <div class="rpt-pnl-footnote">
-        ပို့ဆောင်ခ ကောက်ခံမှု: ${formatMMK(s.totalDeliveryCharged)} · Refund စုစုပေါင်း: ${formatMMK(s.refundedTotal)}
+        ပို့ဆောင်ခ ကောက်ခံမှု: ${formatMMK(s.totalDeliveryCharged)} · Return: ${s.returnedCount} ခု · Refund စုစုပေါင်း: ${formatMMK(s.refundedTotal)}
       </div>
     `;
 
@@ -540,6 +568,11 @@
         <span>Return ပါဆယ် Deli ပို့ခအရှုံး (${s.returnedDeliCount} ပါဆယ်)</span>
         <strong class="${s.returnedDeliLoss > 0 ? 'net-neg' : ''}">${formatMMK(s.returnedDeliLoss)}</strong>
       </div>
+      ${s.totalRetainedDeposits > 0 ? `
+      <div class="rpt-pnl-row is-sub">
+        <span>Return စရံသိမ်းငွေ (${s.retainedDepositCount} ခု)</span>
+        <strong class="net-pos">+ ${formatMMK(s.totalRetainedDeposits)}</strong>
+      </div>` : ''}
     `;
 
     // 5. Top 10 Products
@@ -583,6 +616,7 @@
       ['P&L', 'Discounts', -s.totalDiscount, ''],
       ['P&L', 'Extra Charges', s.totalExtraCharges, ''],
       ['P&L', 'Own Car / Net Delivery Income', s.totalDeliveryRevenue, ''],
+      ['P&L', 'Retained Return Deposits', s.totalRetainedDeposits, `${s.retainedDepositCount} orders`],
       ['P&L', 'Net Total Revenue', s.totalRevenue, ''],
       ['P&L', 'Cost of Goods Sold (COGS)', -s.totalCogs, ''],
       ['P&L', 'Delivery Fee Subsidy', -s.totalDeliverySubsidy, ''],

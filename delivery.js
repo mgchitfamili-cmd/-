@@ -398,8 +398,13 @@
         ? `Deli ခ ${formatShortMMK(d.deliFee)} ✎`
         : ((d.carrier || '').includes('ကိုယ်ပိုင်') ? 'ကိုယ်ပိုင် (0) ✎' : '+ Deli ခ');
 
+      const retainedTagHtml = (d.status === 'returned' && (Number(d.retainedDeposit) || 0) > 0)
+        ? `<div class="deli-retained-tag">စရံသိမ်း +${formatShortMMK(d.retainedDeposit)}</div>`
+        : '';
+
       const codAndFeeHtml = `
         ${codLineHtml}
+        ${retainedTagHtml}
         <div class="deli-fee-edit-wrap">
           <button type="button" class="deli-track-btn ${d.deliFee > 0 ? 'has-track' : ''}" data-deli-action="edit-fee" title="Deli တကယ်ကျပို့ခ ပြင်ရန်">${feeBtnLabel}</button>
         </div>
@@ -558,12 +563,25 @@
     }
   }
 
+  function cleanDepositMethod(raw) {
+    const cleaned = String(raw || '')
+      .replace(/\s*\+\s*COD$/i, '')
+      .replace(/\s*\(Paid\)$/i, '')
+      .trim();
+    if (!cleaned || /^Cash on Delivery$/i.test(cleaned) || /^COD$/i.test(cleaned) || /^Credit$/i.test(cleaned)) {
+      return 'Cash';
+    }
+    return cleaned;
+  }
+
   async function syncReturnTransition(delivery, prevStatus, nextStatus) {
     const result = {
       stockRestored: Boolean(delivery.stockRestored),
       items: Array.isArray(delivery.items) ? delivery.items : [],
+      retainedDeposit: Math.max(0, Number(delivery.retainedDeposit) || 0),
+      retainedDepositMethod: '',
       reDeducted: false,
-      orderMarkedRefunded: false,
+      orderMarkedReturned: false,
       orderRestored: false
     };
     if (!delivery || prevStatus === nextStatus) return result;
@@ -584,7 +602,7 @@
       if (alreadyRestored) {
         result.stockRestored = true;
       } else if (itemsToRestore.length) {
-        const yes = confirm(`"${delivery.orderId || delivery.id}" ကို Return ဖြစ်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?\n(Cancel နှိပ်ပါက အော်ဒါကို Refunded ပြောင်းပေးမည်ဖြစ်ပြီး စတော့ပြန်မပေါင်းပါ)`);
+        const yes = confirm(`"${delivery.orderId || delivery.id}" ကို Return ဖြစ်လို့ ပစ္စည်းလက်ကျန် ပြန်ပေါင်းထည့်မလား?\n(Cancel နှိပ်ပါက အော်ဒါကို Return ဖြစ် ပြောင်းပေးမည်ဖြစ်ပြီး စတော့ပြန်မပေါင်းပါ)`);
         if (yes) {
           await ProductStore.restoreStock(itemsToRestore);
           result.stockRestored = true;
@@ -593,12 +611,39 @@
         }
       }
 
-      // Always mark linked Order as refunded on Return (even if damaged goods are not restocked)
-      if (linkedOrder && window.OrderStore) {
-        if (linkedOrder.status !== 'refunded' || Boolean(linkedOrder.stockRestored) !== result.stockRestored) {
-          await OrderStore.updateStatus(linkedOrder.id, 'refunded', { stockRestored: result.stockRestored });
-          result.orderMarkedRefunded = true;
+      // Check prepaid deposit (စရံ): ask whether shop keeps it (non-refundable) or refunds it
+      const depositAmt = Math.max(0, Number(linkedOrder ? linkedOrder.paidNow : delivery.paidNow) || 0);
+      if (depositAmt > 0) {
+        const depMethod = cleanDepositMethod(
+          (linkedOrder && (linkedOrder.retainedDepositMethod || linkedOrder.paidMethod || linkedOrder.paymentMethod)) ||
+          delivery.paidMethod ||
+          'Cash'
+        );
+        const keepDeposit = confirm(
+          `"${delivery.orderId || delivery.id}" တွင် ကြိုရှင်းစရံ ${formatShortMMK(depositAmt)} MMK (${depMethod}) ပါဝင်ပါသည်။\n\n` +
+          `• OK = စရံငွေကို ပြန်မအမ်းဘဲ ဆိုင်ဝင်ငွေအဖြစ် သိမ်းထားမည်\n` +
+          `• Cancel = စရံငွေကို ဝယ်သူထံ ပြန်အမ်းမည် (0 MMK)`
+        );
+        if (keepDeposit) {
+          result.retainedDeposit = depositAmt;
+          result.retainedDepositMethod = depMethod;
+        } else {
+          result.retainedDeposit = 0;
+          result.retainedDepositMethod = '';
         }
+      } else {
+        result.retainedDeposit = 0;
+        result.retainedDepositMethod = '';
+      }
+
+      // Always mark linked Order as 'returned' (separate from full Refund)
+      if (linkedOrder && window.OrderStore) {
+        await OrderStore.updateStatus(linkedOrder.id, 'returned', {
+          stockRestored: result.stockRestored,
+          retainedDeposit: result.retainedDeposit,
+          retainedDepositMethod: result.retainedDepositMethod
+        });
+        result.orderMarkedReturned = true;
       }
       return result;
     }
@@ -617,13 +662,17 @@
         result.reDeducted = true;
       }
       result.stockRestored = false;
+      result.retainedDeposit = 0;
+      result.retainedDepositMethod = '';
 
-      if (linkedOrder && window.OrderStore && linkedOrder.status === 'refunded') {
+      if (linkedOrder && window.OrderStore && (linkedOrder.status === 'returned' || linkedOrder.status === 'refunded')) {
         const restoredStatus = (linkedOrder.paymentMethod === 'Credit' && linkedOrder.paymentStatus !== 'paid')
           ? 'pending'
           : 'completed';
         await OrderStore.updateStatus(linkedOrder.id, restoredStatus, {
           stockRestored: false,
+          retainedDeposit: 0,
+          retainedDepositMethod: '',
           items: baseItems
         });
         result.orderRestored = true;
@@ -650,6 +699,7 @@
       const patch = {
         status: nextStatus,
         stockRestored: sync.stockRestored,
+        retainedDeposit: nextStatus === 'returned' ? sync.retainedDeposit : 0,
         items: sync.items
       };
       if (nextStatus === 'returned') {
@@ -666,9 +716,10 @@
       if (sync.reDeducted) {
         showToast(`"${STATUS_META[nextStatus]?.text || nextStatus}" ပြန်ပြောင်းပြီး စတော့ပြန်နှုတ်ကာ အော်ဒါပြန်ဖွင့်ပြီးပါပြီ`);
       } else if (nextStatus === 'returned') {
+        const depTxt = sync.retainedDeposit > 0 ? ` · စရံ ${formatShortMMK(sync.retainedDeposit)} သိမ်းပြီး` : '';
         showToast(sync.stockRestored
-          ? 'Return ပြောင်းပြီး စတော့ပြန်ပေါင်းကာ အော်ဒါ Refunded မှတ်ပြီးပါပြီ'
-          : 'Return ပြောင်းပြီး အော်ဒါ Refunded မှတ်ပြီးပါပြီ (စတော့ပြန်မပေါင်းပါ)');
+          ? `Return ပြောင်းပြီး စတော့ပြန်ပေါင်းပြီးပါပြီ${depTxt}`
+          : `Return ပြောင်းပြီးပါပြီ (စတော့ပြန်မပေါင်းပါ)${depTxt}`);
       } else {
         showToast(`အခြေအနေ "${STATUS_META[nextStatus]?.text || nextStatus}" ပြောင်းပြီးပါပြီ`);
       }
@@ -1013,6 +1064,7 @@
       try {
         const sync = await syncReturnTransition(prev, prev.status, payload.status);
         payload.stockRestored = sync.stockRestored;
+        payload.retainedDeposit = payload.status === 'returned' ? sync.retainedDeposit : 0;
         payload.items = sync.items;
         if (prev.status !== 'returned' && payload.status === 'returned') {
           payload.settled = actualFeeVal === 0;
