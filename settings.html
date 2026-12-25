@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=64" />
-  <script src="sidebar.js?v=64" defer></script>
-  <script src="store.js?v=64" defer></script>
-  <script src="printer.js?v=64" defer></script>
-  <script src="settings.js?v=64" defer></script>
+  <link rel="stylesheet" href="style.css?v=65" />
+  <script src="sidebar.js?v=65" defer></script>
+  <script src="store.js?v=65" defer></script>
+  <script src="printer.js?v=65" defer></script>
+  <script src="settings.js?v=65" defer></script>
 </head>
 <body data-page="settings">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -259,6 +259,17 @@
                 <button type="button" class="segment-btn" data-copies="2">2 စောင်</button>
               </div>
             </div>
+          </div>
+
+          <!-- Bluetooth Print Speed -->
+          <div class="form-group">
+            <label>Bluetooth Print အမြန်နှုန်း</label>
+            <div class="segment-control segment-3" id="btSpeedSegment">
+              <button type="button" class="segment-btn" data-bt-speed="fast">အမြန်ဆုံး</button>
+              <button type="button" class="segment-btn active" data-bt-speed="normal">ပုံမှန် (မြန်)</button>
+              <button type="button" class="segment-btn" data-bt-speed="safe">စိတ်ချရ</button>
+            </div>
+            <div class="field-hint">စက္ကူထွက်မြန်လိုပါက "အမြန်ဆုံး" ရွေးပါ — စာကြောင်းပြတ်/မမှန်ဖြစ်မှသာ "စိတ်ချရ" သို့ ပြန်လျှော့ပါ</div>
           </div>
 
           <!-- Auto Print Toggle -->

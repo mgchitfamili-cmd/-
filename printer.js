@@ -55,6 +55,7 @@
       savedPrinters: [],
       autoPrint: false,
       printCopies: 1,
+      btPrintSpeed: 'normal',
       receiptPromptEveryTime: true,
       deliPrinterType: '',
       deliPrinterName: '',
@@ -346,7 +347,7 @@
       try {
         const svc = await server.getPrimaryService(svcUuid);
         const chars = await svc.getCharacteristics();
-        const found = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
+        const found = chars.find(c => c.properties.writeWithoutResponse) || chars.find(c => c.properties.write);
         if (found) {
           writableChar = found;
           break;
@@ -361,7 +362,7 @@
         const services = await server.getPrimaryServices();
         for (const svc of services) {
           const chars = await svc.getCharacteristics();
-          const found = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
+          const found = chars.find(c => c.properties.writeWithoutResponse) || chars.find(c => c.properties.write);
           if (found) {
             writableChar = found;
             break;
@@ -1144,42 +1145,109 @@
     const ctx = canvas.getContext('2d');
     const imgData = ctx.getImageData(0, 0, w, h).data;
 
-    const header = [
-      0x1b, 0x40,
-      0x1d, 0x76, 0x30, 0x00,
-      bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
-      h & 0xff, (h >> 8) & 0xff
-    ];
-    const footer = [
-      0x1b, 0x64, 0x04,       // Feed 4 lines
-      0x1d, 0x56, 0x42, 0x00  // Partial cut (safely ignored if printer has no cutter)
-    ];
+    // 1. Convert canvas to 1-bit monochrome rows & record which rows actually contain ink
+    const rawRows = new Uint8Array(bytesPerRow * h);
+    const hasInk = new Uint8Array(h);
+    let firstInkRow = -1;
+    let lastInkRow = -1;
 
-    const out = new Uint8Array(header.length + bytesPerRow * h + footer.length);
-    out.set(header, 0);
-
-    let offset = header.length;
     for (let y = 0; y < h; y++) {
+      const rowBase = y * bytesPerRow;
+      let rowDirty = 0;
       for (let xb = 0; xb < bytesPerRow; xb++) {
         let byte = 0;
+        const xBase = xb * 8;
         for (let bit = 0; bit < 8; bit++) {
-          const x = xb * 8 + bit;
+          const x = xBase + bit;
           if (x < w) {
             const p = (y * w + x) * 4;
             const alpha = imgData[p + 3];
-            const lum = alpha < 60
-              ? 255
-              : (0.299 * imgData[p] + 0.587 * imgData[p + 1] + 0.114 * imgData[p + 2]);
-            if (lum < 165) {
-              byte |= (0x80 >> bit);
+            if (alpha >= 60) {
+              const lum = 0.299 * imgData[p] + 0.587 * imgData[p + 1] + 0.114 * imgData[p + 2];
+              if (lum < 165) {
+                byte |= (0x80 >> bit);
+              }
             }
           }
         }
-        out[offset++] = byte;
+        if (byte) {
+          rawRows[rowBase + xb] = byte;
+          rowDirty = 1;
+        }
+      }
+      if (rowDirty) {
+        hasInk[y] = 1;
+        if (firstInkRow === -1) firstInkRow = y;
+        lastInkRow = y;
       }
     }
 
-    out.set(footer, offset);
+    const parts = [new Uint8Array([0x1b, 0x40])]; // ESC @ Initialize
+
+    // 2. Skip empty margins & large blank gaps (>= 8 rows) with 3-byte ESC J fast paper feed
+    //    and send inked regions in compact GS v 0 bands (max 128 rows) so paper feeds smoothly
+    if (firstInkRow !== -1) {
+      const MIN_BLANK_SKIP = 8;
+      const MAX_BAND_ROWS = 128;
+      let y = firstInkRow;
+
+      while (y <= lastInkRow) {
+        // Count blank rows starting at y
+        let blankCount = 0;
+        while (y + blankCount <= lastInkRow && !hasInk[y + blankCount]) {
+          blankCount++;
+        }
+        if (blankCount >= MIN_BLANK_SKIP) {
+          let rem = blankCount;
+          while (rem > 0) {
+            const step = Math.min(255, rem);
+            parts.push(new Uint8Array([0x1b, 0x4a, step])); // ESC J n: fast feed n dots
+            rem -= step;
+          }
+          y += blankCount;
+          continue;
+        }
+
+        // Build an inked band (stops before a blank gap >= MIN_BLANK_SKIP or at MAX_BAND_ROWS)
+        const bandStart = y;
+        let bandEnd = y;
+        let scan = y;
+
+        while (scan <= lastInkRow && (scan - bandStart) < MAX_BAND_ROWS) {
+          if (hasInk[scan]) {
+            bandEnd = scan;
+            scan++;
+          } else {
+            let gap = 0;
+            while (scan + gap <= lastInkRow && !hasInk[scan + gap]) gap++;
+            if (gap >= MIN_BLANK_SKIP) break;
+            if ((scan + gap - bandStart) > MAX_BAND_ROWS) break;
+            scan += gap;
+          }
+        }
+
+        const bandRows = bandEnd - bandStart + 1;
+        const bandHeader = new Uint8Array([
+          0x1d, 0x76, 0x30, 0x00,
+          bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
+          bandRows & 0xff, (bandRows >> 8) & 0xff
+        ]);
+        parts.push(bandHeader);
+        parts.push(rawRows.subarray(bandStart * bytesPerRow, (bandEnd + 1) * bytesPerRow));
+        y = bandEnd + 1;
+      }
+    }
+
+    // 3. Feed 4 lines + partial cut (safely ignored if printer has no cutter)
+    parts.push(new Uint8Array([0x1b, 0x64, 0x04, 0x1d, 0x56, 0x42, 0x00]));
+
+    const totalLen = parts.reduce((sum, arr) => sum + arr.length, 0);
+    const out = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const arr of parts) {
+      out.set(arr, offset);
+      offset += arr.length;
+    }
     return out;
   }
 
@@ -1192,16 +1260,54 @@
     if (!entry || !isEntryConnected(entry)) return false;
 
     if (entry.type === 'bluetooth') {
-      const chunkSize = 100;
-      const useNoResp = Boolean(entry.btChar.properties.writeWithoutResponse);
-      for (let i = 0; i < bytes.length; i += chunkSize) {
+      const s = getSettings();
+      const speed = s.btPrintSpeed || 'normal';
+      const profile = speed === 'fast'
+        ? { maxChunk: 244, noRespDelay: 2, respDelay: 0, pauseBytes: 6144, pauseMs: 10 }
+        : (speed === 'safe'
+          ? { maxChunk: 100, noRespDelay: 14, respDelay: 4, pauseBytes: 3072, pauseMs: 24 }
+          : { maxChunk: 200, noRespDelay: 5, respDelay: 0, pauseBytes: 4096, pauseMs: 16 });
+
+      const fallbacks = [profile.maxChunk, 180, 120, 64, 20].filter((v, idx, arr) => v <= profile.maxChunk && arr.indexOf(v) === idx);
+      let chunkSize = (entry.negotiatedChunk && entry.negotiatedChunk <= profile.maxChunk)
+        ? entry.negotiatedChunk
+        : fallbacks[0];
+
+      const useNoResp = Boolean(
+        entry.btChar.properties.writeWithoutResponse &&
+        typeof entry.btChar.writeValueWithoutResponse === 'function'
+      );
+      const delayMs = useNoResp ? profile.noRespDelay : profile.respDelay;
+
+      let i = 0;
+      let sincePause = 0;
+      while (i < bytes.length) {
         const chunk = bytes.slice(i, i + chunkSize);
-        if (useNoResp && typeof entry.btChar.writeValueWithoutResponse === 'function') {
-          await entry.btChar.writeValueWithoutResponse(chunk);
-        } else {
-          await entry.btChar.writeValue(chunk);
+        try {
+          if (useNoResp) {
+            await entry.btChar.writeValueWithoutResponse(chunk);
+          } else {
+            await entry.btChar.writeValue(chunk);
+          }
+          entry.negotiatedChunk = chunkSize;
+          i += chunk.length;
+          sincePause += chunk.length;
+
+          if (delayMs > 0) await sleep(delayMs);
+          if (useNoResp && sincePause >= profile.pauseBytes) {
+            sincePause = 0;
+            await sleep(profile.pauseMs);
+          }
+        } catch (err) {
+          // Auto step-down chunk size if printer MTU rejects larger packets
+          const nextSmaller = fallbacks.find(sz => sz < chunkSize);
+          if (nextSmaller && err && err.name !== 'NetworkError') {
+            chunkSize = nextSmaller;
+            entry.negotiatedChunk = chunkSize;
+            continue;
+          }
+          throw err;
         }
-        await sleep(18);
       }
       return true;
     }

@@ -102,6 +102,7 @@
     selectDeliPrinter: document.getElementById('selectDeliPrinter'),
     paperSizeSegment: document.getElementById('paperSizeSegment'),
     printCopiesSegment: document.getElementById('printCopiesSegment'),
+    btSpeedSegment: document.getElementById('btSpeedSegment'),
     toggleAutoPrint: document.getElementById('toggleAutoPrint'),
     toggleReceiptPrompt: document.getElementById('toggleReceiptPrompt'),
     deliPrinterStatusPill: document.getElementById('deliPrinterStatusPill'),
@@ -408,6 +409,10 @@
     });
     els.printCopiesSegment?.querySelectorAll('.segment-btn').forEach(btn => {
       btn.classList.toggle('active', Number(btn.dataset.copies) === activePrintCopies);
+    });
+    const activeBtSpeed = currentSettings.btPrintSpeed || 'normal';
+    els.btSpeedSegment?.querySelectorAll('.segment-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.btSpeed === activeBtSpeed);
     });
     if (els.toggleAutoPrint) {
       els.toggleAutoPrint.checked = Boolean(currentSettings.autoPrint);
@@ -875,6 +880,16 @@
       currentSettings = await SettingsStore.save({ printCopies: activePrintCopies });
       syncPrinterUI();
       showToast(`Print စောင်ရေ ${activePrintCopies} စောင် သတ်မှတ်ပြီးပါပြီ`);
+    });
+
+    els.btSpeedSegment?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.segment-btn');
+      if (!btn) return;
+      const nextSpeed = ['fast', 'normal', 'safe'].includes(btn.dataset.btSpeed) ? btn.dataset.btSpeed : 'normal';
+      currentSettings = await SettingsStore.save({ btPrintSpeed: nextSpeed });
+      syncPrinterUI();
+      const lbl = { fast: 'အမြန်ဆုံး', normal: 'ပုံမှန် (မြန်)', safe: 'စိတ်ချရ' };
+      showToast(`Bluetooth Print အမြန်နှုန်း "${lbl[nextSpeed]}" ပြောင်းပြီးပါပြီ`);
     });
 
     els.toggleAutoPrint?.addEventListener('change', async () => {
