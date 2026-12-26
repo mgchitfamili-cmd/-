@@ -52,6 +52,7 @@
     btnClearExpiry: document.getElementById('btnClearExpiry'),
     prodImageFile: document.getElementById('prodImageFile'),
     imagePreview: document.getElementById('imagePreview'),
+    prodImgHint: document.getElementById('prodImgHint'),
     btnClearImage: document.getElementById('btnClearImage'),
 
     simpleProductSection: document.getElementById('simpleProductSection'),
@@ -335,9 +336,9 @@
         <input type="text" class="form-control v-label" placeholder="အထုပ်အမည် (ဥပမာ- 500 တန်ထုပ် / 10 သားထုပ်)" value="${escapeHtml(v.label || '')}" />
         <button type="button" class="tier-remove-btn v-remove-btn" title="ဖယ်ရှားရန်">&times;</button>
       </div>
-      <div class="barcode-row mt-8">
+      <div class="barcode-row prod-barcode-row mt-8">
         <input type="text" class="barcode-input barcode-input-sm v-barcode" placeholder="အထုပ်ခွဲ ဘားကုဒ်" value="${escapeHtml(v.barcode || '')}" />
-        <button type="button" class="btn-generate btn-generate-sm v-gen-barcode">ဖန်တီးရန်</button>
+        <button type="button" class="btn-generate btn-generate-sm prod-gen-btn v-gen-barcode">ဖန်တီး</button>
       </div>
       <div class="variant-grid-3 mt-8">
         <div>
@@ -393,6 +394,20 @@
       }, idx));
     });
     return list;
+  }
+
+  function syncImagePreviewUI() {
+    if (pendingImageBase64) {
+      els.imagePreview.innerHTML = `<img src="${pendingImageBase64}" alt="preview" />`;
+      els.imagePreview.classList.add('has-img');
+      els.btnClearImage?.classList.remove('hidden');
+      if (els.prodImgHint) els.prodImgHint.textContent = 'ပုံထည့်ပြီးပါပြီ (ပြောင်းလိုပါက ပုံရွေးရန် နှိပ်ပါ)';
+    } else {
+      els.imagePreview.innerHTML = 'ပုံမရှိ';
+      els.imagePreview.classList.remove('has-img');
+      els.btnClearImage?.classList.add('hidden');
+      if (els.prodImgHint) els.prodImgHint.textContent = 'ပုံထည့်ထားပါက POS တွင် ရွေးရပိုမြန်ပါသည်';
+    }
   }
 
   function updateExpiryDisplay() {
@@ -652,7 +667,8 @@
     renderTierRows([]);
     els.variantEditorList.innerHTML = '';
     pendingImageBase64 = '';
-    els.imagePreview.innerHTML = 'ပုံမရှိ';
+    els.prodImageFile.value = '';
+    syncImagePreviewUI();
     openModal('productModal');
   }
 
@@ -777,7 +793,7 @@
     }
 
     pendingImageBase64 = item.image || '';
-    els.imagePreview.innerHTML = pendingImageBase64 ? `<img src="${pendingImageBase64}" alt="" />` : 'ပုံမရှိ';
+    syncImagePreviewUI();
     els.prodImageFile.value = '';
     openModal('productModal');
   }
@@ -1209,7 +1225,7 @@
           const sy = (img.height - minSide) / 2;
           ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
           pendingImageBase64 = canvas.toDataURL('image/jpeg', 0.8);
-          els.imagePreview.innerHTML = `<img src="${pendingImageBase64}" alt="preview" />`;
+          syncImagePreviewUI();
         };
         img.src = ev.target.result;
       };
@@ -1219,7 +1235,7 @@
     els.btnClearImage.addEventListener('click', () => {
       pendingImageBase64 = '';
       els.prodImageFile.value = '';
-      els.imagePreview.innerHTML = 'ပုံမရှိ';
+      syncImagePreviewUI();
     });
 
     // Form Submit

@@ -11577,3 +11577,521 @@ body.theme-dark .orders-filter-summary {
     width: 100%;
   }
 }
+
+/* =========================================================
+   59. ADD / EDIT PRODUCT MODAL (#productModal) UI REDESIGN
+   Cohesive borderless cards, unmistakable buttons, zero overflow,
+   unified input corners & perfect baseline alignment (Light & Dark)
+   ========================================================= */
+#productModal .prod-modal-box,
+body.theme-dark #productModal .prod-modal-box {
+  max-width: 520px;
+  border: none;
+  border-radius: 26px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+body.theme-dark #productModal .prod-modal-box {
+  box-shadow: 0 28px 66px rgba(0, 0, 0, 0.65);
+}
+
+#productModal .prod-modal-header {
+  border-bottom: none;
+  padding: 16px 18px 8px;
+}
+
+#productModal .prod-modal-body {
+  padding: 6px 16px 14px;
+}
+
+.prod-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 1. Product Image Uploader Card */
+.prod-image-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 18px;
+  border: none;
+  background: var(--theme-soft);
+}
+
+body.theme-dark .prod-image-card {
+  background: var(--bg-input-soft);
+}
+
+#productModal .prod-img-preview,
+body.theme-dark #productModal .prod-img-preview {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--border-strong);
+  background: #ffffff;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+body.theme-dark #productModal .prod-img-preview {
+  background: var(--bg-card);
+  border-color: var(--border-strong);
+}
+
+#productModal .prod-img-preview.has-img,
+body.theme-dark #productModal .prod-img-preview.has-img {
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+.prod-img-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.prod-img-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.prod-img-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.prod-img-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.prod-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease;
+}
+
+.prod-action-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.prod-action-btn:active {
+  transform: scale(0.95);
+}
+
+.prod-action-btn.is-primary {
+  background: var(--theme-btn);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+}
+
+.prod-action-btn.is-primary:hover {
+  background: var(--theme-btn-hover);
+}
+
+.prod-action-btn.is-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.prod-action-btn.is-danger:hover {
+  background: #fecaca;
+}
+
+body.theme-dark .prod-action-btn.is-danger {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+body.theme-dark .prod-action-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.32);
+}
+
+/* 2. Product Type Segmented Control — Clear Solid Active Button */
+#productModal .prod-type-segment,
+body.theme-dark #productModal .prod-type-segment {
+  border: none;
+  border-radius: 15px;
+  padding: 4px;
+  gap: 5px;
+  background: var(--theme-soft);
+}
+
+body.theme-dark #productModal .prod-type-segment {
+  background: var(--bg-input-soft);
+}
+
+#productModal .prod-type-segment .segment-btn {
+  height: 40px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+#productModal .prod-type-segment .segment-btn.active,
+body.theme-dark #productModal .prod-type-segment .segment-btn.active {
+  background: var(--theme-btn);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+/* 3. Unified Inputs, Labels & Baseline Alignment inside #productModal */
+#productModal .form-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#productModal .form-group > label,
+#productModal .mini-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-body);
+  margin-bottom: 5px;
+  line-height: 1.3;
+}
+
+#productModal .form-control,
+#productModal .barcode-input,
+#productModal .tier-input,
+#productModal .prod-date-box {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 13px;
+  border: none;
+  background: var(--bg-input-soft);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  transition: box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+#productModal .form-control:focus,
+#productModal .barcode-input:focus,
+#productModal .tier-input:focus,
+#productModal .prod-date-box:focus-within {
+  outline: none;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--theme-btn);
+}
+
+body.theme-dark #productModal .form-control,
+body.theme-dark #productModal .barcode-input,
+body.theme-dark #productModal .tier-input,
+body.theme-dark #productModal .prod-date-box {
+  background: var(--bg-input-soft);
+  color: var(--text-primary);
+  border: none;
+}
+
+body.theme-dark #productModal .form-control:focus,
+body.theme-dark #productModal .barcode-input:focus,
+body.theme-dark #productModal .tier-input:focus,
+body.theme-dark #productModal .prod-date-box:focus-within {
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 2px var(--theme-primary);
+}
+
+/* Responsive 2-column row (Stacks cleanly on narrow phones so nothing clips) */
+.prod-row-responsive {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+@media (max-width: 480px) {
+  .prod-row-responsive {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.prod-row-aligned {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+/* 4. Borderless Tinted Section Cards (Barcode/Stock, Pricing, Variants) */
+.prod-section-card {
+  padding: 14px;
+  border-radius: 18px;
+  border: none;
+  background: var(--theme-soft);
+}
+
+body.theme-dark .prod-section-card {
+  background: var(--bg-input-soft);
+}
+
+.prod-section-card .section-box-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--theme-primary);
+  margin-bottom: 10px;
+}
+
+/* Crisp elevated white/card inputs inside tinted section cards */
+#productModal .prod-section-card .form-control,
+#productModal .prod-section-card .barcode-input,
+#productModal .prod-section-card .tier-input {
+  background: #ffffff;
+}
+
+body.theme-dark #productModal .prod-section-card .form-control,
+body.theme-dark #productModal .prod-section-card .barcode-input,
+body.theme-dark #productModal .prod-section-card .tier-input {
+  background: var(--bg-card);
+}
+
+/* 5. Barcode Row — Zero Overflow + Clear Solid Theme Button */
+#productModal .prod-barcode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+#productModal .prod-barcode-row .barcode-input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#productModal .prod-gen-btn,
+body.theme-dark #productModal .prod-gen-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 44px;
+  padding: 0 14px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 13px;
+  background: var(--theme-btn);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+#productModal .prod-gen-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+#productModal .prod-gen-btn:hover,
+body.theme-dark #productModal .prod-gen-btn:hover {
+  background: var(--theme-btn-hover);
+}
+
+#productModal .prod-gen-btn:active {
+  transform: scale(0.95);
+}
+
+#productModal .prod-gen-btn.btn-generate-sm {
+  height: 40px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* 6. Inline Add Buttons (+ အဆင့်ထည့် / + အထုပ်ခွဲထည့်) — Clearly Clickable */
+.prod-tier-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+body.theme-dark .prod-tier-section {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.prod-inline-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--theme-btn);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.prod-inline-add-btn:hover {
+  background: var(--theme-btn-hover);
+}
+
+.prod-inline-add-btn:active {
+  transform: scale(0.95);
+}
+
+/* Tier & Variant Remove × Buttons -> Matching Coral Circle */
+#productModal .tier-remove-btn,
+body.theme-dark #productModal .tier-remove-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #ef9f98;
+  color: #8f0b07;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(239, 159, 152, 0.34);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+#productModal .tier-remove-btn:active {
+  transform: scale(0.9);
+}
+
+#productModal .tier-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+#productModal .tier-empty {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body.theme-dark #productModal .tier-empty {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* 7. Variant Cards inside #productModal */
+#productModal .variant-card,
+body.theme-dark #productModal .variant-card {
+  border: none;
+  border-radius: 16px;
+  padding: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+body.theme-dark #productModal .variant-card {
+  background: var(--bg-card);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+}
+
+#productModal .variant-card .form-control,
+#productModal .variant-card .barcode-input,
+#productModal .variant-card .tier-input {
+  height: 40px;
+  font-size: 13.5px;
+  background: var(--bg-input-soft);
+}
+
+body.theme-dark #productModal .variant-card .form-control,
+body.theme-dark #productModal .variant-card .barcode-input,
+body.theme-dark #productModal .variant-card .tier-input {
+  background: var(--bg-input-soft);
+}
+
+#productModal .variant-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+#productModal .variant-card .form-row-2 {
+  align-items: end;
+  gap: 8px;
+}
+
+/* 8. Modal Footer — Clean Weighted 2-Column Borderless Buttons */
+#productModal .modal-footer.prod-modal-footer {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.9fr) minmax(0, 1.85fr);
+  gap: 8px;
+  padding: 8px 16px 16px;
+  border-top: none;
+}
+
+#productModal .prod-footer-cancel,
+body.theme-dark #productModal .prod-footer-cancel {
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  background: var(--bg-input-soft);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  justify-content: center;
+}
+
+body.theme-dark #productModal .prod-footer-cancel {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#productModal .prod-footer-save,
+body.theme-dark #productModal .prod-footer-save {
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  background: var(--theme-btn);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.20);
+}
+
+#productModal .prod-footer-save:hover,
+body.theme-dark #productModal .prod-footer-save:hover {
+  background: var(--theme-btn-hover);
+}
