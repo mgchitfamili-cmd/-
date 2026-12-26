@@ -12095,3 +12095,129 @@ body.theme-dark #productModal .prod-footer-save {
 body.theme-dark #productModal .prod-footer-save:hover {
   background: var(--theme-btn-hover);
 }
+
+/* =========================================================
+   60. TABLE HEADER COLOR TINT & CLEAR PAGINATION BUTTONS
+       Applies cleanly to all tables (Products, Orders, Delivery,
+       Customers, Expenses, Purchases, Suppliers, Dashboard, etc.)
+   ========================================================= */
+
+/* 1. Distinct Table Header Row (Light & Dark — Soft Green & Soft Blue) */
+thead th {
+  background: var(--theme-soft);
+  color: var(--theme-primary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 13px var(--card-padding);
+  border-bottom: 1px solid var(--border-color);
+}
+
+html[data-color-theme="green"] body.theme-dark thead th,
+body.theme-dark thead th {
+  background: #1d352a;
+  color: #a9dbb8;
+  border-bottom-color: rgba(141, 185, 154, 0.22);
+}
+
+html[data-color-theme="blue"] body.theme-dark thead th {
+  background: #1c3445;
+  color: #9dd4e8;
+  border-bottom-color: rgba(121, 184, 205, 0.22);
+}
+
+/* 2. Pagination Prev / Next Buttons — Unmistakable Tactile Buttons */
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pagination-controls .page-info {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pagination-controls .pill-btn,
+body.theme-dark .pagination-controls .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 38px;
+  min-width: 84px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 12px;
+  background: var(--theme-btn);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pagination-controls .pill-btn:first-of-type::before {
+  content: '‹';
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  margin-top: -1px;
+}
+
+.pagination-controls .pill-btn:last-of-type::after {
+  content: '›';
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  margin-top: -1px;
+}
+
+.pagination-controls .pill-btn:hover:not(:disabled),
+body.theme-dark .pagination-controls .pill-btn:hover:not(:disabled) {
+  background: var(--theme-btn-hover);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+.pagination-controls .pill-btn:active:not(:disabled),
+body.theme-dark .pagination-controls .pill-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pagination-controls .pill-btn:disabled {
+  background: var(--theme-soft);
+  color: var(--text-muted);
+  opacity: 0.8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+body.theme-dark .pagination-controls .pill-btn:disabled {
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.52);
+  opacity: 1;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .table-footer {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .pagination-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media print {
+  thead th {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+  }
+}
