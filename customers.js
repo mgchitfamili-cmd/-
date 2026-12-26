@@ -18,6 +18,10 @@
     kpiPending: document.getElementById('kpiCustPending'),
     kpiBirthdays: document.getElementById('kpiCustBirthdays'),
 
+    filterCard: document.getElementById('custFilterCard'),
+    btnToggleFilter: document.getElementById('btnToggleCustFilter'),
+    filterSummary: document.getElementById('custFilterSummary'),
+
     btnAddCustomer: document.getElementById('btnAddCustomer'),
     searchInput: document.getElementById('custSearchInput'),
     btnExportCsv: document.getElementById('btnExportCustCsv'),
@@ -173,6 +177,12 @@
     const pageItems = filtered.slice(start, start + ITEMS_PER_PAGE);
 
     els.countText.textContent = `${total} ဖောက်သည်`;
+    if (els.filterSummary) {
+      const qRaw = els.searchInput.value.trim();
+      els.filterSummary.textContent = qRaw
+        ? `"${qRaw}" · ${total} ဦး`
+        : `ဖောက်သည်အားလုံး · ${total} ဦး`;
+    }
     els.pageInfoText.textContent = `စာမျက်နှာ ${currentPage} / ${totalPages}`;
     els.btnPrevPage.disabled = currentPage <= 1;
     els.btnNextPage.disabled = currentPage >= totalPages;
@@ -362,6 +372,11 @@
      ======================================================= */
   function bindEvents() {
     els.btnAddCustomer.addEventListener('click', openAddModal);
+
+    els.btnToggleFilter?.addEventListener('click', () => {
+      const isOpen = els.filterCard.classList.toggle('is-open');
+      els.btnToggleFilter.setAttribute('aria-expanded', String(isOpen));
+    });
     els.searchInput.addEventListener('input', () => { currentPage = 1; render(); });
     els.btnExportCsv.addEventListener('click', exportCustomersCsv);
 

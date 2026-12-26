@@ -13,10 +13,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=74" />
-  <script src="sidebar.js?v=74" defer></script>
-  <script src="store.js?v=74" defer></script>
-  <script src="reports.js?v=74" defer></script>
+  <link rel="stylesheet" href="style.css?v=75" />
+  <script src="sidebar.js?v=75" defer></script>
+  <script src="store.js?v=75" defer></script>
+  <script src="reports.js?v=75" defer></script>
 </head>
 <body data-page="reports">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -59,9 +59,30 @@
     </section>
 
     <div id="reportsContent">
-      <!-- Period & Channel Filter Toolbar -->
-      <section class="card toolbar-card rpt-filter-card">
-        <div class="rpt-filter-top">
+      <!-- Collapsible Period & Channel Filter Bar (Phone, iPad & Desktop) -->
+      <section class="card toolbar-card rpt-filter-card orders-filter-card" id="rptFilterCard">
+        <button type="button" class="orders-filter-toggle" id="btnToggleRptFilter" aria-expanded="false">
+          <div class="orders-filter-toggle-left">
+            <span class="orders-filter-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </span>
+            <div class="orders-filter-toggle-text">
+              <span class="orders-filter-toggle-title">ကာလ / လမ်းကြောင်း စစ်ထုတ်ရန်</span>
+              <span class="orders-filter-summary" id="rptFilterSummary">ဤလ · အရောင်းအားလုံး</span>
+            </div>
+          </div>
+        <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+        </button>
+
+        <div class="orders-filter-stack" id="rptFilterBody">
+          <div class="rpt-filter-top">
           <div class="exp-period-bar" id="rptPeriodBar">
             <button type="button" class="exp-period-btn" data-period="today">ယနေ့</button>
             <button type="button" class="exp-period-btn" data-period="week">ဤအပတ်</button>
@@ -82,6 +103,7 @@
           <input type="date" id="rptStartDate" class="range-date-input" aria-label="စတင်ရက်" />
           <span class="range-sep">–</span>
           <input type="date" id="rptEndDate" class="range-date-input" aria-label="ပြီးဆုံးရက်" />
+        </div>
         </div>
       </section>
 

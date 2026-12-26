@@ -19,6 +19,10 @@
     kpiTotal: document.getElementById('kpiExpTotal'),
     kpiCount: document.getElementById('kpiExpCount'),
 
+    filterCard: document.getElementById('expFilterCard'),
+    btnToggleFilter: document.getElementById('btnToggleExpFilter'),
+    filterSummary: document.getElementById('expFilterSummary'),
+
     btnAdd: document.getElementById('btnAddExpense'),
     periodBar: document.getElementById('expPeriodBar'),
     customRangeBox: document.getElementById('expCustomRange'),
@@ -183,6 +187,19 @@
     const pageItems = filtered.slice(start, start + ITEMS_PER_PAGE);
 
     els.countText.textContent = `${total} မှတ်တမ်း`;
+    if (els.filterSummary) {
+      const pMap = { today: 'ယနေ့', week: 'ဤအပတ်', month: 'ဤလ', year: 'ဤနှစ်', custom: 'စိတ်ကြိုက်' };
+      const parts = [pMap[activePeriod] || 'ဤလ'];
+      if (activePeriod === 'custom' && els.rangeStart?.value && els.rangeEnd?.value) {
+        parts[0] = `${els.rangeStart.value} – ${els.rangeEnd.value}`;
+      }
+      const cat = els.catFilter?.value || 'ALL';
+      if (cat !== 'ALL') parts.push(cat);
+      const qRaw = els.searchInput?.value.trim() || '';
+      if (qRaw) parts.push(`"${qRaw}"`);
+      parts.push(`${total} ကြိမ်`);
+      els.filterSummary.textContent = parts.join(' · ');
+    }
     els.pageInfoText.textContent = `စာမျက်နှာ ${currentPage} / ${totalPages}`;
     els.btnPrevPage.disabled = currentPage <= 1;
     els.btnNextPage.disabled = currentPage >= totalPages;
@@ -320,6 +337,11 @@
      ======================================================= */
   function bindEvents() {
     els.btnAdd.addEventListener('click', openAddModal);
+
+    els.btnToggleFilter?.addEventListener('click', () => {
+      const isOpen = els.filterCard.classList.toggle('is-open');
+      els.btnToggleFilter.setAttribute('aria-expanded', String(isOpen));
+    });
 
     // Period Tabs
     els.periodBar.addEventListener('click', (e) => {

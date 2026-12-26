@@ -13,10 +13,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=74" />
-  <script src="sidebar.js?v=74" defer></script>
-  <script src="store.js?v=74" defer></script>
-  <script src="customers.js?v=74" defer></script>
+  <link rel="stylesheet" href="style.css?v=75" />
+  <script src="sidebar.js?v=75" defer></script>
+  <script src="store.js?v=75" defer></script>
+  <script src="customers.js?v=75" defer></script>
 </head>
 <body data-page="customers">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -106,8 +106,27 @@
     </section>
 
     <!-- Search, CSV & Table Card (Matches Screenshot) -->
-    <section class="card table-card">
-      <div class="cust-toolbar">
+    <section class="card toolbar-card orders-filter-card" id="custFilterCard">
+      <button type="button" class="orders-filter-toggle" id="btnToggleCustFilter" aria-expanded="false">
+        <div class="orders-filter-toggle-left">
+          <span class="orders-filter-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <div class="orders-filter-toggle-text">
+            <span class="orders-filter-toggle-title">ရှာဖွေ / ထုတ်ယူရန်</span>
+            <span class="orders-filter-summary" id="custFilterSummary">ဖောက်သည်အားလုံး</span>
+          </div>
+        </div>
+        <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+
+      <div class="orders-filter-stack" id="custFilterBody">
+        <div class="cust-toolbar">
         <div class="search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
@@ -124,7 +143,10 @@
           <span>CSV ထုတ်ယူရန်</span>
         </button>
       </div>
+      </div>
+    </section>
 
+    <section class="card table-card">
       <div class="table-scroll">
         <table>
           <thead>

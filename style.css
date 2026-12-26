@@ -11469,3 +11469,111 @@ body.theme-dark #paymentModal .pay-modal-cancel {
   border: none;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 }
+
+/* =========================================================
+   58. UNIVERSAL COLLAPSIBLE SEARCH & FILTER BARS
+       Applies cleanly on Phone, iPad (Portrait/Landscape) & Desktop
+       across all 12 data/report pages
+   ========================================================= */
+.orders-filter-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.orders-filter-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color 0.14s ease;
+}
+
+.orders-filter-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.orders-filter-card .orders-filter-stack {
+  display: none;
+  padding: var(--card-padding);
+  border-top: 1px solid var(--border-color);
+}
+
+.orders-filter-card.is-open .orders-filter-stack {
+  display: flex;
+}
+
+.orders-filter-icon {
+  background: var(--theme-soft);
+  color: var(--theme-primary);
+}
+
+.orders-filter-summary {
+  color: var(--theme-primary);
+}
+
+body.theme-dark .orders-filter-toggle:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+body.theme-dark .orders-filter-icon {
+  background: var(--theme-soft);
+  color: var(--theme-primary);
+}
+
+body.theme-dark .orders-filter-summary {
+  color: var(--theme-primary);
+}
+
+/* Remove inner card padding/borders when cust-toolbar / exp-filter-header live inside collapsible drawer */
+.orders-filter-stack .cust-toolbar {
+  padding: 0;
+  border-bottom: none;
+  width: 100%;
+}
+
+.orders-filter-stack .exp-filter-header {
+  padding: 0;
+  border-bottom: none;
+  width: 100%;
+}
+
+/* Products toolbar-grid inside collapsible drawer: clean full-width search + neatly wrapped controls */
+.orders-filter-stack .toolbar-grid {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+}
+
+.orders-filter-stack .toolbar-grid .search-box {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.orders-filter-stack .cust-toolbar .search-box {
+  flex: 1 1 200px !important;
+  width: auto;
+}
+
+.orders-filter-stack .exp-sub-filters .search-box {
+  flex: 1 1 220px !important;
+  width: auto;
+}
+
+@media (max-width: 767px) {
+  .orders-filter-toggle {
+    padding: 12px 14px;
+  }
+
+  .orders-filter-stack .exp-sub-filters .search-box {
+    flex: 0 0 auto !important;
+    width: 100%;
+  }
+}

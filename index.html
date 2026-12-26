@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=74" />
+  <link rel="stylesheet" href="style.css?v=75" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="sidebar.js?v=74" defer></script>
-  <script src="store.js?v=74" defer></script>
-  <script src="products.js?v=74" defer></script>
+  <script src="sidebar.js?v=75" defer></script>
+  <script src="store.js?v=75" defer></script>
+  <script src="products.js?v=75" defer></script>
 </head>
 <body data-page="products">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -36,9 +36,28 @@
       </button>
     </header>
 
-    <!-- Filter & Action Toolbar -->
-    <section class="card toolbar-card">
-      <div class="toolbar-grid">
+    <!-- Collapsible Search & Filter Bar (Phone, iPad & Desktop) -->
+    <section class="card toolbar-card orders-filter-card" id="prodFilterCard">
+      <button type="button" class="orders-filter-toggle" id="btnToggleProdFilter" aria-expanded="false">
+        <div class="orders-filter-toggle-left">
+          <span class="orders-filter-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <div class="orders-filter-toggle-text">
+            <span class="orders-filter-toggle-title">ရှာဖွေ / စစ်ထုတ်ရန်</span>
+            <span class="orders-filter-summary" id="prodFilterSummary">အားလုံး · အသစ်ဆုံး</span>
+          </div>
+        </div>
+        <svg class="orders-filter-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+
+      <div class="orders-filter-stack" id="prodFilterBody">
+        <div class="toolbar-grid">
         <div class="search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
@@ -94,6 +113,7 @@
             <span>CSV ထုတ်ယူရန်</span>
           </button>
         </div>
+      </div>
       </div>
     </section>
 

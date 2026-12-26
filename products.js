@@ -17,6 +17,10 @@
   let editingOriginalVariantStocks = new Map();
 
   const els = {
+    filterCard: document.getElementById('prodFilterCard'),
+    btnToggleFilter: document.getElementById('btnToggleProdFilter'),
+    filterSummary: document.getElementById('prodFilterSummary'),
+
     tableBody: document.getElementById('productTableBody'),
     searchInput: document.getElementById('searchInput'),
     categoryFilter: document.getElementById('categoryFilter'),
@@ -460,8 +464,35 @@
     return list;
   }
 
+  function updateFilterSummary(matchCount) {
+    if (!els.filterSummary) return;
+    const parts = [];
+    const cat = els.categoryFilter?.value || 'ALL';
+    if (cat !== 'ALL') parts.push(cat);
+    const tp = els.typeFilter?.value || 'ALL';
+    if (tp === 'simple') parts.push('ရိုးရိုး');
+    else if (tp === 'variant') parts.push('အထုပ်ခွဲ');
+    const sortMap = {
+      newest: 'အသစ်ဆုံး',
+      oldest: 'အဟောင်းဆုံး',
+      name_asc: 'A - Z',
+      price_asc: 'ဈေး (နည်း→များ)',
+      price_desc: 'ဈေး (များ→နည်း)',
+      stock_asc: 'လက်ကျန်နည်း',
+      expiry_asc: 'သက်တမ်းအနီးဆုံး'
+    };
+    const sortVal = els.sortSelect?.value || 'newest';
+    if (sortVal !== 'newest' && sortMap[sortVal]) parts.push(sortMap[sortVal]);
+    const q = els.searchInput?.value.trim() || '';
+    if (q) parts.push(`"${q}"`);
+    if (!parts.length) parts.push('အားလုံး');
+    if (typeof matchCount === 'number') parts.push(`${matchCount} မျိုး`);
+    els.filterSummary.textContent = parts.join(' · ');
+  }
+
   function renderTable() {
     const filtered = getFilteredProducts();
+    updateFilterSummary(filtered.length);
     const total = filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
     if (currentPage > totalPages) currentPage = totalPages;
@@ -1068,6 +1099,11 @@
     });
 
     els.btnAddProduct.addEventListener('click', openAddModal);
+
+    els.btnToggleFilter?.addEventListener('click', () => {
+      const isOpen = els.filterCard.classList.toggle('is-open');
+      els.btnToggleFilter.setAttribute('aria-expanded', String(isOpen));
+    });
 
     // Table Action Delegation
     els.tableBody.addEventListener('click', (e) => {

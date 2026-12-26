@@ -30,6 +30,10 @@
     btnExportCsv: document.getElementById('btnExportRptCsv'),
     btnPrint: document.getElementById('btnPrintReport'),
 
+    filterCard: document.getElementById('rptFilterCard'),
+    btnToggleFilter: document.getElementById('btnToggleRptFilter'),
+    filterSummary: document.getElementById('rptFilterSummary'),
+
     periodBar: document.getElementById('rptPeriodBar'),
     channelTabs: document.getElementById('rptChannelTabs'),
     customRange: document.getElementById('rptCustomRange'),
@@ -397,6 +401,7 @@
     const chLabel = channel === 'shop' ? 'ဆိုင်အရောင်း' : (channel === 'online' ? 'Online အရောင်း' : 'အရောင်းအားလုံး');
     const shopName = window.SettingsStore ? SettingsStore.getSync().shopName : 'စုံစုံမာမီ စားသောက်ကုန်';
     if (els.subtitle) els.subtitle.textContent = `${s.range.label} · ${chLabel}`;
+    if (els.filterSummary) els.filterSummary.textContent = `${s.range.label} · ${chLabel}`;
     if (els.printShopName) els.printShopName.textContent = shopName;
     if (els.printMeta) els.printMeta.textContent = `အရှုံးအမြတ် အစီရင်ခံစာ (P&L) · ${s.range.label} · ${chLabel}`;
 
@@ -647,6 +652,11 @@
       window.AppSession?.requestAdminUnlock(syncAccessLock);
     });
     document.addEventListener('app:rolechange', syncAccessLock);
+
+    els.btnToggleFilter?.addEventListener('click', () => {
+      const isOpen = els.filterCard.classList.toggle('is-open');
+      els.btnToggleFilter.setAttribute('aria-expanded', String(isOpen));
+    });
 
     els.periodBar.addEventListener('click', (e) => {
       const btn = e.target.closest('.exp-period-btn');
