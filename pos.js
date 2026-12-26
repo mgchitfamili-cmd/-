@@ -1038,39 +1038,56 @@
     return true;
   }
 
-  function openVariantModal(product) {
-    activeVariantProduct = product;
-    els.variantModalTitle.textContent = product.name;
+  function renderVariantPickerList() {
+    if (!activeVariantProduct) return;
+    const fresh = products.find(p => p.id === activeVariantProduct.id) || activeVariantProduct;
+    activeVariantProduct = fresh;
+    els.variantModalTitle.textContent = fresh.name;
     const isWholesale = els.toggleWholesale.checked;
 
-    els.variantPickerList.innerHTML = product.variants.map(v => {
+    els.variantPickerList.innerHTML = (fresh.variants || []).map(v => {
       const rate = (isWholesale && v.wholesalePrice > 0) ? v.wholesalePrice : v.sellPrice;
       const avail = Math.max(0, Number(v.stock) || 0);
-      const inCartItem = cart.find(c => c.key === makeCartKey(product.id, v.id));
+      const inCartItem = cart.find(c => c.key === makeCartKey(fresh.id, v.id));
       const inCartQty = inCartItem ? (Number(inCartItem.qty) || 0) : 0;
       const isOut = avail <= 0;
       const isMaxed = !isOut && inCartQty >= avail;
-      const whTag = isWholesale && v.wholesalePrice > 0
+      const whTag = (isWholesale && v.wholesalePrice > 0 && inCartQty <= 0)
         ? '<span class="variant-pick-wh">လက်ကား</span>'
         : '';
+      const counterHtml = inCartQty > 0
+        ? `
+          <div class="variant-pick-counter">
+            <button type="button" class="variant-pick-dec" data-variant-dec="${escapeHtml(v.id)}" aria-label="လျှော့ရန်">−</button>
+            <span class="variant-pick-qty">${inCartQty}</span>
+          </div>
+        `
+        : whTag;
       const stockLabel = isOut
         ? 'ကုန်'
-        : (isMaxed ? `ပြည့် (${inCartQty}/${avail})` : (inCartQty > 0 ? `ကျန် ${avail} · ခြင်း ${inCartQty}` : `ကျန် ${avail}`));
-      const btnCls = isOut ? 'is-out' : (isMaxed ? 'is-maxed' : '');
+        : (isMaxed ? `ပြည့် (${inCartQty}/${avail})` : `ကျန် ${avail}`);
+      const clsList = ['variant-pick-btn'];
+      if (isOut) clsList.push('is-out');
+      else if (isMaxed) clsList.push('is-maxed');
+      if (inCartQty > 0) clsList.push('is-in-cart');
       return `
-        <button type="button" class="variant-pick-btn ${btnCls}" data-variant-id="${escapeHtml(v.id)}" ${(isOut || isMaxed) ? 'aria-disabled="true"' : ''}>
+        <div class="${clsList.join(' ')}" role="button" tabindex="0" data-variant-id="${escapeHtml(v.id)}" ${(isOut || isMaxed) ? 'aria-disabled="true"' : ''}>
           <div class="variant-pick-top">
             <span class="variant-pick-name">${escapeHtml(v.label)}</span>
-            ${whTag}
+            ${counterHtml}
           </div>
           <div class="variant-pick-bottom">
             <strong class="variant-pick-price">${formatShortMMK(rate)}</strong>
             <span class="variant-pick-stock ${(isOut || isMaxed) ? 'is-zero' : ''}">${stockLabel}</span>
           </div>
-        </button>
+        </div>
       `;
     }).join('');
+  }
 
+  function openVariantModal(product) {
+    activeVariantProduct = product;
+    renderVariantPickerList();
     openModal('variantModal');
   }
 
@@ -1937,14 +1954,35 @@
       handleProductTap(card.dataset.prodId);
     });
 
-    // Variant Picker Click
+    // Variant Picker Click (Stays open for fast multi-tap; close via × or outside tap)
     els.variantPickerList.addEventListener('click', (e) => {
-      const btn = e.target.closest('.variant-pick-btn');
-      if (!btn || !activeVariantProduct) return;
-      const added = addToCart(activeVariantProduct.id, btn.dataset.variantId, 1);
-      if (added) {
-        closeModal('variantModal');
+      if (!activeVariantProduct) return;
+
+      const decBtn = e.target.closest('[data-variant-dec]');
+      if (decBtn) {
+        e.stopPropagation();
+        const vid = decBtn.dataset.variantDec;
+        const key = makeCartKey(activeVariantProduct.id, vid);
+        const existing = cart.find(c => c.key === key);
+        if (!existing) return;
+        const nextQty = Number(((Number(existing.qty) || 0) - 1).toFixed(2));
+        if (nextQty <= 0) {
+          cart = cart.filter(c => c.key !== key);
+          window.AppSound?.play('remove');
+        } else {
+          existing.qty = nextQty;
+          window.AppSound?.play('minus');
+        }
+        renderCart();
+        pulseMobileCartBar();
+        renderVariantPickerList();
+        return;
       }
+
+      const btn = e.target.closest('.variant-pick-btn');
+      if (!btn) return;
+      addToCart(activeVariantProduct.id, btn.dataset.variantId, 1);
+      renderVariantPickerList();
     });
 
     // Cart Actions
@@ -2206,7 +2244,10 @@
     els.btnCheckout?.addEventListener('click', handleCheckout);
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeModal('paymentModal');
+      if (e.key === 'Escape') {
+        closeModal('paymentModal');
+        closeModal('variantModal');
+      }
     });
 
     els.btnHoldCart.addEventListener('click', async () => {
@@ -2409,6 +2450,9 @@
       updateCategoryOptions();
       renderCatalog();
       renderCart();
+      if (els.variantModal?.classList.contains('open') && activeVariantProduct) {
+        renderVariantPickerList();
+      }
     });
   }
 
