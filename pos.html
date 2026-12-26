@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=72" />
-  <script src="sidebar.js?v=72" defer></script>
-  <script src="store.js?v=72" defer></script>
-  <script src="printer.js?v=72" defer></script>
-  <script src="pos.js?v=72" defer></script>
+  <link rel="stylesheet" href="style.css?v=73" />
+  <script src="sidebar.js?v=73" defer></script>
+  <script src="store.js?v=73" defer></script>
+  <script src="printer.js?v=73" defer></script>
+  <script src="pos.js?v=73" defer></script>
 </head>
 <body data-page="pos">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -203,11 +203,99 @@
         </div>
       </div>
 
-      <!-- Payment & Checkout Card -->
-      <div class="card pos-payment-card" id="posPaymentCard">
-        <div class="pos-pay-header-row">
-          <h3 class="pos-section-title">ငွေပေးချေမှု</h3>
+      <!-- CLEAN STICKY CHECKOUT BAR (iPad Right Pane & Mobile Cart) -->
+      <div class="pos-sticky-checkout" id="posStickyCheckout">
+        <div class="pos-sticky-bar">
+          <div class="pos-sticky-top">
+            <span class="pos-sticky-meta" id="txtStickyCartMeta">0 မျိုး</span>
+            <div class="pos-sticky-total">
+              <span class="pos-sticky-total-lbl">စုစုပေါင်း</span>
+              <strong class="pos-sticky-total-val" id="txtStickyGrandTotal">0</strong>
+            </div>
+          </div>
+
+          <div class="pos-sticky-actions">
+            <button type="button" class="btn-hold pos-sticky-hold" id="btnHoldCart">ခေတ္တသိမ်း</button>
+            <button type="button" class="btn-checkout pos-sticky-pay" id="btnOpenPayModal">ငွေရှင်းမည်</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- MOBILE-ONLY FLOATING BOTTOM BAR (Checkout Cart + Held Carts) -->
+  <div class="pos-mob-cart-bar hidden" id="posMobileCartBar">
+    <div class="pos-mob-bar-inner">
+      <!-- Held Carts Button (Full bar when cart empty, compact pill when cart active) -->
+      <button type="button" class="pos-mob-held-btn hidden" id="btnMobOpenHeld">
+        <div class="pos-mob-cart-left">
+          <span class="pos-mob-cart-icon pos-mob-held-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span class="pos-mob-cart-count pos-mob-held-count" id="mobBarHeldCount">0</span>
+          </span>
+          <div class="pos-mob-cart-meta pos-mob-held-meta">
+            <span class="pos-mob-cart-sub">ခေတ္တသိမ်း</span>
+            <strong class="pos-mob-cart-total" id="mobBarHeldSub">0 စောင်</strong>
+          </div>
+        </div>
+        <span class="pos-mob-cart-cta pos-mob-held-cta">
+          <span>ပြန်ယူရန်</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </span>
+      </button>
+
+      <!-- Active Cart Checkout Button -->
+      <button type="button" class="pos-mob-cart-btn hidden" id="btnMobOpenCart">
+        <div class="pos-mob-cart-left">
+          <span class="pos-mob-cart-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="21" r="1"></circle>
+              <circle cx="20" cy="21" r="1"></circle>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+            <span class="pos-mob-cart-count" id="mobBarCartCount">0</span>
+          </span>
+          <div class="pos-mob-cart-meta">
+            <span class="pos-mob-cart-sub" id="mobBarCartSub">0 မျိုး</span>
+            <strong class="pos-mob-cart-total" id="mobBarCartTotal">0</strong>
+          </div>
+        </div>
+        <span class="pos-mob-cart-cta">
+          <span>ငွေရှင်းရန်</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Single Payment & Checkout Modal -->
+  <div class="modal-backdrop" id="paymentModal">
+    <div class="modal-box pay-modal-box">
+      <div class="modal-header pay-modal-header">
+        <div class="pay-modal-title-wrap">
+          <h2 class="modal-title">ငွေပေးချေမှု</h2>
           <span class="deli-pay-badge hidden" id="posPayModeBadge">Cash on Delivery</span>
+        </div>
+        <button class="modal-close" type="button" data-close="paymentModal">&times;</button>
+      </div>
+
+      <div class="modal-body pay-modal-body">
+        <!-- Grand Total Summary Strip -->
+        <div class="pay-modal-total-bar">
+          <div class="pay-modal-total-meta">
+            <span class="pay-modal-total-lbl">ပေးချေရမည့် စုစုပေါင်း</span>
+            <span class="pay-modal-total-sub" id="txtPayModalSub">ဆိုင်အရောင်း · 0 မျိုး</span>
+          </div>
+          <strong class="pay-modal-total-val" id="txtPayModalTotal">0</strong>
         </div>
 
         <!-- SHOP MODE: Optional Split Payment Toggle (Cash + Online Banking / Pay) -->
@@ -304,139 +392,12 @@
             <strong id="txtChange">0</strong>
           </div>
         </div>
-
       </div>
 
-      <!-- STICKY CHECKOUT BAR + QUICK PAYMENT SWITCHER (iPad Right Pane & Mobile Cart) -->
-      <div class="pos-sticky-checkout" id="posStickyCheckout">
-        <!-- Quick Payment Popover (Opens upward right above the sticky bar) -->
-        <div class="qp-popover hidden" id="quickPayPopover" role="dialog" aria-label="ငွေပေးချေမှု အမြန်ရွေးရန်">
-          <div class="qp-popover-head">
-            <span class="qp-popover-title">ငွေပေးချေမှု အမြန်ရွေးရန်</span>
-            <button type="button" class="qp-close-btn" id="btnCloseQuickPay" aria-label="ပိတ်ရန်">&times;</button>
-          </div>
-
-          <!-- SHOP MODE QUICK PAYMENT -->
-          <div class="qp-section" id="qpShopSection">
-            <div class="qp-method-grid" id="qpShopMethodGrid">
-              <button type="button" class="qp-pill active" data-qp-method="Cash">Cash</button>
-              <button type="button" class="qp-pill" data-qp-method="KBZ Pay">KBZ Pay</button>
-              <button type="button" class="qp-pill" data-qp-method="Wave Pay">Wave Pay</button>
-              <button type="button" class="qp-pill" data-qp-method="AYA Pay">AYA Pay</button>
-              <button type="button" class="qp-pill" data-qp-method="CB Pay">CB Pay</button>
-              <button type="button" class="qp-pill" data-qp-method="Bank Transfer">Bank</button>
-              <button type="button" class="qp-pill" data-qp-method="Card">Card</button>
-              <button type="button" class="qp-pill" data-qp-method="Credit">Credit</button>
-            </div>
-            <div class="qp-footer-row">
-              <button type="button" class="qp-aux-btn" id="btnQpShopSplit">ခွဲရှင်းမည် (Cash + Pay)</button>
-              <button type="button" class="qp-detail-btn" id="btnQpGoDetailShop">ပြန်အမ်းငွေ / အသေးစိတ် ↓</button>
-            </div>
-          </div>
-
-          <!-- ONLINE MODE QUICK PAYMENT -->
-          <div class="qp-section hidden" id="qpOnlineSection">
-            <div class="qp-preset-row" id="qpOnlinePresets">
-              <button type="button" class="qp-pill active" data-qp-preset="cod_full">COD အပြည့်</button>
-              <button type="button" class="qp-pill" data-qp-preset="items_paid">ပစ္စည်းဖိုးရှင်း</button>
-              <button type="button" class="qp-pill" data-qp-preset="full_paid">Paid အပြည့်</button>
-            </div>
-
-            <div class="qp-online-methods hidden" id="qpOnlineMethodWrap">
-              <div class="qp-sublabel">ကြိုရှင်းငွေ လက်ခံနည်းလမ်း</div>
-              <div class="qp-method-grid" id="qpOnlineMethodGrid">
-                <button type="button" class="qp-pill active" data-qp-method="KBZ Pay">KBZ Pay</button>
-                <button type="button" class="qp-pill" data-qp-method="Wave Pay">Wave Pay</button>
-                <button type="button" class="qp-pill" data-qp-method="AYA Pay">AYA Pay</button>
-                <button type="button" class="qp-pill" data-qp-method="CB Pay">CB Pay</button>
-                <button type="button" class="qp-pill" data-qp-method="Bank Transfer">Bank</button>
-                <button type="button" class="qp-pill" data-qp-method="Cash">Cash</button>
-                <button type="button" class="qp-pill" data-qp-method="Card">Card</button>
-              </div>
-            </div>
-
-            <div class="qp-footer-row">
-              <button type="button" class="qp-detail-btn full" id="btnQpGoDetailOnline">စရံ / ငွေလွှဲနံပါတ် အသေးစိတ် ↓</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Always-visible Sticky Bar -->
-        <div class="pos-sticky-bar">
-          <div class="pos-sticky-top">
-            <button type="button" class="qp-trigger-btn" id="btnQuickPayToggle" aria-expanded="false" aria-controls="quickPayPopover">
-              <span class="qp-trigger-dot"></span>
-              <span class="qp-trigger-label" id="txtQuickPayLabel">Cash</span>
-              <svg class="qp-trigger-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="18 15 12 9 6 15"></polyline>
-              </svg>
-            </button>
-            <div class="pos-sticky-total">
-              <span class="pos-sticky-total-lbl">စုစုပေါင်း</span>
-              <strong class="pos-sticky-total-val" id="txtStickyGrandTotal">0</strong>
-            </div>
-          </div>
-
-          <div class="pos-sticky-actions">
-            <button type="button" class="btn-hold pos-sticky-hold" id="btnHoldCart">ခေတ္တသိမ်း</button>
-            <button type="button" class="btn-checkout pos-sticky-pay" id="btnCheckout">ငွေရှင်းမည်</button>
-          </div>
-        </div>
+      <div class="modal-footer pay-modal-footer">
+        <button type="button" class="pill-btn pay-modal-cancel" data-close="paymentModal">ပြန်သွားမည်</button>
+        <button type="button" class="btn-checkout pay-modal-confirm" id="btnCheckout">အတည်ပြု ငွေရှင်းမည်</button>
       </div>
-    </aside>
-  </main>
-
-  <!-- MOBILE-ONLY FLOATING BOTTOM BAR (Checkout Cart + Held Carts) -->
-  <div class="pos-mob-cart-bar hidden" id="posMobileCartBar">
-    <div class="pos-mob-bar-inner">
-      <!-- Held Carts Button (Full bar when cart empty, compact pill when cart active) -->
-      <button type="button" class="pos-mob-held-btn hidden" id="btnMobOpenHeld">
-        <div class="pos-mob-cart-left">
-          <span class="pos-mob-cart-icon pos-mob-held-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <span class="pos-mob-cart-count pos-mob-held-count" id="mobBarHeldCount">0</span>
-          </span>
-          <div class="pos-mob-cart-meta pos-mob-held-meta">
-            <span class="pos-mob-cart-sub">ခေတ္တသိမ်း</span>
-            <strong class="pos-mob-cart-total" id="mobBarHeldSub">0 စောင်</strong>
-          </div>
-        </div>
-        <span class="pos-mob-cart-cta pos-mob-held-cta">
-          <span>ပြန်ယူရန်</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-            <polyline points="12 5 19 12 12 19"></polyline>
-          </svg>
-        </span>
-      </button>
-
-      <!-- Active Cart Checkout Button -->
-      <button type="button" class="pos-mob-cart-btn hidden" id="btnMobOpenCart">
-        <div class="pos-mob-cart-left">
-          <span class="pos-mob-cart-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="9" cy="21" r="1"></circle>
-              <circle cx="20" cy="21" r="1"></circle>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-            </svg>
-            <span class="pos-mob-cart-count" id="mobBarCartCount">0</span>
-          </span>
-          <div class="pos-mob-cart-meta">
-            <span class="pos-mob-cart-sub" id="mobBarCartSub">0 မျိုး</span>
-            <strong class="pos-mob-cart-total" id="mobBarCartTotal">0</strong>
-          </div>
-        </div>
-        <span class="pos-mob-cart-cta">
-          <span>ငွေရှင်းရန်</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-            <polyline points="12 5 19 12 12 19"></polyline>
-          </svg>
-        </span>
-      </button>
     </div>
   </div>
 
