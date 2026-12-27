@@ -123,6 +123,7 @@
 
   function getSupplierPurchases(sup) {
     return purchases.filter(p => {
+      if (p.entryType === 'production') return false;
       if (p.supplierId && p.supplierId === sup.id) return true;
       if (!p.supplierId && sup.phone && p.supplierPhone && p.supplierPhone === sup.phone) return true;
       if (!p.supplierId && sup.name && p.supplierName && p.supplierName.toLowerCase() === sup.name.toLowerCase()) return true;

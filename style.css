@@ -12296,3 +12296,337 @@ html[data-color-theme="blue"] body.theme-dark .variant-pick-btn.is-in-cart {
 .variant-pick-btn.is-maxed .variant-pick-dec {
   cursor: pointer;
 }
+
+/* =========================================================
+   62. SELF-PRODUCTION / COOKING BATCH MODE & PURCHASE MODAL POLISH
+   Clean borderless cards, quick raw-cost chips & live unit-cost margin
+   ========================================================= */
+.po-type-badge.is-prod {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body.theme-dark .po-type-badge.is-prod {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+.deli-chip.chip-prod {
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #b45309;
+}
+
+.deli-chip.chip-prod.active {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+
+body.theme-dark .deli-chip.chip-prod {
+  border-color: rgba(251, 191, 36, 0.3);
+  color: #fcd34d;
+}
+
+body.theme-dark .deli-chip.chip-prod.active {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+
+/* Purchase Modal clean borderless polish (matches Product Modal v76) */
+#purchaseModal .po-modal-box,
+body.theme-dark #purchaseModal .po-modal-box {
+  border: none;
+  border-radius: 26px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+body.theme-dark #purchaseModal .po-modal-box {
+  box-shadow: 0 28px 66px rgba(0, 0, 0, 0.65);
+}
+
+#purchaseModal .po-modal-header {
+  border-bottom: none;
+  padding: 16px 18px 8px;
+}
+
+#purchaseModal .po-modal-body {
+  padding: 6px 16px 14px;
+}
+
+#purchaseModal .prod-type-segment,
+body.theme-dark #purchaseModal .prod-type-segment {
+  border: none;
+  border-radius: 15px;
+  padding: 4px;
+  gap: 5px;
+  background: var(--theme-soft);
+}
+
+body.theme-dark #purchaseModal .prod-type-segment {
+  background: var(--bg-input-soft);
+}
+
+#purchaseModal .prod-type-segment .segment-btn {
+  height: 40px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+#purchaseModal .prod-type-segment .segment-btn.active,
+body.theme-dark #purchaseModal .prod-type-segment .segment-btn.active {
+  background: var(--theme-btn);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+#purchaseModal .form-group > label,
+#purchaseModal .mini-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-body);
+  margin-bottom: 5px;
+}
+
+#purchaseModal .form-control,
+#purchaseModal .tier-input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 13px;
+  border: none;
+  background: var(--bg-input-soft);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+#purchaseModal .prod-section-card .form-control,
+#purchaseModal .prod-section-card .tier-input {
+  background: #ffffff;
+}
+
+body.theme-dark #purchaseModal .prod-section-card .form-control,
+body.theme-dark #purchaseModal .prod-section-card .tier-input {
+  background: var(--bg-card);
+}
+
+#purchaseModal .form-control:focus,
+#purchaseModal .tier-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--theme-btn);
+}
+
+#purchaseModal .po-draft-row,
+body.theme-dark #purchaseModal .po-draft-row {
+  border: none;
+  border-radius: 15px;
+  padding: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+body.theme-dark #purchaseModal .po-draft-row {
+  background: var(--bg-card);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+
+#purchaseModal .po-draft-row .tier-input {
+  height: 38px;
+  background: var(--bg-input-soft);
+}
+
+#purchaseModal .po-add-item-btn {
+  border: none;
+  border-radius: 13px;
+  height: 44px;
+  background: var(--theme-btn);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Raw Cost Quick Chips & Rows */
+.po-quick-cost-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.po-cost-chip {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--theme-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.14s ease;
+}
+
+.po-cost-chip:hover {
+  background: var(--bg-hover);
+}
+
+.po-cost-chip:active {
+  transform: scale(0.95);
+}
+
+body.theme-dark .po-cost-chip {
+  background: var(--bg-card);
+  color: var(--theme-primary);
+}
+
+.po-raw-cost-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.po-raw-cost-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(96px, 0.9fr) 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+.po-raw-cost-row .po-raw-amt {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#purchaseModal .po-raw-rm,
+body.theme-dark #purchaseModal .po-raw-rm {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #ef9f98;
+  color: #8f0b07;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(239, 159, 152, 0.34);
+}
+
+.po-raw-total-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--sb-bg-top) 0%, var(--theme-btn) 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.po-raw-total-bar strong {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Finished Output Picker & Live Unit Cost Preview */
+.po-prod-out-nums {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.po-prod-out-bottom {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.72fr) minmax(0, 1.28fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.po-out-cost-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.po-unit-cost-val {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--theme-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.po-margin-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.po-shared-check {
+  padding: 4px 2px;
+}
+
+#purchaseModal .modal-footer.prod-modal-footer {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.9fr) minmax(0, 1.85fr);
+  gap: 8px;
+  padding: 8px 16px 16px;
+  border-top: none;
+}
+
+#purchaseModal .prod-footer-cancel,
+body.theme-dark #purchaseModal .prod-footer-cancel {
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  background: var(--bg-input-soft);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  justify-content: center;
+}
+
+body.theme-dark #purchaseModal .prod-footer-cancel {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#purchaseModal .prod-footer-save,
+body.theme-dark #purchaseModal .prod-footer-save {
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  background: var(--theme-btn);
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.20);
+}
+
+@media (max-width: 480px) {
+  .po-prod-out-bottom {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .po-out-cost-preview {
+    align-items: flex-start;
+    text-align: left;
+  }
+}

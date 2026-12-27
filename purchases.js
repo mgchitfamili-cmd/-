@@ -16,8 +16,11 @@
   let purchases = [];
   let suppliers = [];
   let products = [];
-  let flatCatalog = []; // { key, productId, variantId, displayName, currentStock, buyPrice }
+  let flatCatalog = []; // { key, productId, variantId, displayName, currentStock, buyPrice, sellPrice }
   let draftItems = [];  // { key, productId, variantId, name, currentStock, qty, unitCost }
+  let entryMode = 'supplier'; // 'supplier' | 'production'
+  let rawCostRows = []; // { id, label, amount }
+  let prodOutputItems = []; // { key, productId, variantId, name, currentStock, sellPrice, qty }
   let payPreset = 'paid'; // 'paid' | 'partial' | 'unpaid' | 'custom'
   let quickFilter = 'all';
   let currentPage = 1;
@@ -55,7 +58,27 @@
     btnNextPage: document.getElementById('btnNextPoPage'),
 
     modal: document.getElementById('purchaseModal'),
+    modalTitle: document.getElementById('poModalTitle'),
     form: document.getElementById('purchaseForm'),
+    entryModeGroup: document.getElementById('poEntryModeGroup'),
+    fEntryMode: document.getElementById('fPoEntryMode'),
+    supplierModeWrap: document.getElementById('poSupplierModeWrap'),
+    productionModeWrap: document.getElementById('poProductionModeWrap'),
+    lblUpdateBuyPrice: document.getElementById('lblPoUpdateBuyPrice'),
+    btnSubmit: document.getElementById('btnPoSubmit'),
+
+    fProdDate: document.getElementById('fProdDate'),
+    fProdPayMethod: document.getElementById('fProdPayMethod'),
+    fProdNote: document.getElementById('fProdNote'),
+    btnAddRawCostRow: document.getElementById('btnAddRawCostRow'),
+    rawCostChips: document.getElementById('poRawCostChips'),
+    rawCostList: document.getElementById('poRawCostList'),
+    txtProdRawTotal: document.getElementById('txtProdRawTotal'),
+    fProdOutputSelect: document.getElementById('fProdOutputSelect'),
+    fProdOutputQty: document.getElementById('fProdOutputQty'),
+    btnProdAddOutput: document.getElementById('btnProdAddOutput'),
+    prodOutputList: document.getElementById('poProdOutputList'),
+
     fSupplierSelect: document.getElementById('fPoSupplierSelect'),
     inlineNewSupBox: document.getElementById('inlineNewSupplierBox'),
     fNewSupName: document.getElementById('fPoNewSupName'),
@@ -170,7 +193,8 @@
             variantId: v.id,
             displayName: `${p.name} (${v.label})`,
             currentStock: Number(v.stock) || 0,
-            buyPrice: Number(v.buyPrice) || 0
+            buyPrice: Number(v.buyPrice) || 0,
+            sellPrice: Number(v.sellPrice) || 0
           });
         });
       } else {
@@ -180,16 +204,24 @@
           variantId: null,
           displayName: p.name,
           currentStock: Number(p.stock) || 0,
-          buyPrice: Number(p.buyPrice) || 0
+          buyPrice: Number(p.buyPrice) || 0,
+          sellPrice: Number(p.sellPrice) || 0
         });
       }
     });
     flatCatalog = out;
 
-    els.fProductSelect.innerHTML = '<option value="">ကုန်ပစ္စည်း / အထုပ်ခွဲ ရွေးပါ...</option>' +
-      flatCatalog.map(it =>
-        `<option value="${escapeHtml(it.key)}">${escapeHtml(it.displayName)} — ကျန် ${it.currentStock} (ဝယ် ${formatShortMMK(it.buyPrice)})</option>`
-      ).join('');
+    const optsHtml = flatCatalog.map(it =>
+      `<option value="${escapeHtml(it.key)}">${escapeHtml(it.displayName)} — ကျန် ${it.currentStock} (ဝယ် ${formatShortMMK(it.buyPrice)})</option>`
+    ).join('');
+
+    els.fProductSelect.innerHTML = '<option value="">ကုန်ပစ္စည်း / အထုပ်ခွဲ ရွေးပါ...</option>' + optsHtml;
+    if (els.fProdOutputSelect) {
+      els.fProdOutputSelect.innerHTML = '<option value="">ထွက်ရှိ ကုန်ချော / အထုပ်ခွဲ ရွေးပါ...</option>' +
+        flatCatalog.map(it =>
+          `<option value="${escapeHtml(it.key)}">${escapeHtml(it.displayName)} — ကျန် ${it.currentStock} (ရောင်း ${formatShortMMK(it.sellPrice)})</option>`
+        ).join('');
+    }
   }
 
   function syncSupplierDropdowns() {
@@ -217,7 +249,9 @@
   function updateFilterSummary() {
     if (!els.filterSummary) return;
     const parts = [];
-    if (quickFilter === 'unpaid_any') parts.push('အကြွေးကျန်ရှိ');
+    if (quickFilter === 'supplier_only') parts.push('Supplier ဝယ်ယူမှု');
+    else if (quickFilter === 'production_only') parts.push('ကိုယ်တိုင်ထုတ်လုပ်');
+    else if (quickFilter === 'unpaid_any') parts.push('အကြွေးကျန်ရှိ');
     else if (quickFilter === 'partial') parts.push('တစ်ဝက်ရှင်း');
     else if (quickFilter === 'paid') parts.push('အကျေရှင်းပြီး');
 
@@ -243,6 +277,8 @@
     const thisMonth = today.slice(0, 7);
 
     return purchases.filter(p => {
+      if (quickFilter === 'supplier_only' && p.entryType === 'production') return false;
+      if (quickFilter === 'production_only' && p.entryType !== 'production') return false;
       if (quickFilter === 'unpaid_any' && p.dueAmount <= 0) return false;
       if (quickFilter === 'partial' && p.paymentStatus !== 'partial') return false;
       if (quickFilter === 'paid' && p.paymentStatus !== 'paid') return false;
@@ -320,11 +356,12 @@
     }
 
     els.tableBody.innerHTML = pageItems.map(p => {
-      const st = getStatusMeta(p.paymentStatus);
+      const isProd = p.entryType === 'production';
+      const st = isProd ? { cls: 'status-ok', text: 'လက်ငင်း' } : getStatusMeta(p.paymentStatus);
       const qtySum = (p.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
       const summaryLine = (p.items || []).map(i => `${i.name} × ${i.qty}`).join(', ');
 
-      const payBtn = p.dueAmount > 0
+      const payBtn = (!isProd && p.dueAmount > 0)
         ? `<button class="icon-btn btn-ok" type="button" title="Supplier အကြွေးဆပ်ရန်" data-po-action="pay">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="20" height="14" rx="2"></rect>
@@ -333,23 +370,34 @@
           </button>`
         : '';
 
+      const sourceCellHtml = isProd
+        ? `
+          <div class="product-name-row">
+            <span class="po-type-badge is-prod">ကိုယ်တိုင်ထုတ်လုပ်</span>
+          </div>
+          <div class="product-sku mt-4">${escapeHtml(p.note || (p.rawCosts?.length ? `ကုန်ကြမ်း ${p.rawCosts.length} မျိုး` : p.paymentMethod))}</div>
+        `
+        : `
+          <div class="order-cust-name">${escapeHtml(p.supplierName)}</div>
+          ${p.supplierPhone ? `<div class="product-sku">${escapeHtml(p.supplierPhone)}</div>` : ''}
+        `;
+
       return `
         <tr data-po-id="${escapeHtml(p.id)}" class="${p.dueAmount > 0 ? 'row-overdue' : ''}">
           <td>
             <div class="order-date-main">${escapeHtml(formatDisplayDate(p.purchaseDate))}</div>
             <div class="product-sku">${escapeHtml(p.id)}${p.invoiceNo ? ' · #' + escapeHtml(p.invoiceNo) : ''}</div>
           </td>
-          <td>
-            <div class="order-cust-name">${escapeHtml(p.supplierName)}</div>
-            ${p.supplierPhone ? `<div class="product-sku">${escapeHtml(p.supplierPhone)}</div>` : ''}
-          </td>
+          <td>${sourceCellHtml}</td>
           <td>
             <div class="deli-items-sub" title="${escapeHtml(summaryLine)}">${escapeHtml(summaryLine || '-')}</div>
             <div class="product-sku mt-4">${p.items.length} မျိုး · စုစုပေါင်း ${qtySum} ခု ${p.stockAdded ? '<span class="expiry-tag paid-tag">Stock +ပြီး</span>' : ''}</div>
           </td>
           <td class="text-right">
             <div class="price-sell">MMK ${formatShortMMK(p.grandTotal)}</div>
-            ${p.transportFee > 0 ? `<div class="product-sku">ကားခ ${formatShortMMK(p.transportFee)} ပါ</div>` : ''}
+            ${isProd
+              ? `<div class="product-sku">ကုန်ကြမ်းစရိတ် (${escapeHtml(p.paymentMethod)})</div>`
+              : (p.transportFee > 0 ? `<div class="product-sku">ကားခ ${formatShortMMK(p.transportFee)} ပါ</div>` : '')}
           </td>
           <td class="text-right">
             <div class="product-name-row" style="justify-content:flex-end;">
@@ -466,7 +514,203 @@
     renderDraftTotals();
   }
 
-  function openNewPurchaseModal(preselectSupplierId = '') {
+  /* =======================================================
+     SELF-PRODUCTION / COOKING BATCH HELPERS
+     ======================================================= */
+  function setEntryModeUI(mode) {
+    entryMode = mode === 'production' ? 'production' : 'supplier';
+    if (els.fEntryMode) els.fEntryMode.value = entryMode;
+
+    els.entryModeGroup?.querySelectorAll('[data-po-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.poMode === entryMode);
+    });
+
+    const isProd = entryMode === 'production';
+    els.supplierModeWrap?.classList.toggle('hidden', isProd);
+    els.productionModeWrap?.classList.toggle('hidden', !isProd);
+
+    if (els.modalTitle) {
+      els.modalTitle.textContent = isProd
+        ? 'ကိုယ်တိုင်ထုတ်လုပ် / ကြော်လှော်သွင်း'
+        : 'Supplier ဝယ်ယူမှုအသစ် (ကုန်အဝင်)';
+    }
+    if (els.lblUpdateBuyPrice) {
+      els.lblUpdateBuyPrice.textContent = isProd
+        ? 'တွက်ချက်ရရှိသော အရင်းဈေးအသစ်ကို ကုန်ပစ္စည်းစာရင်းထဲ Update လုပ်မည်'
+        : 'ဝယ်ဈေးအသစ်ကို ကုန်ပစ္စည်းစာရင်းထဲ အလိုအလျောက် Update လုပ်မည်';
+    }
+    if (els.btnSubmit) {
+      els.btnSubmit.textContent = isProd
+        ? 'ထုတ်လုပ်မှုသိမ်းပြီး Stock ပေါင်းမည်'
+        : 'သိမ်းပြီး Stock ပေါင်းထည့်မည်';
+    }
+
+    if (isProd) {
+      renderRawCostRows();
+      renderProdOutputItems();
+    } else {
+      renderDraftItems();
+    }
+  }
+
+  function getProdRawTotal() {
+    return rawCostRows.reduce((sum, r) => sum + Math.max(0, Number(r.amount) || 0), 0);
+  }
+
+  function computeProductionAllocations() {
+    const totalRaw = getProdRawTotal();
+    const valid = prodOutputItems.filter(it => (Number(it.qty) || 0) > 0);
+    if (!valid.length) return { totalRaw, map: new Map() };
+
+    // Allocate raw material cost across finished packs proportionally by sell-value (qty * sellPrice),
+    // falling back to qty ratio if sellPrice is missing on any item.
+    const allHaveSell = valid.every(it => (Number(it.sellPrice) || 0) > 0);
+    const weights = valid.map(it => {
+      const q = Number(it.qty) || 0;
+      return allHaveSell ? (q * (Number(it.sellPrice) || 0)) : q;
+    });
+    const totalWeight = weights.reduce((s, w) => s + w, 0);
+
+    const map = new Map();
+    let allocatedSoFar = 0;
+    valid.forEach((it, idx) => {
+      const q = Number(it.qty) || 0;
+      const lineTotal = idx === valid.length - 1
+        ? Math.max(0, totalRaw - allocatedSoFar)
+        : (totalWeight > 0 ? Math.round(totalRaw * (weights[idx] / totalWeight)) : 0);
+      allocatedSoFar += lineTotal;
+      const unitCost = q > 0 ? Math.round(lineTotal / q) : 0;
+      map.set(it.key, { lineTotal, unitCost });
+    });
+
+    return { totalRaw, map };
+  }
+
+  function updateRawCostTotalUI() {
+    const totalRaw = getProdRawTotal();
+    if (els.txtProdRawTotal) els.txtProdRawTotal.textContent = formatMMK(totalRaw);
+    renderProdOutputItems();
+  }
+
+  function renderRawCostRows() {
+    if (!els.rawCostList) return;
+    if (!rawCostRows.length) {
+      rawCostRows.push({ id: 'rc_' + Date.now(), label: 'ကုန်ကြမ်းစရိတ် စုစုပေါင်း', amount: '' });
+    }
+    els.rawCostList.innerHTML = rawCostRows.map(rc => `
+      <div class="po-raw-cost-row" data-raw-id="${escapeHtml(rc.id)}">
+        <input type="text" class="form-control po-raw-label" placeholder="စရိတ်အမည် (ဥပမာ- ငါး/အသား)" value="${escapeHtml(rc.label)}" />
+        <input type="number" class="form-control po-raw-amt" min="0" step="any" placeholder="0" value="${rc.amount !== '' && rc.amount !== null ? escapeHtml(rc.amount) : ''}" />
+        <button type="button" class="tier-remove-btn po-raw-rm" data-raw-rm="true" title="ဖယ်ရှားရန်">&times;</button>
+      </div>
+    `).join('');
+    updateRawCostTotalUI();
+  }
+
+  function addRawCostRow(presetLabel = '') {
+    // If there's a single default empty row, fill its label instead of cluttering with empty rows
+    if (
+      presetLabel &&
+      rawCostRows.length === 1 &&
+      (rawCostRows[0].amount === '' || Number(rawCostRows[0].amount) === 0) &&
+      (rawCostRows[0].label === 'ကုန်ကြမ်းစရိတ် စုစုပေါင်း' || !rawCostRows[0].label.trim())
+    ) {
+      rawCostRows[0].label = presetLabel;
+      renderRawCostRows();
+      const firstAmt = els.rawCostList?.querySelector('.po-raw-amt');
+      firstAmt?.focus();
+      return;
+    }
+    const newId = 'rc_' + Date.now() + '_' + Math.floor(Math.random() * 100);
+    rawCostRows.push({ id: newId, label: presetLabel, amount: '' });
+    renderRawCostRows();
+    const rowEl = els.rawCostList?.querySelector(`[data-raw-id="${newId}"]`);
+    const targetInput = presetLabel ? rowEl?.querySelector('.po-raw-amt') : rowEl?.querySelector('.po-raw-label');
+    targetInput?.focus();
+  }
+
+  function renderProdOutputItems() {
+    if (!els.prodOutputList) return;
+    if (!prodOutputItems.length) {
+      els.prodOutputList.innerHTML = '<div class="cart-empty-box">ထွက်လာမည့် ကုန်ချောအထုပ် မထည့်ရသေးပါ။ အပေါ်ကနေ ရွေးပြီး "+ ထည့်" နှိပ်ပါ။</div>';
+      return;
+    }
+
+    const { map } = computeProductionAllocations();
+
+    els.prodOutputList.innerHTML = prodOutputItems.map(it => {
+      const qty = Number(it.qty) || 0;
+      const nextStock = Number((it.currentStock + qty).toFixed(2));
+      const alloc = map.get(it.key) || { lineTotal: 0, unitCost: 0 };
+      const sell = Number(it.sellPrice) || 0;
+      const unitProfit = sell > 0 ? (sell - alloc.unitCost) : null;
+      const marginPct = (sell > 0 && alloc.unitCost > 0) ? Math.round((unitProfit / sell) * 100) : null;
+
+      let marginHtml = '';
+      if (sell > 0 && alloc.unitCost > 0) {
+        const cls = unitProfit >= 0 ? 'net-pos' : 'net-neg';
+        marginHtml = `<span class="po-margin-pill ${cls}">ရောင်း ${formatShortMMK(sell)} · မြတ် ${unitProfit >= 0 ? '+' : ''}${formatShortMMK(unitProfit)} (${marginPct}%)</span>`;
+      } else if (sell > 0) {
+        marginHtml = `<span class="product-sku">ရောင်းဈေး ${formatShortMMK(sell)}</span>`;
+      }
+
+      return `
+        <div class="po-draft-row po-prod-out-row" data-out-key="${escapeHtml(it.key)}">
+          <div class="po-draft-top">
+            <div>
+              <div class="cart-item-name">${escapeHtml(it.name)}</div>
+              <div class="product-sku">လက်ကျန်: ${it.currentStock} → <strong class="net-pos">${nextStock}</strong></div>
+            </div>
+            <button type="button" class="cart-item-remove" data-out-rm="true" title="ဖယ်ရန်">&times;</button>
+          </div>
+          <div class="po-prod-out-bottom">
+            <div class="po-out-qty-wrap">
+              <span class="mini-label">ထွက်ရှိ (ထုပ်/ခု)</span>
+              <input type="number" class="tier-input po-out-qty" min="0.1" step="any" value="${it.qty}" />
+            </div>
+            <div class="po-out-cost-preview">
+              <span class="mini-label">၁ ထုပ် ကျသင့်အရင်း (အလိုအလျောက်)</span>
+              <strong class="po-unit-cost-val">MMK ${formatShortMMK(alloc.unitCost)}</strong>
+              ${marginHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addProdOutputFromPicker() {
+    const key = els.fProdOutputSelect?.value;
+    if (!key) {
+      showToast('ထွက်ရှိ ကုန်ချောပစ္စည်း အရင်ရွေးပါ');
+      els.fProdOutputSelect?.focus();
+      return;
+    }
+    const catItem = flatCatalog.find(x => x.key === key);
+    if (!catItem) return;
+
+    const qty = Math.max(0.1, Number(els.fProdOutputQty?.value) || 0);
+    const existing = prodOutputItems.find(d => d.key === key);
+    if (existing) {
+      existing.qty = Number((existing.qty + qty).toFixed(2));
+    } else {
+      prodOutputItems.push({
+        key: catItem.key,
+        productId: catItem.productId,
+        variantId: catItem.variantId,
+        name: catItem.displayName,
+        currentStock: catItem.currentStock,
+        sellPrice: catItem.sellPrice,
+        qty
+      });
+    }
+
+    els.fProdOutputSelect.value = '';
+    els.fProdOutputQty.value = 1;
+    renderProdOutputItems();
+  }
+
+  function openNewPurchaseModal(preselectSupplierId = '', initialMode = 'supplier') {
     buildFlatCatalog();
     syncSupplierDropdowns();
 
@@ -495,7 +739,16 @@
       els.fSupplierSelect.value = '';
     }
 
-    renderDraftItems();
+    // Reset self-production fields
+    rawCostRows = [{ id: 'rc_' + Date.now(), label: 'ကုန်ကြမ်းစရိတ် စုစုပေါင်း', amount: '' }];
+    prodOutputItems = [];
+    if (els.fProdDate) els.fProdDate.value = getLocalTodayIso();
+    if (els.fProdPayMethod) els.fProdPayMethod.value = 'Cash';
+    if (els.fProdNote) els.fProdNote.value = '';
+    if (els.fProdOutputSelect) els.fProdOutputSelect.value = '';
+    if (els.fProdOutputQty) els.fProdOutputQty.value = 1;
+
+    setEntryModeUI(preselectSupplierId ? 'supplier' : initialMode);
     els.modal.classList.add('open');
   }
 
@@ -534,9 +787,118 @@
     renderDraftItems();
   }
 
+  async function saveNewProductionBatch() {
+    const cleanCosts = rawCostRows
+      .map(r => ({
+        label: String(r.label || 'ကုန်ကြမ်းစရိတ်').trim() || 'ကုန်ကြမ်းစရိတ်',
+        amount: Math.max(0, Number(r.amount) || 0)
+      }))
+      .filter(r => r.amount > 0);
+
+    const totalRaw = cleanCosts.reduce((s, r) => s + r.amount, 0);
+    if (totalRaw <= 0) {
+      showToast('ကုန်ကြမ်းစရိတ် ပမာဏ (MMK) ထည့်ပါ');
+      els.rawCostList?.querySelector('.po-raw-amt')?.focus();
+      return;
+    }
+
+    const validOutputs = prodOutputItems.filter(it => (Number(it.qty) || 0) > 0);
+    if (!validOutputs.length) {
+      showToast('ထွက်ရှိလာသော ကုန်ချောအထုပ် အနည်းဆုံး ၁ မျိုး ထည့်ပါ');
+      els.fProdOutputSelect?.focus();
+      return;
+    }
+
+    isSavingPurchase = true;
+    try {
+      const freshProducts = await ProductStore.getAll();
+      const getCurrentBuyPrice = (productId, variantId) => {
+        const prod = freshProducts.find(x => x.id === productId);
+        if (!prod) return 0;
+        if (variantId && prod.productType === 'variant' && Array.isArray(prod.variants)) {
+          const v = prod.variants.find(vx => vx.id === variantId);
+          if (v) return Math.max(0, Number(v.buyPrice) || 0);
+        }
+        return Math.max(0, Number(prod.buyPrice) || 0);
+      };
+
+      const { map } = computeProductionAllocations();
+      const updateBuyPrice = Boolean(els.chkUpdateBuyPrice.checked);
+
+      const itemsPayload = validOutputs.map(it => {
+        const qty = Number(it.qty) || 0;
+        const alloc = map.get(it.key) || { lineTotal: 0, unitCost: 0 };
+        return {
+          productId: it.productId,
+          variantId: it.variantId || null,
+          name: it.name,
+          qty,
+          unitCost: alloc.unitCost,
+          effectiveUnitCost: alloc.unitCost,
+          prevBuyPrice: getCurrentBuyPrice(it.productId, it.variantId),
+          total: alloc.lineTotal
+        };
+      });
+
+      const payload = {
+        entryType: 'production',
+        purchaseDate: els.fProdDate?.value || getLocalTodayIso(),
+        invoiceNo: '',
+        supplierId: '',
+        supplierName: 'ကိုယ်တိုင်ထုတ်လုပ် / ကြော်လှော်',
+        supplierPhone: '',
+        rawCosts: cleanCosts,
+        items: itemsPayload,
+        subtotal: totalRaw,
+        discount: 0,
+        transportFee: 0,
+        grandTotal: totalRaw,
+        paidAmount: totalRaw,
+        paymentMethod: els.fProdPayMethod?.value || 'Cash',
+        stockAdded: true,
+        updateBuyPrice,
+        landedCostApplied: true,
+        note: els.fProdNote?.value.trim() || ''
+      };
+
+      const savedBatch = await PurchaseStore.add(payload);
+
+      try {
+        products = await ProductStore.applyPurchaseStock(itemsPayload, {
+          direction: 1,
+          updateBuyPrice
+        });
+      } catch (stockErr) {
+        try {
+          await PurchaseStore.remove(savedBatch.id);
+        } catch {}
+        throw stockErr;
+      }
+
+      purchases = await PurchaseStore.getAll();
+      buildFlatCatalog();
+      syncSupplierDropdowns();
+      renderTable();
+      els.modal.classList.remove('open');
+      showToast(updateBuyPrice
+        ? 'ထုတ်လုပ်မှုသိမ်းပြီး Stock နှင့် အရင်းဈေးအသစ် Update လုပ်ပြီးပါပြီ'
+        : 'ထုတ်လုပ်မှုသိမ်းပြီး ကုန်ချော Stock ပေါင်းထည့်ပြီးပါပြီ');
+    } catch (err) {
+      showToast(err?.message || 'ထုတ်လုပ်မှုမှတ်တမ်း သိမ်းဆည်းမရပါ');
+    } finally {
+      isSavingPurchase = false;
+    }
+  }
+
   async function saveNewPurchase(e) {
     e.preventDefault();
     if (isSavingPurchase) return;
+
+    if (entryMode === 'production') {
+      await saveNewProductionBatch();
+      return;
+    }
+
     if (!draftItems.length) {
       showToast('ဝယ်ယူမည့် ကုန်ပစ္စည်း အနည်းဆုံး ၁ မျိုး ထည့်ပါ');
       return;
@@ -669,10 +1031,11 @@
     const p = purchases.find(x => x.id === id);
     if (!p) return;
     activeDetailPo = p;
-    const st = getStatusMeta(p.paymentStatus);
+    const isProd = p.entryType === 'production';
+    const st = isProd ? { cls: 'status-ok', text: 'လက်ငင်း' } : getStatusMeta(p.paymentStatus);
 
-    els.detailTitle.textContent = `ဝယ်ယူမှု ${p.id}`;
-    els.btnDetailPay.classList.toggle('hidden', p.dueAmount <= 0);
+    els.detailTitle.textContent = isProd ? `ကိုယ်တိုင်ထုတ်လုပ် ${p.id}` : `ဝယ်ယူမှု ${p.id}`;
+    els.btnDetailPay.classList.toggle('hidden', isProd || p.dueAmount <= 0);
 
     const itemsHtml = (p.items || []).map(i => `
       <div class="receipt-row">
@@ -680,6 +1043,42 @@
         <strong>${formatMMK(i.total)}</strong>
       </div>
     `).join('');
+
+    if (isProd) {
+      const rawCostsHtml = (p.rawCosts || []).length
+        ? `
+          <div class="receipt-divider"></div>
+          <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px;">ကုန်ကြမ်း နှင့် ထုတ်လုပ်စရိတ်</div>
+          ${p.rawCosts.map(rc => `
+            <div class="receipt-row">
+              <span>${escapeHtml(rc.label)}</span>
+              <span>${formatMMK(rc.amount)}</span>
+            </div>
+          `).join('')}
+        `
+        : '';
+
+      els.detailBody.innerHTML = `
+        <div class="receipt-box">
+          <div class="receipt-row"><span>အမျိုးအစား</span><span class="po-type-badge is-prod">ကိုယ်တိုင်ထုတ်လုပ်</span></div>
+          <div class="receipt-row"><span>ထုတ်လုပ်ရက်</span><span>${escapeHtml(formatDisplayDate(p.purchaseDate))}</span></div>
+          <div class="receipt-row"><span>ကုန်ကြမ်းရှင်းနည်း</span><span>${escapeHtml(p.paymentMethod || 'Cash')} (လက်ငင်း)</span></div>
+          ${p.note ? `<div class="receipt-row"><span>မှတ်ချက်</span><span>${escapeHtml(p.note)}</span></div>` : ''}
+          ${rawCostsHtml}
+          <div class="receipt-divider"></div>
+          <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px;">ထွက်ရှိ ကုန်ချောများ (၁ ထုပ်အရင်း)</div>
+          ${itemsHtml}
+          <div class="receipt-divider"></div>
+          <div class="receipt-row receipt-grand-row">
+            <span>စုစုပေါင်း ကုန်ကြမ်းစရိတ်</span>
+            <span>${formatMMK(p.grandTotal)}</span>
+          </div>
+          <div class="receipt-row"><span>အရင်းဈေး Update</span><span>${p.updateBuyPrice ? 'လုပ်ပြီး' : 'မလုပ်ပါ'}</span></div>
+        </div>
+      `;
+      els.detailModal.classList.add('open');
+      return;
+    }
 
     const payHistoryHtml = (p.payments || []).length
       ? `
@@ -819,13 +1218,15 @@
       showToast('ထုတ်ယူစရာ ဝယ်ယူမှုမှတ်တမ်း မရှိပါ');
       return;
     }
-    const headers = ['PO_ID', 'Date', 'SupplierInvoice', 'Supplier', 'Phone', 'Items', 'Subtotal', 'Discount', 'TransportFee', 'GrandTotal', 'Paid', 'Due', 'Status', 'Note'];
+    const headers = ['ID', 'Type', 'Date', 'SupplierInvoice', 'SourceOrSupplier', 'Phone', 'RawCosts', 'Items', 'Subtotal', 'Discount', 'TransportFee', 'GrandTotal', 'Paid', 'Due', 'Status', 'Note'];
     const rows = filtered.map(p => [
       p.id,
+      p.entryType === 'production' ? 'Self-Production' : 'Supplier',
       p.purchaseDate,
       p.invoiceNo,
       p.supplierName,
       p.supplierPhone,
+      (p.rawCosts || []).map(rc => `${rc.label}:${rc.amount}`).join('; '),
       (p.items || []).map(i => `${i.name} x${i.qty} @${i.unitCost}`).join('; '),
       p.subtotal,
       p.discount,
@@ -893,6 +1294,91 @@
       if (act === 'view') openDetailModal(id);
       else if (act === 'pay') openPayModal(id);
       else if (act === 'delete') deletePurchase(id);
+    });
+
+    // Mode Switcher inside Stock-In Modal
+    els.entryModeGroup?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-po-mode]');
+      if (!btn) return;
+      setEntryModeUI(btn.dataset.poMode);
+    });
+
+    // Self-Production: Raw Cost Rows & Quick Chips
+    els.btnAddRawCostRow?.addEventListener('click', () => addRawCostRow(''));
+
+    els.rawCostChips?.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-cost-label]');
+      if (!chip) return;
+      addRawCostRow(chip.dataset.costLabel);
+    });
+
+    els.rawCostList?.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-raw-rm]')) return;
+      const row = e.target.closest('.po-raw-cost-row');
+      if (!row) return;
+      rawCostRows = rawCostRows.filter(r => r.id !== row.dataset.rawId);
+      renderRawCostRows();
+    });
+
+    els.rawCostList?.addEventListener('input', (e) => {
+      const row = e.target.closest('.po-raw-cost-row');
+      if (!row) return;
+      const rc = rawCostRows.find(r => r.id === row.dataset.rawId);
+      if (!rc) return;
+      if (e.target.classList.contains('po-raw-label')) {
+        rc.label = e.target.value;
+      } else if (e.target.classList.contains('po-raw-amt')) {
+        rc.amount = e.target.value === '' ? '' : Math.max(0, Number(e.target.value) || 0);
+        updateRawCostTotalUI();
+      }
+    });
+
+    // Self-Production: Finished Goods Output Picker & List
+    els.fProdOutputSelect?.addEventListener('change', () => {
+      if (els.fProdOutputSelect.value) {
+        els.fProdOutputQty?.focus();
+        els.fProdOutputQty?.select();
+      }
+    });
+
+    els.btnProdAddOutput?.addEventListener('click', addProdOutputFromPicker);
+
+    els.prodOutputList?.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-out-rm]')) return;
+      const row = e.target.closest('.po-prod-out-row');
+      if (!row) return;
+      prodOutputItems = prodOutputItems.filter(d => d.key !== row.dataset.outKey);
+      renderProdOutputItems();
+    });
+
+    els.prodOutputList?.addEventListener('input', (e) => {
+      if (!e.target.classList.contains('po-out-qty')) return;
+      const row = e.target.closest('.po-prod-out-row');
+      if (!row) return;
+      const item = prodOutputItems.find(d => d.key === row.dataset.outKey);
+      if (!item) return;
+      item.qty = Math.max(0, Number(e.target.value) || 0);
+      // Update all unit costs live without losing focus on active input
+      const { map } = computeProductionAllocations();
+      els.prodOutputList.querySelectorAll('.po-prod-out-row').forEach(rEl => {
+        const it = prodOutputItems.find(x => x.key === rEl.dataset.outKey);
+        if (!it) return;
+        const alloc = map.get(it.key) || { lineTotal: 0, unitCost: 0 };
+        const nextStock = Number((it.currentStock + (Number(it.qty) || 0)).toFixed(2));
+        const stEl = rEl.querySelector('.product-sku strong');
+        const costEl = rEl.querySelector('.po-unit-cost-val');
+        const mEl = rEl.querySelector('.po-margin-pill');
+        if (stEl) stEl.textContent = String(nextStock);
+        if (costEl) costEl.textContent = `MMK ${formatShortMMK(alloc.unitCost)}`;
+        if (mEl && (Number(it.sellPrice) || 0) > 0 && alloc.unitCost > 0) {
+          const sell = Number(it.sellPrice);
+          const prof = sell - alloc.unitCost;
+          const pct = Math.round((prof / sell) * 100);
+          mEl.textContent = `ရောင်း ${formatShortMMK(sell)} · မြတ် ${prof >= 0 ? '+' : ''}${formatShortMMK(prof)} (${pct}%)`;
+          mEl.classList.toggle('net-pos', prof >= 0);
+          mEl.classList.toggle('net-neg', prof < 0);
+        }
+      });
     });
 
     // New Purchase Modal: Inline Supplier toggle

@@ -13,10 +13,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=78" />
-  <script src="sidebar.js?v=78" defer></script>
-  <script src="store.js?v=78" defer></script>
-  <script src="purchases.js?v=78" defer></script>
+  <link rel="stylesheet" href="style.css?v=79" />
+  <script src="sidebar.js?v=79" defer></script>
+  <script src="store.js?v=79" defer></script>
+  <script src="purchases.js?v=79" defer></script>
 </head>
 <body data-page="purchases">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -28,11 +28,11 @@
       <div>
         <div class="dash-eyebrow">ကုန်ပစ္စည်း · ကုန်အဝင်</div>
         <h1 class="page-title">ဝယ်ယူမှုများ</h1>
-        <p class="page-subtitle">ဒိုင်မှ ကုန်ဝယ်တင်မှတ်တမ်း — သိမ်းလိုက်သည်နှင့် Stock အလိုအလျောက်တိုးပြီး Supplier အကြွေး မှတ်ပေးမည်။</p>
+        <p class="page-subtitle">Supplier ဝယ်ယူမှု နှင့် ကိုယ်တိုင်ကြော်လှော်ထုတ်လုပ် ကုန်အဝင်မှတ်တမ်း — Stock နှင့် အရင်းဈေး အလိုအလျောက် Update လုပ်ပေးမည်။</p>
       </div>
       <button class="btn-primary" id="btnNewPurchase" type="button">
         <span>+</span>
-        <span>ဝယ်ယူမှုအသစ် ထည့်မည်</span>
+        <span>ကုန်အဝင်အသစ် ထည့်မည်</span>
       </button>
     </header>
 
@@ -142,6 +142,8 @@
 
           <div class="deli-chip-row" id="poQuickFilters">
             <button type="button" class="deli-chip active" data-qfilter="all">အားလုံး</button>
+            <button type="button" class="deli-chip" data-qfilter="supplier_only">Supplier ဝယ်ယူမှု</button>
+            <button type="button" class="deli-chip chip-prod" data-qfilter="production_only">ကိုယ်တိုင်ထုတ်လုပ်</button>
             <button type="button" class="deli-chip chip-danger" data-qfilter="unpaid_any">အကြွေးကျန်ရှိ</button>
             <button type="button" class="deli-chip" data-qfilter="partial">တစ်ဝက်ရှင်း</button>
             <button type="button" class="deli-chip" data-qfilter="paid">အကျေရှင်းပြီး</button>
@@ -183,8 +185,8 @@
             <thead>
               <tr>
                 <th>ရက်စွဲ / ဘောင်ချာ</th>
-                <th>Supplier</th>
-                <th>ဝယ်ယူပစ္စည်းများ</th>
+                <th>အရင်းအမြစ် / Supplier</th>
+                <th>ကုန်အဝင် ပစ္စည်းများ</th>
                 <th class="text-right">စုစုပေါင်း</th>
                 <th class="text-right">ပေးပြီး / အကြွေးကျန်</th>
                 <th class="text-right">လုပ်ဆောင်ချက်များ</th>
@@ -206,134 +208,168 @@
     </div>
   </main>
 
-  <!-- New Purchase / Stock-In Modal -->
+  <!-- New Purchase / Self-Production Stock-In Modal -->
   <div class="modal-backdrop" id="purchaseModal">
     <div class="modal-box po-modal-box">
-      <div class="modal-header">
-        <h2 class="modal-title">ဝယ်ယူမှုအသစ် (ကုန်အဝင်)</h2>
+      <div class="modal-header po-modal-header">
+        <h2 class="modal-title" id="poModalTitle">ကုန်အဝင်အသစ် ထည့်ရန်</h2>
         <button class="modal-close" type="button" data-close="purchaseModal">&times;</button>
       </div>
       <form id="purchaseForm">
-        <div class="modal-body">
-          <div class="form-grid">
-            <!-- Supplier Selection + Inline New Supplier -->
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="fPoSupplierSelect">Supplier / ပင်ရင်းဒိုင် *</label>
-                <div class="select-wrap full-width">
-                  <select id="fPoSupplierSelect" class="form-control exp-select" required>
-                    <option value="">Supplier ရွေးရန်...</option>
-                  </select>
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="fPoDate">ဝယ်ယူသည့်ရက် *</label>
-                <input type="date" id="fPoDate" class="form-control" required />
-              </div>
+        <div class="modal-body po-modal-body">
+          <div class="prod-form-stack">
+            <!-- Mode Switcher: Supplier Purchase vs Self-Production -->
+            <div class="segment-control prod-type-segment" id="poEntryModeGroup">
+              <button type="button" class="segment-btn active" data-po-mode="supplier">Supplier ဝယ်ယူမှု</button>
+              <button type="button" class="segment-btn" data-po-mode="production">ကိုယ်တိုင်ထုတ်လုပ် / ကြော်လှော်</button>
             </div>
+            <input type="hidden" id="fPoEntryMode" value="supplier" />
 
-            <!-- Inline Quick New Supplier Fields (shown when "+ Supplier အသစ်ထည့်" selected) -->
-            <div class="form-section-box hidden" id="inlineNewSupplierBox">
-              <div class="section-box-title">Supplier အသစ် (တစ်ခါတည်း သိမ်းမည်)</div>
-              <div class="form-row-2">
+            <!-- ==========================================
+                 MODE A: SUPPLIER PURCHASE SECTION
+                 ========================================== -->
+            <div id="poSupplierModeWrap" class="prod-form-stack">
+              <div class="form-row-2 prod-row-aligned">
                 <div class="form-group">
-                  <label for="fPoNewSupName">Supplier အမည် *</label>
-                  <input type="text" id="fPoNewSupName" class="form-control" placeholder="ဥပမာ- ဦးမောင် ပွဲရုံ" />
+                  <label for="fPoSupplierSelect">Supplier / ပင်ရင်းဒိုင် *</label>
+                  <div class="select-wrap full-width">
+                    <select id="fPoSupplierSelect" class="form-control exp-select">
+                      <option value="">Supplier ရွေးရန်...</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="form-group">
-                  <label for="fPoNewSupPhone">ဖုန်းနံပါတ်</label>
-                  <input type="tel" id="fPoNewSupPhone" class="form-control" placeholder="09..." />
+                  <label for="fPoDate">ဝယ်ယူသည့်ရက် *</label>
+                  <input type="date" id="fPoDate" class="form-control" required />
                 </div>
               </div>
-            </div>
 
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="fPoInvoiceNo">ဒိုင်ဘောင်ချာနံပါတ် (ရွေးချယ်ရန်)</label>
-                <input type="text" id="fPoInvoiceNo" class="form-control" placeholder="ဥပမာ- B-1045" />
-              </div>
-              <div class="form-group">
-                <label for="fPoNote">မှတ်ချက်</label>
-                <input type="text" id="fPoNote" class="form-control" placeholder="ဥပမာ- ဘုရင့်နောင် ဈေးဝယ်..." />
-              </div>
-            </div>
-
-            <!-- Product & Variant Picker Section -->
-            <div class="form-section-box">
-              <div class="section-box-title">ဝယ်ယူမည့် ကုန်ပစ္စည်းများ ရွေးထည့်ရန်</div>
-
-              <div class="po-picker-grid">
-                <div class="select-wrap full-width">
-                  <select id="fPoProductSelect" class="form-control exp-select">
-                    <option value="">ကုန်ပစ္စည်း / အထုပ်ခွဲ ရွေးပါ...</option>
-                  </select>
-                </div>
-
-                <div class="po-picker-nums">
+              <!-- Inline Quick New Supplier Fields -->
+              <div class="prod-section-card hidden" id="inlineNewSupplierBox">
+                <div class="section-box-title">Supplier အသစ် (တစ်ခါတည်း သိမ်းမည်)</div>
+                <div class="form-row-2 prod-row-aligned">
                   <div class="form-group">
-                    <label for="fPoItemQty">အရေအတွက်</label>
-                    <input type="number" id="fPoItemQty" class="form-control" min="0.1" step="any" value="1" />
+                    <label for="fPoNewSupName">Supplier အမည် *</label>
+                    <input type="text" id="fPoNewSupName" class="form-control" placeholder="ဥပမာ- ဦးမောင် ပွဲရုံ" />
                   </div>
                   <div class="form-group">
-                    <label for="fPoItemCost">တစ်ခုဝယ်ဈေး (MMK)</label>
-                    <input type="number" id="fPoItemCost" class="form-control" min="0" step="any" value="0" />
+                    <label for="fPoNewSupPhone">ဖုန်းနံပါတ်</label>
+                    <input type="tel" id="fPoNewSupPhone" class="form-control" placeholder="09..." />
                   </div>
-                  <button type="button" class="btn-primary po-add-item-btn" id="btnPoAddItem">+ ထည့်</button>
                 </div>
               </div>
 
-              <!-- Selected Purchase Items List -->
-              <div class="po-items-list mt-12" id="poItemsList"></div>
-
-              <label class="inline-check mt-12">
-                <input type="checkbox" id="chkPoUpdateBuyPrice" checked />
-                <span>ဝယ်ဈေးအသစ်ကို ကုန်ပစ္စည်းစာရင်းထဲ အလိုအလျောက် Update လုပ်မည်</span>
-              </label>
-            </div>
-
-            <!-- Totals & Payment Section -->
-            <div class="form-section-box">
-              <div class="section-box-title">ငွေစာရင်း နှင့် အကြွေးမှတ်တမ်း</div>
-
-              <div class="po-totals-stack">
-                <div class="total-line">
-                  <span>ပစ္စည်းဖိုး စုစုပေါင်း</span>
-                  <strong id="txtPoSubtotal">MMK 0.00</strong>
-                </div>
-
-                <div class="form-row-2">
-                  <div class="form-group">
-                    <label for="fPoDiscount">လျှော့ဈေး (MMK)</label>
-                    <input type="number" id="fPoDiscount" class="form-control" min="0" step="any" value="0" />
-                  </div>
-                  <div class="form-group">
-                    <label for="fPoTransport">ကားခ / ပို့ခ (MMK)</label>
-                    <input type="number" id="fPoTransport" class="form-control" min="0" step="any" value="0" />
-                  </div>
-                </div>
-
-                <div class="grand-total-line">
-                  <span>စုစုပေါင်း ကျသင့်ငွေ</span>
-                  <strong id="txtPoGrandTotal">MMK 0.00</strong>
-                </div>
-              </div>
-
-              <!-- Payment Preset Buttons -->
-              <div class="pay-preset-row mt-12" id="poPayPresets">
-                <button type="button" class="pay-preset-btn active" data-preset="paid">အကျေရှင်း (Paid)</button>
-                <button type="button" class="pay-preset-btn" data-preset="partial">တစ်ဝက် / စရန်</button>
-                <button type="button" class="pay-preset-btn" data-preset="unpaid">အကြွေး (Credit)</button>
-              </div>
-
-              <div class="form-row-2 mt-10">
+              <div class="form-row-2 prod-row-aligned">
                 <div class="form-group">
-                  <label for="fPoPaidNow">ယခုရှင်းငွေ (MMK)</label>
-                  <input type="number" id="fPoPaidNow" class="form-control" min="0" step="any" value="0" />
+                  <label for="fPoInvoiceNo">ဒိုင်ဘောင်ချာနံပါတ် (ရွေးချယ်ရန်)</label>
+                  <input type="text" id="fPoInvoiceNo" class="form-control" placeholder="ဥပမာ- B-1045" />
                 </div>
-                <div class="form-group" id="poPayMethodGroup">
-                  <label for="fPoPayMethod">ငွေပေးချေမှု</label>
-                  <select id="fPoPayMethod" class="form-control">
-                    <option value="Cash">Cash</option>
+                <div class="form-group">
+                  <label for="fPoNote">မှတ်ချက်</label>
+                  <input type="text" id="fPoNote" class="form-control" placeholder="ဥပမာ- ဘုရင့်နောင် ဈေးဝယ်..." />
+                </div>
+              </div>
+
+              <!-- Product & Variant Picker Section -->
+              <div class="prod-section-card">
+                <div class="section-box-title">ဝယ်ယူမည့် ကုန်ပစ္စည်းများ ရွေးထည့်ရန်</div>
+
+                <div class="po-picker-grid">
+                  <div class="select-wrap full-width">
+                    <select id="fPoProductSelect" class="form-control exp-select">
+                      <option value="">ကုန်ပစ္စည်း / အထုပ်ခွဲ ရွေးပါ...</option>
+                    </select>
+                  </div>
+
+                  <div class="po-picker-nums">
+                    <div class="form-group">
+                      <label for="fPoItemQty">အရေအတွက်</label>
+                      <input type="number" id="fPoItemQty" class="form-control" min="0.1" step="any" value="1" />
+                    </div>
+                    <div class="form-group">
+                      <label for="fPoItemCost">တစ်ခုဝယ်ဈေး (MMK)</label>
+                      <input type="number" id="fPoItemCost" class="form-control" min="0" step="any" value="0" />
+                    </div>
+                    <button type="button" class="btn-primary po-add-item-btn" id="btnPoAddItem">+ ထည့်</button>
+                  </div>
+                </div>
+
+                <!-- Selected Purchase Items List -->
+                <div class="po-items-list mt-12" id="poItemsList"></div>
+              </div>
+
+              <!-- Totals & Payment Section -->
+              <div class="prod-section-card">
+                <div class="section-box-title">ငွေစာရင်း နှင့် အကြွေးမှတ်တမ်း</div>
+
+                <div class="po-totals-stack">
+                  <div class="total-line">
+                    <span>ပစ္စည်းဖိုး စုစုပေါင်း</span>
+                    <strong id="txtPoSubtotal">MMK 0.00</strong>
+                  </div>
+
+                  <div class="form-row-2 prod-row-aligned">
+                    <div class="form-group">
+                      <label for="fPoDiscount">လျှော့ဈေး (MMK)</label>
+                      <input type="number" id="fPoDiscount" class="form-control" min="0" step="any" value="0" />
+                    </div>
+                    <div class="form-group">
+                      <label for="fPoTransport">ကားခ / ပို့ခ (MMK)</label>
+                      <input type="number" id="fPoTransport" class="form-control" min="0" step="any" value="0" />
+                    </div>
+                  </div>
+
+                  <div class="grand-total-line">
+                    <span>စုစုပေါင်း ကျသင့်ငွေ</span>
+                    <strong id="txtPoGrandTotal">MMK 0.00</strong>
+                  </div>
+                </div>
+
+                <!-- Payment Preset Buttons -->
+                <div class="pay-preset-row mt-12" id="poPayPresets">
+                  <button type="button" class="pay-preset-btn active" data-preset="paid">အကျေရှင်း (Paid)</button>
+                  <button type="button" class="pay-preset-btn" data-preset="partial">တစ်ဝက် / စရန်</button>
+                  <button type="button" class="pay-preset-btn" data-preset="unpaid">အကြွေး (Credit)</button>
+                </div>
+
+                <div class="form-row-2 prod-row-aligned mt-10">
+                  <div class="form-group">
+                    <label for="fPoPaidNow">ယခုရှင်းငွေ (MMK)</label>
+                    <input type="number" id="fPoPaidNow" class="form-control" min="0" step="any" value="0" />
+                  </div>
+                  <div class="form-group" id="poPayMethodGroup">
+                    <label for="fPoPayMethod">ငွေပေးချေမှု</label>
+                    <select id="fPoPayMethod" class="form-control">
+                      <option value="Cash">Cash</option>
+                      <option value="KBZ Pay">KBZ Pay</option>
+                      <option value="Wave Pay">Wave Pay</option>
+                      <option value="AYA Pay">AYA Pay</option>
+                      <option value="CB Pay">CB Pay</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="cod-readout-box is-paid mt-10" id="poDueReadoutBox">
+                  <span id="poDueReadoutLabel">ပေးရန်ကျန် (Supplier အကြွေး)</span>
+                  <strong id="txtPoDueReadout">MMK 0.00</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================
+                 MODE B: SELF-PRODUCTION / COOKING SECTION
+                 ========================================== -->
+            <div id="poProductionModeWrap" class="prod-form-stack hidden">
+              <div class="form-row-2 prod-row-aligned">
+                <div class="form-group">
+                  <label for="fProdDate">ထုတ်လုပ် / ကြော်လှော်ရက် *</label>
+                  <input type="date" id="fProdDate" class="form-control" />
+                </div>
+                <div class="form-group">
+                  <label for="fProdPayMethod">ကုန်ကြမ်းရှင်းနည်း (လက်ငင်း)</label>
+                  <select id="fProdPayMethod" class="form-control">
+                    <option value="Cash">Cash (ငွေသား)</option>
                     <option value="KBZ Pay">KBZ Pay</option>
                     <option value="Wave Pay">Wave Pay</option>
                     <option value="AYA Pay">AYA Pay</option>
@@ -343,17 +379,72 @@
                 </div>
               </div>
 
-              <div class="cod-readout-box is-paid mt-10" id="poDueReadoutBox">
-                <span id="poDueReadoutLabel">ပေးရန်ကျန် (Supplier အကြွေး)</span>
-                <strong id="txtPoDueReadout">MMK 0.00</strong>
+              <div class="form-group">
+                <label for="fProdNote">ထုတ်လုပ်မှု မှတ်ချက် (ရွေးချယ်ရန်)</label>
+                <input type="text" id="fProdNote" class="form-control" placeholder="ဥပမာ- ဆိတ်သားခြောက် ၅ ပိဿာကြော် / ငါးကြီးကြွပ်တိုက်ကျော် တစ်အိုး" />
+              </div>
+
+              <!-- Step 1: Raw Materials & Production Costs -->
+              <div class="prod-section-card">
+                <div class="tier-header" style="margin-bottom:8px;">
+                  <span class="section-box-title" style="margin-bottom:0;">၁။ ကုန်ကြမ်း နှင့် ထုတ်လုပ်စရိတ် (MMK)</span>
+                  <button type="button" class="prod-inline-add-btn" id="btnAddRawCostRow">+ စရိတ်ထည့်</button>
+                </div>
+
+                <div class="po-quick-cost-chips" id="poRawCostChips">
+                  <button type="button" class="po-cost-chip" data-cost-label="အသား / ငါး / ကုန်ကြမ်း">+ အသား/ငါး</button>
+                  <button type="button" class="po-cost-chip" data-cost-label="ဆီ / ဟင်းခတ်">+ ဆီ/ဟင်းခတ်</button>
+                  <button type="button" class="po-cost-chip" data-cost-label="ထုပ်ပိုးအိတ် / ဘူး / စတစ်ကာ">+ အိတ်/ဘူး</button>
+                  <button type="button" class="po-cost-chip" data-cost-label="ဂတ်စ် / မီး / လုပ်အား">+ ဂတ်စ်/မီး</button>
+                </div>
+
+                <div class="po-raw-cost-list mt-10" id="poRawCostList"></div>
+
+                <div class="po-raw-total-bar mt-10">
+                  <span>စုစုပေါင်း ကုန်ကြမ်းစရိတ်</span>
+                  <strong id="txtProdRawTotal">MMK 0.00</strong>
+                </div>
+              </div>
+
+              <!-- Step 2: Finished Goods Output -->
+              <div class="prod-section-card">
+                <div class="section-box-title">၂။ ထွက်လာသော ကုန်ချောအထုပ်များ (Stock ပေါင်းမည်)</div>
+
+                <div class="po-picker-grid">
+                  <div class="select-wrap full-width">
+                    <select id="fProdOutputSelect" class="form-control exp-select">
+                      <option value="">ထွက်ရှိ ကုန်ချော / အထုပ်ခွဲ ရွေးပါ...</option>
+                    </select>
+                  </div>
+
+                  <div class="po-prod-out-nums">
+                    <div class="form-group">
+                      <label for="fProdOutputQty">ထွက်ရှိအရေအတွက် (ထုပ်/ခု)</label>
+                      <input type="number" id="fProdOutputQty" class="form-control" min="0.1" step="any" value="1" />
+                    </div>
+                    <button type="button" class="btn-primary po-add-item-btn" id="btnProdAddOutput">+ ထည့်</button>
+                  </div>
+                </div>
+
+                <div class="po-items-list mt-12" id="poProdOutputList"></div>
+
+                <div class="field-hint mt-10">
+                  * ထွက်ရှိအထုပ်များအပေါ် ကုန်ကြမ်းစရိတ်ကို အချိုးကျခွဲပြီး ၁ ထုပ်အရင်းဈေး အလိုအလျောက် တွက်ပေးပါမည် (အသုံးစရိတ်ထဲ ထပ်ထည့်စရာ မလိုပါ)
+                </div>
               </div>
             </div>
+
+            <!-- Shared Update Buy Price Checkbox -->
+            <label class="inline-check po-shared-check">
+              <input type="checkbox" id="chkPoUpdateBuyPrice" checked />
+              <span id="lblPoUpdateBuyPrice">ဝယ်ဈေးအသစ်ကို ကုန်ပစ္စည်းစာရင်းထဲ အလိုအလျောက် Update လုပ်မည်</span>
+            </label>
           </div>
         </div>
 
-        <div class="modal-footer">
-          <button type="button" class="pill-btn" data-close="purchaseModal">မလုပ်တော့ပါ</button>
-          <button type="submit" class="btn-primary btn-save">သိမ်းပြီး Stock ပေါင်းထည့်မည်</button>
+        <div class="modal-footer prod-modal-footer">
+          <button type="button" class="pill-btn prod-footer-cancel" data-close="purchaseModal">မလုပ်တော့ပါ</button>
+          <button type="submit" class="btn-primary btn-save prod-footer-save" id="btnPoSubmit">သိမ်းပြီး Stock ပေါင်းထည့်မည်</button>
         </div>
       </form>
     </div>

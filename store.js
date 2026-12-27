@@ -1993,6 +1993,9 @@
      PURCHASE STORE (ဝယ်ယူမှုများ / ကုန်အဝင် + Supplier အကြွေး)
      ======================================================= */
   function normalizePurchase(p) {
+    const entryType = p.entryType === 'production' ? 'production' : 'supplier';
+    const isProd = entryType === 'production';
+
     const items = Array.isArray(p.items) ? p.items.map(it => {
       const qty = Math.max(0, Number(it.qty) || 0);
       const unitCost = Math.max(0, Number(it.unitCost) || 0);
@@ -2015,21 +2018,33 @@
       };
     }).filter(it => it.name && it.qty > 0) : [];
 
+    const rawCosts = isProd && Array.isArray(p.rawCosts)
+      ? p.rawCosts.map(rc => ({
+          label: String(rc.label || 'ကုန်ကြမ်းစရိတ်').trim() || 'ကုန်ကြမ်းစရိတ်',
+          amount: Math.max(0, Number(rc.amount) || 0)
+        })).filter(rc => rc.amount > 0)
+      : [];
+
+    const rawCostTotal = rawCosts.reduce((sum, rc) => sum + rc.amount, 0);
     const subtotal = p.subtotal !== undefined
       ? Math.max(0, Number(p.subtotal) || 0)
-      : items.reduce((sum, it) => sum + it.total, 0);
-    const discount = Math.max(0, Number(p.discount) || 0);
-    const transportFee = Math.max(0, Number(p.transportFee) || 0);
+      : (isProd && rawCostTotal > 0 ? rawCostTotal : items.reduce((sum, it) => sum + it.total, 0));
+    const discount = isProd ? 0 : Math.max(0, Number(p.discount) || 0);
+    const transportFee = isProd ? 0 : Math.max(0, Number(p.transportFee) || 0);
     const grandTotal = p.grandTotal !== undefined
       ? Math.max(0, Number(p.grandTotal) || 0)
       : Math.max(0, subtotal - discount + transportFee);
 
-    const paidAmount = Math.min(grandTotal, Math.max(0, Number(p.paidAmount) || 0));
-    const dueAmount = Math.max(0, grandTotal - paidAmount);
+    const paidAmount = isProd
+      ? grandTotal
+      : Math.min(grandTotal, Math.max(0, Number(p.paidAmount) || 0));
+    const dueAmount = isProd ? 0 : Math.max(0, grandTotal - paidAmount);
 
     let paymentStatus = 'paid';
-    if (dueAmount > 0 && paidAmount > 0) paymentStatus = 'partial';
-    else if (dueAmount > 0) paymentStatus = 'unpaid';
+    if (!isProd) {
+      if (dueAmount > 0 && paidAmount > 0) paymentStatus = 'partial';
+      else if (dueAmount > 0) paymentStatus = 'unpaid';
+    }
 
     const payments = Array.isArray(p.payments) ? p.payments.map((pay, idx) => ({
       id: pay.id || ('PAY-' + idx + '-' + (Number(pay.createdAt) || Date.now())),
@@ -2041,12 +2056,16 @@
     })).filter(x => x.amount > 0) : [];
 
     return {
-      id: p.id || ('PO-' + Date.now().toString().slice(-6)),
+      id: p.id || ((isProd ? 'PRD-' : 'PO-') + Date.now().toString().slice(-6)),
+      entryType,
       purchaseDate: String(p.purchaseDate || getLocalIsoDate()).trim(),
-      invoiceNo: String(p.invoiceNo || '').trim(),
-      supplierId: String(p.supplierId || '').trim(),
-      supplierName: String(p.supplierName || 'လက်လီဒိုင် / ဈေးဝယ်').trim(),
-      supplierPhone: String(p.supplierPhone || '').trim(),
+      invoiceNo: isProd ? '' : String(p.invoiceNo || '').trim(),
+      supplierId: isProd ? '' : String(p.supplierId || '').trim(),
+      supplierName: isProd
+        ? String(p.supplierName || 'ကိုယ်တိုင်ထုတ်လုပ် / ကြော်လှော်').trim()
+        : String(p.supplierName || 'လက်လီဒိုင် / ဈေးဝယ်').trim(),
+      supplierPhone: isProd ? '' : String(p.supplierPhone || '').trim(),
+      rawCosts,
       items,
       subtotal,
       discount,
@@ -2059,7 +2078,7 @@
       payments,
       stockAdded: p.stockAdded !== undefined ? Boolean(p.stockAdded) : true,
       updateBuyPrice: Boolean(p.updateBuyPrice),
-      landedCostApplied: Boolean(p.landedCostApplied),
+      landedCostApplied: isProd ? true : Boolean(p.landedCostApplied),
       note: String(p.note || '').trim(),
       createdBy: String(p.createdBy || getCurrentActorInfo().name).trim(),
       createdAt: Number(p.createdAt) || Date.now(),
@@ -2075,7 +2094,10 @@
 
     async add(payload) {
       const list = await this.getAll();
-      const initialPaid = Math.max(0, Number(payload.paidAmount) || 0);
+      const isProd = payload.entryType === 'production';
+      const initialPaid = isProd
+        ? Math.max(0, Number(payload.grandTotal) || 0)
+        : Math.max(0, Number(payload.paidAmount) || 0);
       const initialPayments = Array.isArray(payload.payments) && payload.payments.length
         ? payload.payments
         : (initialPaid > 0
@@ -2084,14 +2106,14 @@
                 date: payload.purchaseDate || getLocalIsoDate(),
                 amount: initialPaid,
                 method: payload.paymentMethod || 'Cash',
-                note: 'ဝယ်ယူစဉ် ငွေရှင်း',
+                note: isProd ? 'ကိုယ်တိုင်ထုတ်လုပ် ကုန်ကြမ်းစရိတ် (လက်ငင်း)' : 'ဝယ်ယူစဉ် ငွေရှင်း',
                 createdAt: Date.now()
               }]
             : []);
 
       const record = normalizePurchase({
         ...payload,
-        id: payload.id || generateUniqueCode('PO', list),
+        id: payload.id || generateUniqueCode(isProd ? 'PRD' : 'PO', list),
         payments: initialPayments,
         createdAt: Date.now(),
         updatedAt: Date.now()
@@ -2100,17 +2122,22 @@
       list.unshift(record);
       writeJson(KEYS.PURCHASES, list);
 
+      const qtySum = (record.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0);
       ActivityStore.log({
         module: 'purchase',
         action: 'create',
         unusual: record.dueAmount > 0,
         refId: record.id,
-        title: `ကုန်ဝယ်ယူမှု ${record.id} — MMK ${fmtLogNum(record.grandTotal)}`,
-        detail: [
-          record.supplierName,
-          `${record.items.length} မျိုး`,
-          record.dueAmount > 0 ? `အကြွေးကျန် MMK ${fmtLogNum(record.dueAmount)}` : 'အကျေရှင်းပြီး'
-        ].filter(Boolean).join(' · ')
+        title: isProd
+          ? `ကိုယ်တိုင်ထုတ်လုပ် ${record.id} — MMK ${fmtLogNum(record.grandTotal)}`
+          : `ကုန်ဝယ်ယူမှု ${record.id} — MMK ${fmtLogNum(record.grandTotal)}`,
+        detail: isProd
+          ? [`ကုန်ချော ${record.items.length} မျိုး (${qtySum} ခု)`, record.paymentMethod, record.note].filter(Boolean).join(' · ')
+          : [
+              record.supplierName,
+              `${record.items.length} မျိုး`,
+              record.dueAmount > 0 ? `အကြွေးကျန် MMK ${fmtLogNum(record.dueAmount)}` : 'အကျေရှင်းပြီး'
+            ].filter(Boolean).join(' · ')
       });
 
       return record;
@@ -2185,12 +2212,13 @@
       const list = all.filter(p => p.id !== id);
       writeJson(KEYS.PURCHASES, list);
       if (target) {
+        const isProd = target.entryType === 'production';
         ActivityStore.log({
           module: 'purchase',
           action: 'delete',
           unusual: true,
           refId: id,
-          title: `ဝယ်ယူမှု ဖျက်လိုက်သည် — ${id}`,
+          title: isProd ? `ကိုယ်တိုင်ထုတ်လုပ် ဖျက်လိုက်သည် — ${id}` : `ဝယ်ယူမှု ဖျက်လိုက်သည် — ${id}`,
           detail: `${target.supplierName} · MMK ${fmtLogNum(target.grandTotal)}`
         });
       }

@@ -331,11 +331,17 @@
       returnedDeliCount += 1;
     });
 
-    // Purchases & Supplier Payable Summary + Unallocated Purchase Freight/Discount (Bug #3)
+    // Purchases & Self-Production Summary + Unallocated Purchase Freight/Discount
     const periodPurchases = purchases.filter(p => inRange(p.purchaseDate));
-    const periodPurchaseTotal = periodPurchases.reduce((s, p) => s + (Number(p.grandTotal) || 0), 0);
-    const periodPurchasePaid = periodPurchases.reduce((s, p) => s + (Number(p.paidAmount) || 0), 0);
-    const allTimeSupplierDue = purchases.reduce((s, p) => s + (Number(p.dueAmount) || 0), 0);
+    const supplierPeriodPurchases = periodPurchases.filter(p => p.entryType !== 'production');
+    const productionPeriodBatches = periodPurchases.filter(p => p.entryType === 'production');
+
+    const periodPurchaseTotal = supplierPeriodPurchases.reduce((s, p) => s + (Number(p.grandTotal) || 0), 0);
+    const periodPurchasePaid = supplierPeriodPurchases.reduce((s, p) => s + (Number(p.paidAmount) || 0), 0);
+    const periodProductionTotal = productionPeriodBatches.reduce((s, p) => s + (Number(p.grandTotal) || 0), 0);
+    const allTimeSupplierDue = purchases
+      .filter(p => p.entryType !== 'production')
+      .reduce((s, p) => s + (Number(p.dueAmount) || 0), 0);
 
     let unallocatedPurchaseTransport = 0;
     let unallocatedPurchaseDiscount = 0;
@@ -387,9 +393,11 @@
       netMargin,
       paymentBuckets: [...payMap.values()].sort((a, b) => b.amount - a.amount),
       topProducts: [...prodMap.values()],
-      periodPurchaseCount: periodPurchases.length,
+      periodPurchaseCount: supplierPeriodPurchases.length,
       periodPurchaseTotal,
       periodPurchasePaid,
+      periodProductionCount: productionPeriodBatches.length,
+      periodProductionTotal,
       allTimeSupplierDue
     };
   }
@@ -550,13 +558,18 @@
     // 4. Purchases, Supplier Debt & Stock Adjust Summary
     els.supStockSummary.innerHTML = `
       <div class="rpt-pnl-row">
-        <span>ကာလအတွင်း ကုန်ဝယ်ယူမှု (${s.periodPurchaseCount} ဘောင်ချာ)</span>
+        <span>Supplier ဝယ်ယူမှု (${s.periodPurchaseCount} ဘောင်ချာ)</span>
         <strong>${formatMMK(s.periodPurchaseTotal)}</strong>
       </div>
       <div class="rpt-pnl-row is-sub">
-        <span>ဝယ်ယူမှု ပေးချေပြီးငွေ</span>
+        <span>Supplier ပေးချေပြီးငွေ</span>
         <span class="net-pos">${formatMMK(s.periodPurchasePaid)}</span>
       </div>
+      ${s.periodProductionCount > 0 ? `
+      <div class="rpt-pnl-row">
+        <span>ကိုယ်တိုင်ထုတ်လုပ် / ကြော်လှော် (${s.periodProductionCount} ကြိမ်)</span>
+        <strong>${formatMMK(s.periodProductionTotal)}</strong>
+      </div>` : ''}
       <div class="rpt-pnl-row is-divider">
         <span>လက်ရှိ Supplier အကြွေးကျန် (စုစုပေါင်း)</span>
         <strong class="${s.allTimeSupplierDue > 0 ? 'net-neg' : 'net-pos'}">${formatMMK(s.allTimeSupplierDue)}</strong>
@@ -632,6 +645,8 @@
       ['P&L', 'Unallocated Purchase Freight/Disc', -s.purchaseFreightNet, ''],
       ['P&L', 'Net Profit', s.netProfit, `${s.netMargin.toFixed(1)}%`],
       ['P&L', 'Delivery Fees Collected', s.totalDeliveryCharged, ''],
+      ['StockIn', 'Supplier Purchases', s.periodPurchaseTotal, `${s.periodPurchaseCount} bills`],
+      ['StockIn', 'Self-Production Raw Costs', s.periodProductionTotal, `${s.periodProductionCount} batches`],
       ...s.paymentBuckets.map(b => ['Payment', b.label, b.amount, `${b.count} txns`]),
       ...s.expenseCats.map(c => ['Expense', c.category, c.amount, `${c.count} records`]),
       ...s.topProducts.slice(0, 20).map(p => ['TopProduct', p.name, p.revenue, `Qty:${p.qty} Profit:${p.profit}`])
