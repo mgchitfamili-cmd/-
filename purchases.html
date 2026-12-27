@@ -13,10 +13,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=79" />
-  <script src="sidebar.js?v=79" defer></script>
-  <script src="store.js?v=79" defer></script>
-  <script src="purchases.js?v=79" defer></script>
+  <link rel="stylesheet" href="style.css?v=80" />
+  <script src="sidebar.js?v=80" defer></script>
+  <script src="store.js?v=80" defer></script>
+  <script src="purchases.js?v=80" defer></script>
 </head>
 <body data-page="purchases">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -384,25 +384,17 @@
                 <input type="text" id="fProdNote" class="form-control" placeholder="ဥပမာ- ဆိတ်သားခြောက် ၅ ပိဿာကြော် / ငါးကြီးကြွပ်တိုက်ကျော် တစ်အိုး" />
               </div>
 
-              <!-- Step 1: Raw Materials & Production Costs -->
+              <!-- Step 1: Main Raw Material Cost (Single Clean Field) -->
               <div class="prod-section-card">
-                <div class="tier-header" style="margin-bottom:8px;">
-                  <span class="section-box-title" style="margin-bottom:0;">၁။ ကုန်ကြမ်း နှင့် ထုတ်လုပ်စရိတ် (MMK)</span>
-                  <button type="button" class="prod-inline-add-btn" id="btnAddRawCostRow">+ စရိတ်ထည့်</button>
+                <div class="section-box-title">၁။ အဓိကကုန်ကြမ်းဖိုး (MMK) *</div>
+
+                <div class="po-raw-input-wrap">
+                  <span class="po-raw-currency">MMK</span>
+                  <input type="number" id="fProdRawCost" class="form-control po-raw-single-input" min="0" step="any" placeholder="ဥပမာ- 120000" />
                 </div>
 
-                <div class="po-quick-cost-chips" id="poRawCostChips">
-                  <button type="button" class="po-cost-chip" data-cost-label="အသား / ငါး / ကုန်ကြမ်း">+ အသား/ငါး</button>
-                  <button type="button" class="po-cost-chip" data-cost-label="ဆီ / ဟင်းခတ်">+ ဆီ/ဟင်းခတ်</button>
-                  <button type="button" class="po-cost-chip" data-cost-label="ထုပ်ပိုးအိတ် / ဘူး / စတစ်ကာ">+ အိတ်/ဘူး</button>
-                  <button type="button" class="po-cost-chip" data-cost-label="ဂတ်စ် / မီး / လုပ်အား">+ ဂတ်စ်/မီး</button>
-                </div>
-
-                <div class="po-raw-cost-list mt-10" id="poRawCostList"></div>
-
-                <div class="po-raw-total-bar mt-10">
-                  <span>စုစုပေါင်း ကုန်ကြမ်းစရိတ်</span>
-                  <strong id="txtProdRawTotal">MMK 0.00</strong>
+                <div class="po-shared-cost-note mt-10">
+                  အသား/ငါး/ပုဇွန် စသည့် <strong>အဓိကကုန်ကြမ်းဖိုး</strong>ကိုသာ ထည့်ပါ — ဆီပုံး၊ အချိုမှုန့်၊ ဟင်းခတ်၊ အိတ်၊ ဂတ်စ် စသည့် မျှသုံးပစ္စည်းများကို <strong>အသုံးစရိတ် (Expenses)</strong> ထဲ သီးသန့်ထည့်မှတ်ပါ။
                 </div>
               </div>
 
@@ -429,7 +421,7 @@
                 <div class="po-items-list mt-12" id="poProdOutputList"></div>
 
                 <div class="field-hint mt-10">
-                  * ထွက်ရှိအထုပ်များအပေါ် ကုန်ကြမ်းစရိတ်ကို အချိုးကျခွဲပြီး ၁ ထုပ်အရင်းဈေး အလိုအလျောက် တွက်ပေးပါမည် (အသုံးစရိတ်ထဲ ထပ်ထည့်စရာ မလိုပါ)
+                  * ထွက်ရှိအထုပ်များအပေါ် အဓိကကုန်ကြမ်းဖိုးကို အချိုးကျခွဲပြီး ၁ ထုပ်အရင်းဈေး အလိုအလျောက် တွက်ပေးပါမည် (အဓိကကုန်ကြမ်းဖိုးကို အသုံးစရိတ်ထဲ ထပ်မထည့်ပါနှင့်)
                 </div>
               </div>
             </div>

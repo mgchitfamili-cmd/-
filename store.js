@@ -43,9 +43,13 @@
     'လားရှိုး'
   ];
 
+  const SHARED_PROD_EXP_CAT = 'ဆီ / ဟင်းခတ် / ဂတ်စ် (မျှသုံး)';
+  const SHARED_PROD_EXP_MIG_KEY = 'pos_exp_cat_shared_v1';
+
   const DEFAULT_EXPENSE_CATS = [
-    'ကုန်ကြမ်း / ဈေးဝယ်စရိတ်',
+    SHARED_PROD_EXP_CAT,
     'ထုပ်ပိုးပစ္စည်း (အိတ် / စတစ်ကာ)',
+    'ကုန်ကြမ်း / ဈေးဝယ်စရိတ်',
     'ပို့ဆောင်ခ / ကားဆီခ',
     'ဝန်ထမ်းလစာ',
     'ဆိုင်ခန်းငှားခ',
@@ -1670,10 +1674,19 @@
       const raw = localStorage.getItem(KEYS.EXPENSE_CATS);
       if (!raw) {
         writeJson(KEYS.EXPENSE_CATS, DEFAULT_EXPENSE_CATS);
+        try { localStorage.setItem(SHARED_PROD_EXP_MIG_KEY, '1'); } catch {}
         return [...DEFAULT_EXPENSE_CATS];
       }
       const parsed = readJson(KEYS.EXPENSE_CATS, DEFAULT_EXPENSE_CATS);
-      return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_EXPENSE_CATS];
+      const list = Array.isArray(parsed) && parsed.length ? [...parsed] : [...DEFAULT_EXPENSE_CATS];
+      if (!localStorage.getItem(SHARED_PROD_EXP_MIG_KEY)) {
+        if (!list.some(c => String(c).trim().toLowerCase() === SHARED_PROD_EXP_CAT.toLowerCase())) {
+          list.unshift(SHARED_PROD_EXP_CAT);
+          writeJson(KEYS.EXPENSE_CATS, list);
+        }
+        try { localStorage.setItem(SHARED_PROD_EXP_MIG_KEY, '1'); } catch {}
+      }
+      return list;
     },
 
     async addCategory(name) {

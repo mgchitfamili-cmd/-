@@ -19,7 +19,6 @@
   let flatCatalog = []; // { key, productId, variantId, displayName, currentStock, buyPrice, sellPrice }
   let draftItems = [];  // { key, productId, variantId, name, currentStock, qty, unitCost }
   let entryMode = 'supplier'; // 'supplier' | 'production'
-  let rawCostRows = []; // { id, label, amount }
   let prodOutputItems = []; // { key, productId, variantId, name, currentStock, sellPrice, qty }
   let payPreset = 'paid'; // 'paid' | 'partial' | 'unpaid' | 'custom'
   let quickFilter = 'all';
@@ -70,10 +69,7 @@
     fProdDate: document.getElementById('fProdDate'),
     fProdPayMethod: document.getElementById('fProdPayMethod'),
     fProdNote: document.getElementById('fProdNote'),
-    btnAddRawCostRow: document.getElementById('btnAddRawCostRow'),
-    rawCostChips: document.getElementById('poRawCostChips'),
-    rawCostList: document.getElementById('poRawCostList'),
-    txtProdRawTotal: document.getElementById('txtProdRawTotal'),
+    fProdRawCost: document.getElementById('fProdRawCost'),
     fProdOutputSelect: document.getElementById('fProdOutputSelect'),
     fProdOutputQty: document.getElementById('fProdOutputQty'),
     btnProdAddOutput: document.getElementById('btnProdAddOutput'),
@@ -375,7 +371,7 @@
           <div class="product-name-row">
             <span class="po-type-badge is-prod">ကိုယ်တိုင်ထုတ်လုပ်</span>
           </div>
-          <div class="product-sku mt-4">${escapeHtml(p.note || (p.rawCosts?.length ? `ကုန်ကြမ်း ${p.rawCosts.length} မျိုး` : p.paymentMethod))}</div>
+          <div class="product-sku mt-4">${escapeHtml(p.note || `အဓိကကုန်ကြမ်း · ${p.paymentMethod}`)}</div>
         `
         : `
           <div class="order-cust-name">${escapeHtml(p.supplierName)}</div>
@@ -396,7 +392,7 @@
           <td class="text-right">
             <div class="price-sell">MMK ${formatShortMMK(p.grandTotal)}</div>
             ${isProd
-              ? `<div class="product-sku">ကုန်ကြမ်းစရိတ် (${escapeHtml(p.paymentMethod)})</div>`
+              ? `<div class="product-sku">အဓိကကုန်ကြမ်း (${escapeHtml(p.paymentMethod)})</div>`
               : (p.transportFee > 0 ? `<div class="product-sku">ကားခ ${formatShortMMK(p.transportFee)} ပါ</div>` : '')}
           </td>
           <td class="text-right">
@@ -546,7 +542,6 @@
     }
 
     if (isProd) {
-      renderRawCostRows();
       renderProdOutputItems();
     } else {
       renderDraftItems();
@@ -554,7 +549,7 @@
   }
 
   function getProdRawTotal() {
-    return rawCostRows.reduce((sum, r) => sum + Math.max(0, Number(r.amount) || 0), 0);
+    return Math.max(0, Number(els.fProdRawCost?.value) || 0);
   }
 
   function computeProductionAllocations() {
@@ -584,49 +579,6 @@
     });
 
     return { totalRaw, map };
-  }
-
-  function updateRawCostTotalUI() {
-    const totalRaw = getProdRawTotal();
-    if (els.txtProdRawTotal) els.txtProdRawTotal.textContent = formatMMK(totalRaw);
-    renderProdOutputItems();
-  }
-
-  function renderRawCostRows() {
-    if (!els.rawCostList) return;
-    if (!rawCostRows.length) {
-      rawCostRows.push({ id: 'rc_' + Date.now(), label: 'ကုန်ကြမ်းစရိတ် စုစုပေါင်း', amount: '' });
-    }
-    els.rawCostList.innerHTML = rawCostRows.map(rc => `
-      <div class="po-raw-cost-row" data-raw-id="${escapeHtml(rc.id)}">
-        <input type="text" class="form-control po-raw-label" placeholder="စရိတ်အမည် (ဥပမာ- ငါး/အသား)" value="${escapeHtml(rc.label)}" />
-        <input type="number" class="form-control po-raw-amt" min="0" step="any" placeholder="0" value="${rc.amount !== '' && rc.amount !== null ? escapeHtml(rc.amount) : ''}" />
-        <button type="button" class="tier-remove-btn po-raw-rm" data-raw-rm="true" title="ဖယ်ရှားရန်">&times;</button>
-      </div>
-    `).join('');
-    updateRawCostTotalUI();
-  }
-
-  function addRawCostRow(presetLabel = '') {
-    // If there's a single default empty row, fill its label instead of cluttering with empty rows
-    if (
-      presetLabel &&
-      rawCostRows.length === 1 &&
-      (rawCostRows[0].amount === '' || Number(rawCostRows[0].amount) === 0) &&
-      (rawCostRows[0].label === 'ကုန်ကြမ်းစရိတ် စုစုပေါင်း' || !rawCostRows[0].label.trim())
-    ) {
-      rawCostRows[0].label = presetLabel;
-      renderRawCostRows();
-      const firstAmt = els.rawCostList?.querySelector('.po-raw-amt');
-      firstAmt?.focus();
-      return;
-    }
-    const newId = 'rc_' + Date.now() + '_' + Math.floor(Math.random() * 100);
-    rawCostRows.push({ id: newId, label: presetLabel, amount: '' });
-    renderRawCostRows();
-    const rowEl = els.rawCostList?.querySelector(`[data-raw-id="${newId}"]`);
-    const targetInput = presetLabel ? rowEl?.querySelector('.po-raw-amt') : rowEl?.querySelector('.po-raw-label');
-    targetInput?.focus();
   }
 
   function renderProdOutputItems() {
@@ -669,7 +621,7 @@
               <input type="number" class="tier-input po-out-qty" min="0.1" step="any" value="${it.qty}" />
             </div>
             <div class="po-out-cost-preview">
-              <span class="mini-label">၁ ထုပ် ကျသင့်အရင်း (အလိုအလျောက်)</span>
+              <span class="mini-label">၁ ထုပ် ကုန်ကြမ်းအရင်း (အလိုအလျောက်)</span>
               <strong class="po-unit-cost-val">MMK ${formatShortMMK(alloc.unitCost)}</strong>
               ${marginHtml}
             </div>
@@ -740,11 +692,11 @@
     }
 
     // Reset self-production fields
-    rawCostRows = [{ id: 'rc_' + Date.now(), label: 'ကုန်ကြမ်းစရိတ် စုစုပေါင်း', amount: '' }];
     prodOutputItems = [];
     if (els.fProdDate) els.fProdDate.value = getLocalTodayIso();
     if (els.fProdPayMethod) els.fProdPayMethod.value = 'Cash';
     if (els.fProdNote) els.fProdNote.value = '';
+    if (els.fProdRawCost) els.fProdRawCost.value = '';
     if (els.fProdOutputSelect) els.fProdOutputSelect.value = '';
     if (els.fProdOutputQty) els.fProdOutputQty.value = 1;
 
@@ -788,19 +740,13 @@
   }
 
   async function saveNewProductionBatch() {
-    const cleanCosts = rawCostRows
-      .map(r => ({
-        label: String(r.label || 'ကုန်ကြမ်းစရိတ်').trim() || 'ကုန်ကြမ်းစရိတ်',
-        amount: Math.max(0, Number(r.amount) || 0)
-      }))
-      .filter(r => r.amount > 0);
-
-    const totalRaw = cleanCosts.reduce((s, r) => s + r.amount, 0);
+    const totalRaw = getProdRawTotal();
     if (totalRaw <= 0) {
-      showToast('ကုန်ကြမ်းစရိတ် ပမာဏ (MMK) ထည့်ပါ');
-      els.rawCostList?.querySelector('.po-raw-amt')?.focus();
+      showToast('အဓိကကုန်ကြမ်းဖိုး (MMK) ထည့်ပါ');
+      els.fProdRawCost?.focus();
       return;
     }
+    const cleanCosts = [{ label: 'အဓိကကုန်ကြမ်းဖိုး', amount: totalRaw }];
 
     const validOutputs = prodOutputItems.filter(it => (Number(it.qty) || 0) > 0);
     if (!validOutputs.length) {
@@ -1045,10 +991,10 @@
     `).join('');
 
     if (isProd) {
-      const rawCostsHtml = (p.rawCosts || []).length
+      const rawCostsHtml = (p.rawCosts || []).length > 1
         ? `
           <div class="receipt-divider"></div>
-          <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px;">ကုန်ကြမ်း နှင့် ထုတ်လုပ်စရိတ်</div>
+          <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px;">ကုန်ကြမ်းစရိတ် အသေးစိတ်</div>
           ${p.rawCosts.map(rc => `
             <div class="receipt-row">
               <span>${escapeHtml(rc.label)}</span>
@@ -1070,7 +1016,7 @@
           ${itemsHtml}
           <div class="receipt-divider"></div>
           <div class="receipt-row receipt-grand-row">
-            <span>စုစုပေါင်း ကုန်ကြမ်းစရိတ်</span>
+            <span>အဓိကကုန်ကြမ်းဖိုး စုစုပေါင်း</span>
             <span>${formatMMK(p.grandTotal)}</span>
           </div>
           <div class="receipt-row"><span>အရင်းဈေး Update</span><span>${p.updateBuyPrice ? 'လုပ်ပြီး' : 'မလုပ်ပါ'}</span></div>
@@ -1303,35 +1249,9 @@
       setEntryModeUI(btn.dataset.poMode);
     });
 
-    // Self-Production: Raw Cost Rows & Quick Chips
-    els.btnAddRawCostRow?.addEventListener('click', () => addRawCostRow(''));
-
-    els.rawCostChips?.addEventListener('click', (e) => {
-      const chip = e.target.closest('[data-cost-label]');
-      if (!chip) return;
-      addRawCostRow(chip.dataset.costLabel);
-    });
-
-    els.rawCostList?.addEventListener('click', (e) => {
-      if (!e.target.closest('[data-raw-rm]')) return;
-      const row = e.target.closest('.po-raw-cost-row');
-      if (!row) return;
-      rawCostRows = rawCostRows.filter(r => r.id !== row.dataset.rawId);
-      renderRawCostRows();
-    });
-
-    els.rawCostList?.addEventListener('input', (e) => {
-      const row = e.target.closest('.po-raw-cost-row');
-      if (!row) return;
-      const rc = rawCostRows.find(r => r.id === row.dataset.rawId);
-      if (!rc) return;
-      if (e.target.classList.contains('po-raw-label')) {
-        rc.label = e.target.value;
-      } else if (e.target.classList.contains('po-raw-amt')) {
-        rc.amount = e.target.value === '' ? '' : Math.max(0, Number(e.target.value) || 0);
-        updateRawCostTotalUI();
-      }
-    });
+    // Self-Production: Single Main Raw Material Cost Input (live updates unit costs)
+    els.fProdRawCost?.addEventListener('focus', () => els.fProdRawCost.select());
+    els.fProdRawCost?.addEventListener('input', () => renderProdOutputItems());
 
     // Self-Production: Finished Goods Output Picker & List
     els.fProdOutputSelect?.addEventListener('change', () => {

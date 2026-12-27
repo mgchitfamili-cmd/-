@@ -12630,3 +12630,49 @@ body.theme-dark #purchaseModal .prod-footer-save {
     text-align: left;
   }
 }
+
+/* =========================================================
+   63. SELF-PRODUCTION SINGLE RAW COST INPUT & SHARED COST NOTE
+   ========================================================= */
+.po-raw-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.po-raw-currency {
+  position: absolute;
+  left: 13px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--theme-primary);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+#purchaseModal .po-raw-single-input,
+body.theme-dark #purchaseModal .po-raw-single-input {
+  height: 50px;
+  padding: 0 14px 0 54px;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border-radius: 14px;
+}
+
+.po-shared-cost-note {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.po-shared-cost-note strong {
+  color: var(--text-primary);
+}
+
+body.theme-dark .po-shared-cost-note {
+  background: rgba(255, 255, 255, 0.05);
+}
