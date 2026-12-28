@@ -627,8 +627,7 @@
           if (err && err.code === 'INSUFFICIENT_STOCK' && Array.isArray(err.shortages) && err.shortages.length) {
             const lines = err.shortages
               .map(s => `• ${s.name}: ပြန်နှုတ်ရန် ${s.requiredQty} / လက်ရှိကျန် ${s.currentStock} (ရောင်း/သုံးပြီး ${s.shortQty})`)
-              .join('
-');
+              .join('\n');
             alert(
               `⚠️ "${rec.id} (${rec.reason})" မှတ်တမ်းမှ ပေါင်းတိုးထားသော ပစ္စည်းများကို ရောင်းချ/အသုံးပြုပြီးသား ဖြစ်နေ၍ Stock ပြန်ပြောင်း (Revert) ခွင့်မရှိပါ:
 
