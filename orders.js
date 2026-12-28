@@ -350,7 +350,7 @@
 
       const isUnpaidCredit = o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid');
       const markPaidBtn = isUnpaidCredit
-        ? `<button class="icon-btn btn-ok" type="button" title="ငွေရှင်းပြီးဟုမှတ်ရန်" data-order-action="complete">
+        ? `<button class="icon-btn btn-ok" type="button" title="ငွေရှင်းပြီးဟုမှတ်ရန်" data-order-action="complete" aria-label="ငွေရှင်းပြီးဟုမှတ်ရန်" data-caption="ငွေရှင်း">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
@@ -361,7 +361,7 @@
       const canRefund = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canRefund');
 
       const editBtnHtml = canEdit
-        ? `<button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-order-action="edit">
+        ? `<button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-order-action="edit" aria-label="ပြင်ဆင်ရန်" data-caption="ပြင်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
@@ -370,7 +370,7 @@
         : '';
 
       const deleteBtnHtml = canEdit
-        ? `<button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-order-action="delete">
+        ? `<button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-order-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
@@ -382,7 +382,7 @@
         : '';
 
       const refundBtn = (canRefund && !isInactiveOrderStatus(o.status))
-        ? `<button class="icon-btn" type="button" title="ငွေပြန်အမ်းရန်" data-order-action="refund">
+        ? `<button class="icon-btn" type="button" title="ငွေပြန်အမ်းရန်" data-order-action="refund" aria-label="ငွေပြန်အမ်းရန်" data-caption="ပြန်အမ်း">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="1 4 1 10 7 10"></polyline>
               <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
@@ -392,36 +392,36 @@
 
       return `
         <tr data-order-id="${escapeHtml(o.id)}">
-          <td>
+          <td data-part="head">
             <div class="order-date-main">${escapeHtml(dateStr)}${timeStr ? ' • ' + escapeHtml(timeStr) : ''}</div>
             <div class="product-sku">${escapeHtml(o.id)}</div>
           </td>
-          <td>${chBadge}</td>
-          <td>
+          <td data-part="badge">${chBadge}</td>
+          <td data-field="ဖောက်သည်">
             <div class="order-cust-name">${escapeHtml(custName)}</div>
             ${custPhone ? `<div class="product-sku">${escapeHtml(custPhone)}</div>` : ''}
           </td>
-          <td>
+          <td data-field="ငွေကိုင်">
             <span class="cashier-pill">${escapeHtml(cashierText)}</span>
           </td>
-          <td>${deliveryCellHtml}</td>
-          <td>
+          <td data-field="ပို့ဆောင်ရေး">${deliveryCellHtml}</td>
+          <td data-field="ငွေပေးချေမှု">
             <span class="order-pay-method">${escapeHtml(o.paymentMethod || 'Cash')}</span>
           </td>
-          <td class="text-right">
+          <td data-field="စုစုပေါင်း" class="text-right">
             <div class="price-sell">${formatMMK(o.grandTotal)}</div>
             <div class="product-sku">${o.items.length} မျိုး</div>
           </td>
-          <td class="text-right">
+          <td data-field="အခြေအနေ" class="text-right">
             <span class="status-pill ${st.cls}">
               <span class="dot"></span>
               <span>${st.text}</span>
             </span>
             ${(o.status === 'returned' && (Number(o.retainedDeposit) || 0) > 0) ? `<div class="deli-retained-tag mt-4">စရံသိမ်း +${formatShortMMK(o.retainedDeposit)}</div>` : ''}
           </td>
-          <td class="text-right">
+          <td data-part="actions" class="text-right">
             <div class="action-group">
-              <button class="icon-btn" type="button" title="အသေးစိတ်ကြည့်ရန်" data-order-action="view">
+              <button class="icon-btn" type="button" title="အသေးစိတ်ကြည့်ရန်" data-order-action="view" aria-label="အသေးစိတ်ကြည့်ရန်" data-caption="ကြည့်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>

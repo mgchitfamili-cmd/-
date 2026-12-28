@@ -190,7 +190,7 @@
 
       return `
         <tr data-staff-id="${escapeHtml(s.id)}">
-          <td>
+          <td data-part="title">
             <div class="product-cell" style="min-width: 180px;">
               <div class="product-thumb" style="width:40px;height:40px;font-size:15px;">${escapeHtml(initial)}</div>
               <div>
@@ -199,7 +199,7 @@
               </div>
             </div>
           </td>
-          <td>
+          <td data-part="full" data-field="ရာထူး / အဆင့်">
             <div class="product-name-row">
               <span class="cat-badge badge-sm">${escapeHtml(s.position)}</span>
               ${s.role === 'admin' ? '<span class="type-badge">Admin</span>' : ''}
@@ -207,34 +207,34 @@
             </div>
             ${s.note ? `<div class="product-sku mt-4">${escapeHtml(s.note)}</div>` : ''}
           </td>
-          <td class="text-right">
+          <td data-field="ရောင်းရငွေ" class="text-right">
             <div class="price-sell">${formatShortMMK(stById.total)}</div>
             <div class="product-sku">${stById.count} ကြိမ်</div>
           </td>
-          <td class="text-right admin-only-col">
+          <td data-field="လစာ" class="text-right admin-only-col">
             <div class="price-buy">${s.salary > 0 ? formatShortMMK(s.salary) : '-'}</div>
           </td>
-          <td>
+          <td data-part="full" data-field="အခြေအနေ">
             <button type="button" class="settle-pill ${isActive ? 'paid' : 'unpaid'}" data-staff-action="toggle-status" title="အခြေအနေ ပြောင်းရန်">
               ${isActive ? 'တာဝန်ထမ်း ✓' : 'နားထား'}
             </button>
           </td>
-          <td class="text-right">
+          <td data-part="actions" class="text-right">
             <div class="action-group">
-              ${isActive ? `<button class="icon-btn btn-ok" type="button" title="ဒီဝန်ထမ်းအဖြစ် ဝင်သုံးရန်" data-staff-action="switch">
+              ${isActive ? `<button class="icon-btn btn-ok" type="button" title="ဒီဝန်ထမ်းအဖြစ် ဝင်သုံးရန်" data-staff-action="switch" aria-label="ဒီဝန်ထမ်းအဖြစ် ဝင်သုံးရန်" data-caption="ဝင်မည်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
                   <polyline points="10 17 15 12 10 7"></polyline>
                   <line x1="15" y1="12" x2="3" y2="12"></line>
                 </svg>
               </button>` : ''}
-              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-staff-action="edit">
+              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-staff-action="edit" aria-label="ပြင်ဆင်ရန်" data-caption="ပြင်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                 </svg>
               </button>
-              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-staff-action="delete">
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-staff-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

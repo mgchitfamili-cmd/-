@@ -647,13 +647,13 @@
       const margin = p.revenue > 0 ? (p.profit / p.revenue) * 100 : 0;
       return `
         <tr>
-          <td><span class="cashier-pill">${idx + 1}</span></td>
-          <td><div class="dash-item-name">${escapeHtml(p.name)}</div></td>
-          <td class="text-right">${Number(p.qty.toFixed(2))}</td>
-          <td class="text-right price-sell">${formatMMK(p.revenue)}</td>
-          <td class="text-right price-buy">${formatMMK(p.cost)}</td>
-          <td class="text-right ${p.profit >= 0 ? 'net-pos' : 'net-neg'}" style="font-weight:700;">${formatMMK(p.profit)}</td>
-          <td class="text-right"><span class="cat-badge badge-sm">${margin.toFixed(1)}%</span></td>
+          <td data-part="rank"><span class="cashier-pill">${idx + 1}</span></td>
+          <td data-part="name"><div class="dash-item-name">${escapeHtml(p.name)}</div></td>
+          <td data-field="အရေအတွက်" class="text-right">${Number(p.qty.toFixed(2))}</td>
+          <td data-field="ရောင်းရငွေ" class="text-right price-sell">${formatMMK(p.revenue)}</td>
+          <td data-field="အရင်း" class="text-right price-buy">${formatMMK(p.cost)}</td>
+          <td data-field="အမြတ်" class="text-right ${p.profit >= 0 ? 'net-pos' : 'net-neg'}" style="font-weight:700;">${formatMMK(p.profit)}</td>
+          <td data-part="full" data-field="အမြတ်ရာခိုင်နှုန်း" class="text-right"><span class="cat-badge badge-sm">${margin.toFixed(1)}%</span></td>
         </tr>
       `;
     }).join('');

@@ -248,7 +248,7 @@
 
       return `
         <tr data-sup-id="${escapeHtml(s.id)}">
-          <td>
+          <td data-part="title">
             <div class="product-cell" style="min-width: 190px;">
               <div class="product-thumb" style="width:40px;height:40px;font-size:15px;">${escapeHtml(initial)}</div>
               <div>
@@ -260,40 +260,40 @@
               </div>
             </div>
           </td>
-          <td>
+          <td data-part="full" data-field="လိပ်စာ / မှတ်ချက်">
             <div class="cust-addr-cell" title="${escapeHtml(s.address)}">${escapeHtml(s.address || '-')}</div>
             ${s.note ? `<div class="product-sku mt-4">${escapeHtml(s.note)}</div>` : ''}
           </td>
-          <td class="text-right">
+          <td data-field="ဝယ်ယူမှု" class="text-right">
             <div class="stock-num">${s.purchaseCount} ကြိမ်</div>
             ${s.lastDate ? `<div class="product-sku">${escapeHtml(formatDisplayDate(s.lastDate))}</div>` : ''}
           </td>
-          <td class="text-right">
+          <td data-field="ဝယ်ယူငွေ" class="text-right">
             <div class="price-sell">MMK ${formatShortMMK(s.totalBought)}</div>
             <div class="product-sku">ပေးပြီး ${formatShortMMK(s.totalPaid)}</div>
           </td>
-          <td class="text-right">${dueHtml}</td>
-          <td class="text-right">
+          <td data-part="full" data-field="ပေးရန်ကျန်" class="text-right">${dueHtml}</td>
+          <td data-part="actions" class="text-right">
             <div class="action-group">
-              <a href="purchases.html?supplier=${encodeURIComponent(s.id)}" class="icon-btn btn-ok" title="ဒီ Supplier ဆီမှ ဝယ်ယူမှုထည့်ရန်">
+              <a href="purchases.html?supplier=${encodeURIComponent(s.id)}" class="icon-btn btn-ok" title="ဒီ Supplier ဆီမှ ဝယ်ယူမှုထည့်ရန်" aria-label="ဒီ Supplier ဆီမှ ဝယ်ယူမှုထည့်ရန်" data-caption="ဝယ်မည်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </a>
-              <button class="icon-btn" type="button" title="ဝယ်ယူမှု နှင့် အကြွေးကြည့်ရန်" data-sup-action="history">
+              <button class="icon-btn" type="button" title="ဝယ်ယူမှု နှင့် အကြွေးကြည့်ရန်" data-sup-action="history" aria-label="ဝယ်ယူမှု နှင့် အကြွေးကြည့်ရန်" data-caption="မှတ်တမ်း">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
               </button>
-              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-sup-action="edit">
+              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-sup-action="edit" aria-label="ပြင်ဆင်ရန်" data-caption="ပြင်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                 </svg>
               </button>
-              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-sup-action="delete">
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-sup-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

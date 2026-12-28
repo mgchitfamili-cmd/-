@@ -246,19 +246,19 @@
 
       return `
         <tr data-adj-id="${escapeHtml(a.id)}" class="${a.type === 'deduct' ? 'row-overdue' : ''}">
-          <td>
+          <td data-part="head">
             <div class="order-date-main">${escapeHtml(formatDisplayDate(a.date))}</div>
             <div class="product-sku">${escapeHtml(a.id)} · ${escapeHtml(a.createdBy)}</div>
           </td>
-          <td>
+          <td data-part="badge">
             ${badgeHtml}
             <div class="order-cust-name mt-4">${escapeHtml(a.reason)}</div>
             ${a.note ? `<div class="product-sku">${escapeHtml(a.note)}</div>` : ''}
           </td>
-          <td><div class="adj-items-stack">${itemsHtml}</div></td>
-          <td class="text-right admin-only-col">${costCell}</td>
-          <td class="text-right">
-            <button class="icon-btn danger" type="button" title="မှတ်တမ်းဖျက်ရန်" data-adj-del="true">
+          <td data-part="full" data-field="လက်ကျန်အပြောင်းအလဲ"><div class="adj-items-stack">${itemsHtml}</div></td>
+          <td data-part="full" data-field="တန်ဖိုးသက်ရောက်မှု" class="text-right admin-only-col">${costCell}</td>
+          <td data-part="actions" class="text-right">
+            <button class="icon-btn danger" type="button" title="မှတ်တမ်းဖျက်ရန်" data-adj-del="true" aria-label="မှတ်တမ်းဖျက်ရန်" data-caption="ဖျက်">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

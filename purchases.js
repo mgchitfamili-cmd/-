@@ -348,7 +348,7 @@
       const summaryLine = (p.items || []).map(i => `${i.name} × ${i.qty}`).join(', ');
 
       const payBtn = (!isProd && p.dueAmount > 0)
-        ? `<button class="icon-btn btn-ok" type="button" title="Supplier အကြွေးဆပ်ရန်" data-po-action="pay">
+        ? `<button class="icon-btn btn-ok" type="button" title="Supplier အကြွေးဆပ်ရန်" data-po-action="pay" aria-label="Supplier အကြွေးဆပ်ရန်" data-caption="ငွေဆပ်">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="20" height="14" rx="2"></rect>
               <line x1="2" y1="10" x2="22" y2="10"></line>
@@ -370,22 +370,22 @@
 
       return `
         <tr data-po-id="${escapeHtml(p.id)}" class="${p.dueAmount > 0 ? 'row-overdue' : ''}">
-          <td>
+          <td data-part="head">
             <div class="order-date-main">${escapeHtml(formatDisplayDate(p.purchaseDate))}</div>
             <div class="product-sku">${escapeHtml(p.id)}${p.invoiceNo ? ' · #' + escapeHtml(p.invoiceNo) : ''}</div>
           </td>
-          <td>${sourceCellHtml}</td>
-          <td>
+          <td data-part="badge">${sourceCellHtml}</td>
+          <td data-part="full" data-field="ကုန်အဝင်">
             <div class="deli-items-sub" title="${escapeHtml(summaryLine)}">${escapeHtml(summaryLine || '-')}</div>
             <div class="product-sku mt-4">${p.items.length} မျိုး · စုစုပေါင်း ${qtySum} ခု ${p.stockAdded ? '<span class="expiry-tag paid-tag">Stock +ပြီး</span>' : ''}</div>
           </td>
-          <td class="text-right">
+          <td data-field="စုစုပေါင်း" class="text-right">
             <div class="price-sell">MMK ${formatShortMMK(p.grandTotal)}</div>
             ${isProd
               ? `<div class="product-sku">အဓိကကုန်ကြမ်း (${escapeHtml(p.paymentMethod)})</div>`
               : (p.transportFee > 0 ? `<div class="product-sku">ကားခ ${formatShortMMK(p.transportFee)} ပါ</div>` : '')}
           </td>
-          <td class="text-right">
+          <td data-field="ပေးပြီး / ကျန်ငွေ" class="text-right">
             <div class="product-name-row" style="justify-content:flex-end;">
               <span class="status-pill ${st.cls}"><span class="dot"></span><span>${st.text}</span></span>
             </div>
@@ -393,16 +393,16 @@
               ? `<div class="price-sell net-neg mt-4">ကျန် ${formatShortMMK(p.dueAmount)}</div><div class="product-sku">ပေးပြီး ${formatShortMMK(p.paidAmount)}</div>`
               : `<div class="product-sku mt-4">ပေးပြီး ${formatShortMMK(p.paidAmount)}</div>`}
           </td>
-          <td class="text-right">
+          <td data-part="actions" class="text-right">
             <div class="action-group">
-              <button class="icon-btn" type="button" title="အသေးစိတ်ကြည့်ရန်" data-po-action="view">
+              <button class="icon-btn" type="button" title="အသေးစိတ်ကြည့်ရန်" data-po-action="view" aria-label="အသေးစိတ်ကြည့်ရန်" data-caption="ကြည့်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
               </button>
               ${payBtn}
-              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-po-action="delete">
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-po-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

@@ -219,22 +219,22 @@
 
       return `
         <tr class="${l.unusual ? 'row-overdue' : ''}">
-          <td>
+          <td data-part="head">
             <div class="order-date-main">${escapeHtml(dt.date)}</div>
             <div class="product-sku">${escapeHtml(dt.time)}</div>
           </td>
-          <td>
+          <td data-part="badge">
             <span class="${actorPillCls}">${escapeHtml(l.actorName)}</span>
             <div class="product-sku mt-4">${l.actorRole === 'staff' ? 'Staff' : 'Owner'}</div>
           </td>
-          <td>
+          <td data-part="full" data-field="ကဏ္ဍ / အမျိုးအစား">
             <div class="product-name-row">
               <span class="${mMeta.cls}">${mMeta.label}</span>
               <span class="status-pill ${aMeta.cls}"><span class="dot"></span><span>${aMeta.label}</span></span>
             </div>
             ${l.unusual ? '<div class="mt-4"><span class="expiry-tag expired">⚠️ ထူးခြားမှု</span></div>' : ''}
           </td>
-          <td>
+          <td data-part="full">
             <div class="act-title-cell">${escapeHtml(l.title)}</div>
             ${l.detail ? `<div class="act-detail-cell">${escapeHtml(l.detail)}</div>` : ''}
           </td>

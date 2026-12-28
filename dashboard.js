@@ -468,12 +468,12 @@
         : '';
       return `
         <tr>
-          <td>
+          <td data-part="title">
             <div class="dash-item-name">${escapeHtml(it.name)}</div>
             ${splitSub}
           </td>
-          <td class="text-right">${it.qty}</td>
-          <td class="text-right price-sell">${formatMMK(it.amount)}</td>
+          <td data-field="အရေအတွက်" class="text-right">${it.qty}</td>
+          <td data-field="ရောင်းရငွေ" class="text-right price-sell">${formatMMK(it.amount)}</td>
         </tr>
       `;
     }).join('');

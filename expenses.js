@@ -226,19 +226,19 @@
 
     els.tableBody.innerHTML = pageItems.map(e => `
       <tr data-exp-id="${escapeHtml(e.id)}">
-        <td class="exp-date-cell">${escapeHtml(formatDisplayDate(e.date))}</td>
-        <td><span class="cat-badge">${escapeHtml(e.category)}</span></td>
-        <td class="exp-note-cell">${escapeHtml(e.note || '-')}</td>
-        <td class="text-right price-sell">${formatMMK(e.amount)}</td>
-        <td class="text-right">
+        <td data-part="head" class="exp-date-cell">${escapeHtml(formatDisplayDate(e.date))}</td>
+        <td data-part="badge"><span class="cat-badge">${escapeHtml(e.category)}</span></td>
+        <td data-field="မှတ်ချက်" class="exp-note-cell">${escapeHtml(e.note || '-')}</td>
+        <td data-field="ပမာဏ" class="text-right price-sell">${formatMMK(e.amount)}</td>
+        <td data-part="actions" class="text-right">
           <div class="action-group">
-            <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-exp-action="edit">
+            <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-exp-action="edit" aria-label="ပြင်ဆင်ရန်" data-caption="ပြင်">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 20h9"></path>
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
               </svg>
             </button>
-            <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-exp-action="delete">
+            <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-exp-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

@@ -202,37 +202,37 @@
 
       return `
         <tr data-cust-id="${escapeHtml(c.id)}">
-          <td>
+          <td data-part="title">
             <div class="product-name-row">
               <span class="product-name">${escapeHtml(c.name)}</span>
               ${bdayBadge}
             </div>
             <div class="product-sku">${escapeHtml(c.phone || 'ဖုန်းမရှိပါ')}</div>
           </td>
-          <td>
+          <td data-part="full" data-field="လိပ်စာ">
             <div class="cust-addr-cell">${escapeHtml(c.note || '-')}</div>
           </td>
-          <td class="text-right">
+          <td data-field="မှာယူမှု" class="text-right">
             <div class="stock-num">${c.orderCount} ကြိမ်</div>
             ${pendingTag}
           </td>
-          <td class="text-right price-sell">${formatMMK(c.totalSpent)}</td>
-          <td class="text-right price-buy">${c.lastOrderTs ? escapeHtml(formatTimestamp(c.lastOrderTs)) : '-'}</td>
-          <td class="text-right">
+          <td data-field="ဝယ်ယူငွေ" class="text-right price-sell">${formatMMK(c.totalSpent)}</td>
+          <td data-part="full" data-field="နောက်ဆုံးမှာယူချိန်" class="text-right price-buy">${c.lastOrderTs ? escapeHtml(formatTimestamp(c.lastOrderTs)) : '-'}</td>
+          <td data-part="actions" class="text-right">
             <div class="action-group">
-              <button class="icon-btn" type="button" title="ဝယ်ယူမှုမှတ်တမ်း" data-cust-action="history">
+              <button class="icon-btn" type="button" title="ဝယ်ယူမှုမှတ်တမ်း" data-cust-action="history" aria-label="ဝယ်ယူမှုမှတ်တမ်း" data-caption="မှတ်တမ်း">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
               </button>
-              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-cust-action="edit">
+              <button class="icon-btn" type="button" title="ပြင်ဆင်ရန်" data-cust-action="edit" aria-label="ပြင်ဆင်ရန်" data-caption="ပြင်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                 </svg>
               </button>
-              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-cust-action="delete">
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-cust-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

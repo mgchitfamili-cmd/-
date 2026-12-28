@@ -441,7 +441,7 @@
 
       return `
         <tr data-deli-id="${escapeHtml(d.id)}" class="${isOverdue ? 'row-overdue' : ''}">
-          <td>
+          <td data-part="head">
             <div class="product-name-row">
               <span class="order-date-main">${escapeHtml(formatDisplayDate(d.handedDate))}</span>
               ${ageBadge}
@@ -453,7 +453,7 @@
               </button>
             </div>
           </td>
-          <td>
+          <td data-part="badge">
             <div class="product-name-row">
               <span class="cat-badge badge-sm">${escapeHtml(d.carrier)}</span>
               ${d.deliveryCity ? `<span class="type-badge">${escapeHtml(d.deliveryCity)}</span>` : ''}
@@ -461,9 +461,9 @@
             <div class="order-cust-name mt-4">${escapeHtml(d.customerName || 'လက်လီဝယ်သူ')}</div>
             ${d.customerPhone ? `<div class="product-sku">${escapeHtml(d.customerPhone)}</div>` : ''}
           </td>
-          <td class="text-right">${codAndFeeHtml}</td>
-          <td class="text-right">${netHtml}</td>
-          <td>
+          <td data-field="COD / ပို့ခ" class="text-right">${codAndFeeHtml}</td>
+          <td data-field="အသားတင်" class="text-right">${netHtml}</td>
+          <td data-part="full" data-field="ပါဆယ်အခြေအနေ">
             <div class="deli-status-cell">
               <select class="deli-inline-select ${stMeta.cls}" data-deli-status="true" aria-label="ပါဆယ်အခြေအနေ" ${(!canStaffRefund() && d.status === 'returned') ? 'disabled title="Return အခြေအနေ ပြန်ပြောင်းခွင့် ပိတ်ထားသည်"' : ''}>
                 <option value="handed" ${d.status === 'handed' ? 'selected' : ''}>အပ်ပြီး</option>
@@ -474,22 +474,22 @@
               ${complaintHtml}
             </div>
           </td>
-          <td class="text-right">
+          <td data-part="actions" class="text-right">
             <div class="action-group">
-              <button class="icon-btn" type="button" title="Delivery Sticker Print" data-deli-action="print">
+              <button class="icon-btn" type="button" title="Delivery Sticker Print" data-deli-action="print" aria-label="Delivery Sticker Print" data-caption="Print">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="6 9 6 2 18 2 18 9"></polyline>
                   <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
                   <rect x="6" y="14" width="12" height="8"></rect>
                 </svg>
               </button>
-              <button class="icon-btn" type="button" title="ပြင်ဆင် / Complaint" data-deli-action="edit">
+              <button class="icon-btn" type="button" title="ပြင်ဆင် / Complaint" data-deli-action="edit" aria-label="ပြင်ဆင် / Complaint" data-caption="ပြင်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                 </svg>
               </button>
-              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-deli-action="delete">
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-deli-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

@@ -567,7 +567,7 @@
 
       return `
         <tr data-id="${escapeHtml(item.id)}">
-          <td>
+          <td data-part="title">
             <div class="product-cell">
               <div class="product-thumb">${thumbHtml}</div>
               <div>
@@ -582,10 +582,10 @@
               </div>
             </div>
           </td>
-          <td>
+          <td data-field="အမျိုးအစား">
             <span class="cat-badge">${escapeHtml(item.category || '-')}</span>
           </td>
-          <td class="text-right">
+          <td data-field="လက်ကျန်" class="text-right">
             <div class="stock-wrap">
               <span class="stock-num">${escapeHtml(stockDisplay)}</span>
               <span class="status-pill ${status.cls}">
@@ -594,33 +594,33 @@
               </span>
             </div>
           </td>
-          <td class="text-right price-buy admin-only-col">${buyDisplay}</td>
-          <td class="text-right">
+          <td data-field="ဝယ်ဈေး" class="text-right price-buy admin-only-col">${buyDisplay}</td>
+          <td data-field="ရောင်းဈေး" class="text-right">
             <div class="price-sell">${sellDisplay}</div>
             ${subPriceHtml}
           </td>
-          <td class="text-right">
+          <td data-part="actions" class="text-right">
             <div class="action-group">
-              <button class="icon-btn" type="button" title="ကြည့်ရန်" data-action="view">
+              <button class="icon-btn" type="button" title="ကြည့်ရန်" data-action="view" aria-label="ကြည့်ရန်" data-caption="ကြည့်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                   <circle cx="12" cy="12" r="3"></circle>
                 </svg>
               </button>
               ${isAdminUser() ? `
-              <button class="icon-btn" type="button" title="ပြင်ရန်" data-action="edit">
+              <button class="icon-btn" type="button" title="ပြင်ရန်" data-action="edit" aria-label="ပြင်ရန်" data-caption="ပြင်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                 </svg>
               </button>
-              <button class="icon-btn" type="button" title="ပွားရန်" data-action="duplicate">
+              <button class="icon-btn" type="button" title="ပွားရန်" data-action="duplicate" aria-label="ပွားရန်" data-caption="ပွား">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                   <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                 </svg>
               </button>
-              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-action="delete">
+              <button class="icon-btn danger" type="button" title="ဖျက်ရန်" data-action="delete" aria-label="ဖျက်ရန်" data-caption="ဖျက်">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>

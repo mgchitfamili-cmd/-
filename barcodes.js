@@ -362,7 +362,7 @@
 
       return `
         <tr data-item-key="${escapeHtml(it.key)}">
-          <td>
+          <td data-part="title">
             <div class="order-cust-name">${escapeHtml(it.name)}</div>
             <div class="product-name-row mt-4">
               ${it.label ? `<span class="type-badge">${escapeHtml(it.label)}</span>` : ''}
@@ -370,12 +370,12 @@
               <span class="product-sku">ကျန် ${it.stock}</span>
             </div>
           </td>
-          <td>${bcCell}</td>
-          <td class="text-right">
+          <td data-part="full">${bcCell}</td>
+          <td data-field="ဈေးနှုန်း" class="text-right">
             <div class="price-sell">MMK ${formatMMKShort(it.price)}</div>
             ${it.expiryDate ? `<div class="product-sku">EXP: ${escapeHtml(it.expiryDate)}</div>` : ''}
           </td>
-          <td class="text-right">${queueControl}</td>
+          <td data-field="Print စောင်ရေ" class="text-right">${queueControl}</td>
         </tr>
       `;
     }).join('');
