@@ -12676,3 +12676,48 @@ body.theme-dark #purchaseModal .po-raw-single-input {
 body.theme-dark .po-shared-cost-note {
   background: rgba(255, 255, 255, 0.05);
 }
+
+/* =========================================================
+   64. BORDERLESS FROSTED BLUR TOP BAR (.top-nav)
+       Removes bottom border completely and blurs the entire bar
+       while keeping all inner buttons/pills unchanged
+   ========================================================= */
+.top-nav {
+  border: none;
+  border-bottom: none;
+  background: linear-gradient(180deg, rgba(25, 75, 59, 0.80) 0%, rgba(25, 75, 59, 0.64) 100%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+html[data-color-theme="blue"] .top-nav {
+  border: none;
+  border-bottom: none;
+  background: linear-gradient(180deg, rgba(23, 59, 77, 0.80) 0%, rgba(23, 59, 77, 0.64) 100%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+html.theme-dark .top-nav,
+body.theme-dark .top-nav,
+html[data-color-theme="green"].theme-dark .top-nav,
+html[data-color-theme="green"] body.theme-dark .top-nav {
+  border: none;
+  border-bottom: none;
+  background: linear-gradient(180deg, rgba(16, 28, 24, 0.78) 0%, rgba(16, 28, 24, 0.54) 100%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.26);
+}
+
+html[data-color-theme="blue"].theme-dark .top-nav,
+html[data-color-theme="blue"] body.theme-dark .top-nav {
+  border: none;
+  border-bottom: none;
+  background: linear-gradient(180deg, rgba(16, 26, 34, 0.78) 0%, rgba(16, 26, 34, 0.54) 100%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
