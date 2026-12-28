@@ -1084,8 +1084,63 @@
       return this.saveAll(all, { silent: true });
     },
 
-    async applyStockDeltas(deltas) {
+    async applyStockDeltas(deltas, opts = {}) {
       const all = await this.getAll();
+      const enforceStock = Boolean(opts && opts.enforceStock);
+
+      if (enforceStock) {
+        const netMap = new Map();
+        const nameMap = new Map();
+        (deltas || []).forEach(d => {
+          if (!d || !d.productId) return;
+          const delta = Number(d.delta) || 0;
+          if (!delta) return;
+          const key = d.variantId ? `${d.productId}__${d.variantId}` : String(d.productId);
+          netMap.set(key, Number(((netMap.get(key) || 0) + delta).toFixed(2)));
+          if (d.name && !nameMap.has(key)) nameMap.set(key, d.name);
+        });
+
+        const shortages = [];
+        for (const [key, netDelta] of netMap.entries()) {
+          if (netDelta >= 0) continue;
+          const reqDeduct = Math.abs(netDelta);
+          const [pid, vid] = key.split('__');
+          const p = all.find(x => x.id === pid);
+          let currentStock = 0;
+          let displayName = nameMap.get(key) || 'ကုန်ပစ္စည်း';
+          if (p) {
+            if (p.productType === 'variant' && vid) {
+              const v = (p.variants || []).find(vx => vx.id === vid);
+              currentStock = v ? Math.max(0, Number(v.stock) || 0) : 0;
+              displayName = v ? `${p.name} (${v.label})` : p.name;
+            } else {
+              currentStock = Math.max(0, Number(p.stock) || 0);
+              displayName = p.name;
+            }
+          }
+          if (currentStock < reqDeduct) {
+            shortages.push({
+              productId: pid,
+              variantId: vid || null,
+              name: displayName,
+              requiredQty: reqDeduct,
+              currentStock,
+              shortQty: Number((reqDeduct - currentStock).toFixed(2))
+            });
+          }
+        }
+
+        if (shortages.length > 0) {
+          const first = shortages[0];
+          const err = new Error(
+            `"${first.name}" လက်ကျန်မလောက်ပါ (ပြန်နှုတ်ရန် ${first.requiredQty} / လက်ရှိကျန် ${first.currentStock})`
+          );
+          err.code = 'INSUFFICIENT_STOCK';
+          err.shortages = shortages;
+          throw err;
+        }
+      }
+
       (deltas || []).forEach(d => {
         const p = all.find(x => x.id === d.productId);
         if (!p) return;
@@ -1465,10 +1520,10 @@
       deliFee,
       settled,
       settledAt: d.settledAt || d.codReceivedAt || d.feePaidAt || '',
-      codReceived: net > 0 ? settled : Boolean(d.codReceived),
-      codReceivedAt: d.codReceivedAt || '',
-      feePaid: net < 0 ? settled : Boolean(d.feePaid),
-      feePaidAt: d.feePaidAt || '',
+      codReceived: net > 0 ? settled : (net === 0 && codAmount > 0 && status === 'delivered'),
+      codReceivedAt: (net > 0 && settled) ? (d.codReceivedAt || d.settledAt || '') : '',
+      feePaid: net < 0 ? settled : false,
+      feePaidAt: (net < 0 && settled) ? (d.feePaidAt || d.settledAt || '') : '',
       status,
       stockRestored: Boolean(d.stockRestored),
       retainedDeposit: status === 'returned' ? Math.max(0, Number(d.retainedDeposit) || 0) : 0,

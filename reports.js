@@ -226,20 +226,39 @@
       if (deliNet > 0) totalDeliveryRevenue += deliNet;
       else if (deliNet < 0) totalDeliverySubsidy += Math.abs(deliNet);
 
-      // COGS & Per-Product breakdown
-      (o.items || []).forEach(it => {
+      // COGS & Per-Product breakdown (with proportional order discount allocation so item profits match P&L)
+      const orderItems = Array.isArray(o.items) ? o.items : [];
+      const itemsGrossSum = orderItems.reduce((s, it) => s + Math.max(0, Number(it.total) || 0), 0);
+      const allocatableDisc = Math.min(itemsGrossSum, Math.max(0, disc));
+      let lastPosRevIdx = -1;
+      orderItems.forEach((it, idx) => {
+        if ((Number(it.total) || 0) > 0) lastPosRevIdx = idx;
+      });
+      let discAllocatedSoFar = 0;
+
+      orderItems.forEach((it, idx) => {
         const qty = Number(it.qty) || 0;
         const unitBuy = getItemBuyPrice(it);
         const itemCost = unitBuy * qty;
-        const itemRev = Number(it.total) || 0;
+        const grossItemRev = Math.max(0, Number(it.total) || 0);
+        let itemDisc = 0;
+        if (allocatableDisc > 0 && itemsGrossSum > 0 && grossItemRev > 0) {
+          if (idx === lastPosRevIdx) {
+            itemDisc = Math.max(0, allocatableDisc - discAllocatedSoFar);
+          } else {
+            itemDisc = Math.round(allocatableDisc * (grossItemRev / itemsGrossSum));
+            discAllocatedSoFar += itemDisc;
+          }
+        }
+        const netItemRev = Math.max(0, grossItemRev - itemDisc);
         totalCogs += itemCost;
 
         const key = it.name || it.productId || 'ပစ္စည်း';
         const entry = prodMap.get(key) || { name: key, qty: 0, revenue: 0, cost: 0, profit: 0 };
         entry.qty += qty;
-        entry.revenue += itemRev;
+        entry.revenue += netItemRev;
         entry.cost += itemCost;
-        entry.profit += (itemRev - itemCost);
+        entry.profit += (netItemRev - itemCost);
         prodMap.set(key, entry);
       });
 
@@ -253,7 +272,19 @@
         if ((Number(o.paidNow) || 0) > 0) {
           addPayBucket(o.paidMethod || 'Online Pay', Number(o.paidNow), 1);
         }
-        const isCodSettled = Boolean(linkedDeli && (linkedDeli.settled || linkedDeli.codReceived));
+        let isCodSettled = false;
+        if (linkedDeli && linkedDeli.status !== 'returned') {
+          const deliNet = (window.DeliveryStore && typeof DeliveryStore.getNetSettlement === 'function')
+            ? DeliveryStore.getNetSettlement(linkedDeli)
+            : ((Number(linkedDeli.codAmount) || 0) - (Number(linkedDeli.deliFee) || 0));
+          if (deliNet > 0) {
+            isCodSettled = Boolean(linkedDeli.settled);
+          } else if (deliNet === 0) {
+            isCodSettled = linkedDeli.status === 'delivered';
+          } else {
+            isCodSettled = Boolean(linkedDeli.settled || linkedDeli.status === 'delivered');
+          }
+        }
         if (isCodSettled) {
           addPayBucket('COD ရပြီး (Deli ရှင်းပြီး)', Number(o.codAmount), 1);
         } else {

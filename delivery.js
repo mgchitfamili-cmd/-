@@ -22,6 +22,8 @@
   let stkPaperSize = '80mm';
   let stkCopies = 1;
   let toastTimer = null;
+  let modalInitialNet = 0;
+  let modalSettledManuallyToggled = false;
 
   const STATUS_META = {
     handed: { cls: 'deli-st-handed', text: 'အပ်ပြီး' },
@@ -527,11 +529,26 @@
       els.fNetPreviewLabel.textContent = 'အသားတင်ရှင်းငွေ';
       els.fNetPreviewVal.textContent = 'MMK 0.00 (အကျေ)';
     }
+
+    if (els.fSettled) {
+      if (net === 0) {
+        els.fSettled.checked = true;
+        els.fSettled.disabled = true;
+      } else {
+        els.fSettled.disabled = false;
+        // If Net changed away from initial value (e.g. 0 -> +12,000), auto-uncheck settled unless user explicitly toggled it
+        if (!modalSettledManuallyToggled && net !== modalInitialNet) {
+          els.fSettled.checked = false;
+        }
+      }
+    }
   }
 
   function openEditModal(id, focusField = '') {
     const d = deliveries.find(x => x.id === id);
     if (!d) return;
+    modalInitialNet = getNet(d);
+    modalSettledManuallyToggled = false;
     els.modalTitle.textContent = `ပြင်ဆင်ရန် (${d.orderId || d.id})`;
     els.editId.value = d.id;
     els.fCarrier.value = d.carrier || '';
@@ -636,14 +653,21 @@
         result.retainedDepositMethod = '';
       }
 
-      // Always mark linked Order as 'returned' (separate from full Refund)
+      // Always mark linked Order as 'returned' (separate from full Refund); rollback restored stock if this fails
       if (linkedOrder && window.OrderStore) {
-        await OrderStore.updateStatus(linkedOrder.id, 'returned', {
-          stockRestored: result.stockRestored,
-          retainedDeposit: result.retainedDeposit,
-          retainedDepositMethod: result.retainedDepositMethod
-        });
-        result.orderMarkedReturned = true;
+        try {
+          await OrderStore.updateStatus(linkedOrder.id, 'returned', {
+            stockRestored: result.stockRestored,
+            retainedDeposit: result.retainedDeposit,
+            retainedDepositMethod: result.retainedDepositMethod
+          });
+          result.orderMarkedReturned = true;
+        } catch (ordErr) {
+          if (!alreadyRestored && result.stockRestored && itemsToRestore.length) {
+            try { await ProductStore.deductStockWithReport(itemsToRestore); } catch {}
+          }
+          throw ordErr;
+        }
       }
       return result;
     }
@@ -656,7 +680,12 @@
         : (delivery.items || []).map(it => ({ ...it }));
 
       if (wasRestored && baseItems.length) {
-        const stockRes = await ProductStore.deductStockWithReport(baseItems);
+        // Strict stock check prevents re-activating a returned order when restored items were already sold
+        const stockRes = await ProductStore.reconcileOrderStock([], baseItems, {
+          restorePrev: false,
+          deductNext: true,
+          enforceStock: true
+        });
         baseItems = stockRes.items;
         result.items = baseItems;
         result.reDeducted = true;
@@ -669,13 +698,20 @@
         const restoredStatus = (linkedOrder.paymentMethod === 'Credit' && linkedOrder.paymentStatus !== 'paid')
           ? 'pending'
           : 'completed';
-        await OrderStore.updateStatus(linkedOrder.id, restoredStatus, {
-          stockRestored: false,
-          retainedDeposit: 0,
-          retainedDepositMethod: '',
-          items: baseItems
-        });
-        result.orderRestored = true;
+        try {
+          await OrderStore.updateStatus(linkedOrder.id, restoredStatus, {
+            stockRestored: false,
+            retainedDeposit: 0,
+            retainedDepositMethod: '',
+            items: baseItems
+          });
+          result.orderRestored = true;
+        } catch (ordErr) {
+          if (result.reDeducted && baseItems.length) {
+            try { await ProductStore.restoreStock(baseItems); } catch {}
+          }
+          throw ordErr;
+        }
       }
       return result;
     }
@@ -702,11 +738,22 @@
         retainedDeposit: nextStatus === 'returned' ? sync.retainedDeposit : 0,
         items: sync.items
       };
+      const nextNet = nextStatus === 'returned'
+        ? -(Number(d.deliFee) || 0)
+        : ((Number(d.codAmount) || 0) - (Number(d.deliFee) || 0));
+
       if (nextStatus === 'returned') {
         patch.settled = (Number(d.deliFee) || 0) === 0;
+        patch.settledAt = '';
+        patch.codReceived = false;
+        patch.feePaid = false;
       } else if (prevStatus === 'returned') {
-        const net = (Number(d.codAmount) || 0) - (Number(d.deliFee) || 0);
-        patch.settled = net === 0;
+        patch.settled = nextNet === 0;
+        patch.settledAt = '';
+        patch.codReceived = nextNet === 0 && (Number(d.codAmount) || 0) > 0 && nextStatus === 'delivered';
+        patch.feePaid = false;
+      } else if (nextNet === 0 && (Number(d.codAmount) || 0) > 0) {
+        patch.codReceived = nextStatus === 'delivered';
       }
 
       await DeliveryStore.update(id, patch);
@@ -740,10 +787,10 @@
     await DeliveryStore.update(id, {
       settled: nextVal,
       settledAt: nextVal ? today : '',
-      codReceived: net > 0 ? nextVal : d.codReceived,
-      codReceivedAt: net > 0 && nextVal ? today : d.codReceivedAt,
-      feePaid: net < 0 ? nextVal : d.feePaid,
-      feePaidAt: net < 0 && nextVal ? today : d.feePaidAt
+      codReceived: net > 0 ? nextVal : false,
+      codReceivedAt: (net > 0 && nextVal) ? today : '',
+      feePaid: net < 0 ? nextVal : false,
+      feePaidAt: (net < 0 && nextVal) ? today : ''
     });
     deliveries = await DeliveryStore.getAll();
     renderTable();
@@ -1022,6 +1069,9 @@
       el?.addEventListener('input', updateModalNetPreview);
       el?.addEventListener('change', updateModalNetPreview);
     });
+    els.fSettled?.addEventListener('change', () => {
+      modalSettledManuallyToggled = true;
+    });
 
     // Modal Form Submit (Edit)
     els.form.addEventListener('submit', async (e) => {
@@ -1029,15 +1079,22 @@
       const id = els.editId.value;
       if (!id) return;
 
+      // Always read fresh delivery record to avoid stale state across tabs
+      deliveries = await DeliveryStore.getAll();
+      const prev = deliveries.find(x => x.id === id);
+      if (!prev) return;
+
       const codVal = Math.max(0, Number(els.fCod.value) || 0);
       const custFeeVal = Math.max(0, Number(els.fCustFee.value) || 0);
       const actualFeeVal = Math.max(0, Number(els.fFee.value) || 0);
       const stVal = els.fStatus.value;
       const net = stVal === 'returned' ? -actualFeeVal : (codVal - actualFeeVal);
+      const nextSettled = net === 0 ? true : Boolean(els.fSettled.checked);
+      const todayIso = getLocalTodayIso();
 
       const payload = {
         carrier: els.fCarrier.value.trim() || 'ကိုယ်ပိုင်ကား',
-        handedDate: els.fDate.value || getLocalTodayIso(),
+        handedDate: els.fDate.value || todayIso,
         trackingNo: els.fTracking.value.trim(),
         orderId: els.fOrderId.value.trim(),
         customerName: els.fCustName.value.trim(),
@@ -1049,16 +1106,55 @@
         codAmount: codVal,
         customerDeliFee: custFeeVal,
         deliFee: actualFeeVal,
-        settled: net === 0 ? true : els.fSettled.checked,
+        settled: nextSettled,
+        settledAt: nextSettled ? (prev.settledAt || todayIso) : '',
+        codReceived: net > 0 ? nextSettled : (net === 0 && codVal > 0 && stVal === 'delivered'),
+        codReceivedAt: (net > 0 && nextSettled) ? (prev.codReceivedAt || todayIso) : '',
+        feePaid: net < 0 ? nextSettled : false,
+        feePaidAt: (net < 0 && nextSettled) ? (prev.feePaidAt || todayIso) : '',
         complaint: els.fComplaint.value.trim()
       };
-
-      const prev = deliveries.find(x => x.id === id);
-      if (!prev) return;
 
       if (!canStaffRefund() && payload.status !== prev.status && (payload.status === 'returned' || prev.status === 'returned')) {
         showToast('Return / ငွေပြန်အမ်း (Refund) ခွင့် ပိတ်ထားပါသည်');
         return;
+      }
+
+      // Validate COD against linked active order BEFORE committing changes
+      let linkedOrder = null;
+      let orderSyncPatch = null;
+      if (prev.orderId && window.OrderStore) {
+        const allOrders = await OrderStore.getAll();
+        linkedOrder = allOrders.find(o => o.id === prev.orderId) || null;
+        if (linkedOrder && payload.status !== 'returned') {
+          const extraTotal = (linkedOrder.extraCharges || []).reduce((s, c) => s + Math.max(0, Number(c.amount) || 0), 0);
+          const nextGrand = Math.max(0, (Number(linkedOrder.subtotal) || 0) - (Number(linkedOrder.discountAmount) || 0) + extraTotal + custFeeVal);
+          const codOrFeeChanged = (codVal !== prev.codAmount) || (custFeeVal !== prev.customerDeliFee);
+          if (codOrFeeChanged && codVal > nextGrand) {
+            window.AppSound?.play('error');
+            showToast(`COD ငွေ (${formatShortMMK(codVal)}) သည် အော်ဒါစုစုပေါင်း (${formatShortMMK(nextGrand)}) ထက် မပိုရပါ`);
+            els.fCod.focus();
+            els.fCod.select();
+            return;
+          }
+          if (codOrFeeChanged || payload.carrier !== prev.carrier || payload.deliveryCity !== prev.deliveryCity) {
+            const nextPaidNow = codOrFeeChanged ? Math.max(0, nextGrand - codVal) : (Number(linkedOrder.paidNow) || 0);
+            let nextPayStatus = linkedOrder.paymentStatus;
+            if (codVal > 0 && nextPaidNow > 0) nextPayStatus = 'partial_cod';
+            else if (codVal > 0) nextPayStatus = 'cod';
+            else if (linkedOrder.status === 'pending' || linkedOrder.paymentMethod === 'Credit') nextPayStatus = 'unpaid';
+            else nextPayStatus = 'paid';
+            orderSyncPatch = {
+              deliveryCarrier: payload.carrier,
+              deliveryCity: payload.deliveryCity,
+              delivery: custFeeVal,
+              grandTotal: nextGrand,
+              codAmount: codVal,
+              paidNow: nextPaidNow,
+              paymentStatus: nextPayStatus
+            };
+          }
+        }
       }
 
       try {
@@ -1068,12 +1164,19 @@
         payload.items = sync.items;
         if (prev.status !== 'returned' && payload.status === 'returned') {
           payload.settled = actualFeeVal === 0;
+          payload.settledAt = '';
+          payload.codReceived = false;
+          payload.feePaid = false;
         }
         await DeliveryStore.update(id, payload);
+        if (linkedOrder && orderSyncPatch && window.OrderStore) {
+          await OrderStore.update(linkedOrder.id, orderSyncPatch);
+        }
         showToast(sync.reDeducted
           ? 'Delivery ပြင်ဆင်ပြီး စတော့ပြန်နှုတ်ကာ အော်ဒါပြန်ဖွင့်ပြီးပါပြီ'
           : 'Delivery မှတ်တမ်း ပြင်ဆင်ပြီးပါပြီ');
       } catch (err) {
+        window.AppSound?.play('error');
         showToast(err?.message || 'Delivery မှတ်တမ်း သိမ်းဆည်းမရပါ');
         return;
       }

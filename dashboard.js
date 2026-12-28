@@ -328,9 +328,28 @@
     const soldMap = new Map();
     completedDayOrders.forEach(o => {
       const isOnline = o.channel === 'online';
-      (o.items || []).forEach(it => {
+      const orderItems = Array.isArray(o.items) ? o.items : [];
+      const itemsGrossSum = orderItems.reduce((s, it) => s + Math.max(0, Number(it.total) || 0), 0);
+      const allocatableDisc = Math.min(itemsGrossSum, Math.max(0, Number(o.discountAmount) || 0));
+      let lastPosRevIdx = -1;
+      orderItems.forEach((it, idx) => {
+        if ((Number(it.total) || 0) > 0) lastPosRevIdx = idx;
+      });
+      let discAllocatedSoFar = 0;
+
+      orderItems.forEach((it, idx) => {
         const qty = Number(it.qty) || 0;
-        const total = Number(it.total) || 0;
+        const grossTotal = Math.max(0, Number(it.total) || 0);
+        let itemDisc = 0;
+        if (allocatableDisc > 0 && itemsGrossSum > 0 && grossTotal > 0) {
+          if (idx === lastPosRevIdx) {
+            itemDisc = Math.max(0, allocatableDisc - discAllocatedSoFar);
+          } else {
+            itemDisc = Math.round(allocatableDisc * (grossTotal / itemsGrossSum));
+            discAllocatedSoFar += itemDisc;
+          }
+        }
+        const netTotal = Math.max(0, grossTotal - itemDisc);
         const key = it.name || 'ပစ္စည်း';
         if (!soldMap.has(key)) {
           soldMap.set(key, { name: key, qty: 0, shopQty: 0, onlineQty: 0, amount: 0 });
@@ -339,7 +358,7 @@
         entry.qty += qty;
         if (isOnline) entry.onlineQty += qty;
         else entry.shopQty += qty;
-        entry.amount += total;
+        entry.amount += netTotal;
       });
     });
 

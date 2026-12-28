@@ -1010,7 +1010,8 @@
     if (!editingOrder) return;
 
     const id = els.editOrderId.value;
-    const prevOrder = editingOrder;
+    const freshOrdersList = await OrderStore.getAll();
+    const prevOrder = freshOrdersList.find(o => o.id === id) || editingOrder;
 
     // Validate at least 1 valid item remains
     const cleanDraftItems = editItems
@@ -1131,6 +1132,22 @@
     const wasInactive = isInactiveOrderStatus(prevOrder.status);
     const willBeInactive = isInactiveOrderStatus(nextStatus);
 
+    // Prevent editing item list/quantities while an order remains Returned/Refunded (prevents stock/deductedQty drift)
+    if (wasInactive && willBeInactive) {
+      const prevSig = (prevOrder.items || [])
+        .map(it => `${it.productId || ''}|${it.variantId || ''}|${Number(it.qty) || 0}`)
+        .join(';;');
+      const nextSig = cleanDraftItems
+        .map(it => `${it.productId || ''}|${it.variantId || ''}|${Number(it.qty) || 0}`)
+        .join(';;');
+      if (prevSig !== nextSig) {
+        window.AppSound?.play('error');
+        showToast('Return / Refund ဖြစ်ပြီးသား အော်ဒါ၏ ပစ္စည်းစာရင်းကို ပြင်လိုပါက အခြေအနေကို ပြီးဆုံး/Pending ပြန်ပြောင်းပြီးမှ ပြင်ပါ');
+        return;
+      }
+      updatedItems = (prevOrder.items || []).map(it => ({ ...it }));
+    }
+
     try {
       // Case A: Active -> Returned / Refunded (restore PREVIOUSLY deducted items once if confirmed)
       if (willBeInactive && !wasInactive) {
@@ -1142,6 +1159,7 @@
             stockNote = 'လက်ကျန်ပြန်ပေါင်းပြီး';
           }
         }
+        updatedItems = (prevOrder.items || []).map(it => ({ ...it }));
       }
       // Case B: Returned / Refunded (already restored) -> Active (deduct edited items with strict stock check)
       else if (wasInactive && !willBeInactive && stockRestoredFlag) {
@@ -1232,9 +1250,30 @@
         .join(', ');
 
       if (linkedDelivery) {
+        const nextCarrier = updated.deliveryCarrier || linkedDelivery.carrier;
+        const nextIsOwnCar = nextCarrier.includes('ကိုယ်ပိုင်');
+        const prevIsOwnCar = (linkedDelivery.carrier || '').includes('ကိုယ်ပိုင်');
+        let nextDeliFee = Number(linkedDelivery.deliFee) || 0;
+        if (nextIsOwnCar) {
+          nextDeliFee = 0;
+        } else if (prevIsOwnCar && nextDeliFee === 0) {
+          nextDeliFee = Math.max(0, Number(updated.delivery) || 0);
+        } else if (Math.abs(nextDeliFee - (Number(linkedDelivery.customerDeliFee) || 0)) <= 0.5) {
+          nextDeliFee = Math.max(0, Number(updated.delivery) || 0);
+        }
+
+        const nextDeliStatus = (willBeInactive && linkedDelivery.status !== 'returned')
+          ? 'returned'
+          : ((wasInactive && !willBeInactive && linkedDelivery.status === 'returned') ? 'handed' : linkedDelivery.status);
+
+        const prevNet = DeliveryStore.getNetSettlement ? DeliveryStore.getNetSettlement(linkedDelivery) : 0;
+        const nextNet = nextDeliStatus === 'returned'
+          ? -nextDeliFee
+          : ((Number(updated.codAmount) || 0) - nextDeliFee);
+
         const deliPatch = {
           handedDate: updated.saleDate,
-          carrier: updated.deliveryCarrier || linkedDelivery.carrier,
+          carrier: nextCarrier,
           deliveryCity: updated.deliveryCity,
           customerName: updated.customer?.name || 'လက်လီဝယ်သူ',
           customerPhone: updated.customer?.phone || '',
@@ -1243,16 +1282,26 @@
           items: updated.items || linkedDelivery.items,
           codAmount: updated.codAmount,
           paidNow: updated.paidNow,
+          paidMethod: updated.paidMethod || '',
           customerDeliFee: updated.delivery,
+          deliFee: nextDeliFee,
+          status: nextDeliStatus,
           stockRestored: stockRestoredFlag,
           retainedDeposit: nextStatus === 'returned' ? retainedDeposit : 0
         };
-        if (willBeInactive && linkedDelivery.status !== 'returned') {
-          deliPatch.status = 'returned';
-          deliPatch.settled = (Number(linkedDelivery.deliFee) || 0) === 0;
-        } else if (wasInactive && !willBeInactive && linkedDelivery.status === 'returned') {
-          deliPatch.status = 'handed';
-          deliPatch.settled = (updated.codAmount - (Number(linkedDelivery.deliFee) || 0)) === 0;
+
+        // Reconcile settled status whenever Net changes (prevents COD receivable from staying hidden as settled!)
+        if (nextNet === 0) {
+          deliPatch.settled = true;
+          deliPatch.codReceived = (Number(updated.codAmount) || 0) > 0 && nextDeliStatus === 'delivered';
+          deliPatch.feePaid = false;
+        } else if (prevNet !== nextNet || nextDeliStatus !== linkedDelivery.status) {
+          deliPatch.settled = false;
+          deliPatch.settledAt = '';
+          deliPatch.codReceived = false;
+          deliPatch.codReceivedAt = '';
+          deliPatch.feePaid = false;
+          deliPatch.feePaidAt = '';
         }
         await DeliveryStore.update(linkedDelivery.id, deliPatch);
       } else if (updated.deliveryCarrier && !willBeInactive) {
@@ -1305,6 +1354,7 @@
       showToast('ငွေပြန်အမ်း (Refund) ခွင့် ပိတ်ထားပါသည်');
       return;
     }
+    orders = await OrderStore.getAll();
     const order = orders.find(o => o.id === id);
     if (!order || isInactiveOrderStatus(order.status)) return;
 
@@ -1341,6 +1391,7 @@
       showToast('အော်ဒါဖျက်ခွင့် ပိတ်ထားပါသည်');
       return;
     }
+    orders = await OrderStore.getAll();
     const order = orders.find(o => o.id === id);
     if (!order) return;
     const label = `${order.id}${order.customer?.name ? ' (' + order.customer.name + ')' : ''}`;

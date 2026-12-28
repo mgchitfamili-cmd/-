@@ -332,7 +332,12 @@
 
   async function saveAdjustForm(e) {
     e.preventDefault();
-    const it = flatCatalog.find(x => x.key === els.fAdjProduct.value);
+    const selectedKey = els.fAdjProduct.value;
+    products = await ProductStore.getAll();
+    buildFlatCatalog();
+    els.fAdjProduct.value = selectedKey;
+
+    const it = flatCatalog.find(x => x.key === selectedKey);
     if (!it) {
       showToast('ကုန်ပစ္စည်း ရွေးချယ်ပါ');
       return;
@@ -360,11 +365,18 @@
     const afterStock = Math.max(0, Number((it.currentStock + delta).toFixed(2)));
     const costImpact = adjustType === 'deduct' ? Math.round(actualQty * it.buyPrice) : 0;
 
-    products = await ProductStore.applyStockDeltas([{
-      productId: it.productId,
-      variantId: it.variantId,
-      delta
-    }]);
+    try {
+      products = await ProductStore.applyStockDeltas([{
+        productId: it.productId,
+        variantId: it.variantId,
+        name: it.displayName,
+        delta
+      }], { enforceStock: adjustType === 'deduct' });
+    } catch (err) {
+      window.AppSound?.play('error');
+      showToast(err?.message || 'လက်ကျန်မလောက်ပါ');
+      return;
+    }
 
     await StockAdjustStore.add({
       date: els.fAdjDate.value || getLocalTodayIso(),
@@ -488,7 +500,12 @@
 
   async function saveRepackForm(e) {
     e.preventDefault();
-    const src = flatCatalog.find(x => x.key === els.fRepackSource.value);
+    const srcKey = els.fRepackSource.value;
+    products = await ProductStore.getAll();
+    buildFlatCatalog();
+    els.fRepackSource.value = srcKey;
+
+    const src = flatCatalog.find(x => x.key === srcKey);
     if (!src) {
       showToast('ဖောက်ယူမည့် မူရင်းပစ္စည်း ရွေးပါ');
       return;
@@ -498,7 +515,15 @@
       showToast('ဖောက်ယူမည့် အရေအတွက် ထည့်ပါ');
       return;
     }
-    const validTargets = repackTargets.filter(t => (Number(t.qty) || 0) > 0);
+    const validTargets = repackTargets
+      .filter(t => (Number(t.qty) || 0) > 0)
+      .map(t => {
+        const freshTarget = flatCatalog.find(x => x.key === t.key);
+        return freshTarget
+          ? { ...t, currentStock: freshTarget.currentStock, unitCost: freshTarget.buyPrice, name: freshTarget.displayName }
+          : t;
+      });
+
     if (!validTargets.length) {
       showToast('ပြန်ထုပ်ရရှိမည့် အထုပ်ခွဲ (အရေအတွက် > 0) အနည်းဆုံး ၁ ခု ထည့်ပါ');
       return;
@@ -519,8 +544,8 @@
     }
 
     const deltas = [
-      { productId: src.productId, variantId: src.variantId, delta: -srcQty },
-      ...validTargets.map(t => ({ productId: t.productId, variantId: t.variantId, delta: Number(t.qty) || 0 }))
+      { productId: src.productId, variantId: src.variantId, name: src.displayName, delta: -srcQty },
+      ...validTargets.map(t => ({ productId: t.productId, variantId: t.variantId, name: t.name, delta: Number(t.qty) || 0 }))
     ];
 
     const recordItems = [
@@ -544,7 +569,13 @@
       }))
     ];
 
-    products = await ProductStore.applyStockDeltas(deltas);
+    try {
+      products = await ProductStore.applyStockDeltas(deltas, { enforceStock: true });
+    } catch (err) {
+      window.AppSound?.play('error');
+      showToast(err?.message || 'မူရင်းလက်ကျန် မလောက်ပါ');
+      return;
+    }
 
     await StockAdjustStore.add({
       date: els.fRepackDate.value || getLocalTodayIso(),
@@ -563,6 +594,12 @@
   }
 
   async function deleteAdjust(id) {
+    [adjusts, products] = await Promise.all([
+      StockAdjustStore.getAll(),
+      ProductStore.getAll()
+    ]);
+    buildFlatCatalog();
+
     const rec = adjusts.find(a => a.id === id);
     if (!rec) return;
     if (!confirm(`"${rec.id} (${rec.reason})" မှတ်တမ်းကို ဖျက်မှာ သေချာပါသလား?`)) return;
@@ -576,11 +613,36 @@
           return {
             productId: it.productId,
             variantId: it.variantId,
+            name: it.name,
             delta: -actualDelta
           };
         });
-        products = await ProductStore.applyStockDeltas(reverseDeltas);
-        buildFlatCatalog();
+
+        try {
+          // Strict atomic validation prevents Phantom Stock when repacked/added items were already sold
+          products = await ProductStore.applyStockDeltas(reverseDeltas, { enforceStock: true });
+          buildFlatCatalog();
+        } catch (err) {
+          window.AppSound?.play('error');
+          if (err && err.code === 'INSUFFICIENT_STOCK' && Array.isArray(err.shortages) && err.shortages.length) {
+            const lines = err.shortages
+              .map(s => `• ${s.name}: ပြန်နှုတ်ရန် ${s.requiredQty} / လက်ရှိကျန် ${s.currentStock} (ရောင်း/သုံးပြီး ${s.shortQty})`)
+              .join('
+');
+            alert(
+              `⚠️ "${rec.id} (${rec.reason})" မှတ်တမ်းမှ ပေါင်းတိုးထားသော ပစ္စည်းများကို ရောင်းချ/အသုံးပြုပြီးသား ဖြစ်နေ၍ Stock ပြန်ပြောင်း (Revert) ခွင့်မရှိပါ:
+
+` +
+              `${lines}
+
+` +
+              `(ပြန်ပြောင်းပါက မရှိသော Stock အပိုများ တိုးလာပြီး စာရင်းမှားယွင်းနိုင်ပါသည်။)`
+            );
+          } else {
+            showToast(err?.message || 'Stock ပြန်ပြောင်းမရပါ — လက်ကျန်မလောက်ပါ');
+          }
+          return;
+        }
       }
     }
 
