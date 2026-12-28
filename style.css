@@ -12721,3 +12721,105 @@ html[data-color-theme="blue"] body.theme-dark .top-nav {
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
 }
+
+/* UI preview • shared list pages and narrow screen controls */
+@media screen {
+  .page-header { gap: 12px; margin-bottom: 18px; }
+  .page-header > div:first-child { min-width: 0; }
+  .page-header .page-title { line-height: 1.48; }
+  .page-header .page-subtitle { line-height: 1.65; }
+  .page-header :is(.btn-primary,.pill-btn) {
+    flex-shrink: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 9px 18px;
+    min-height: 48px;
+    height: auto;
+  }
+  .page-header .rpt-header-actions { flex-shrink: 0; }
+  .orders-kpi-grid, .cust-kpi-grid, .exp-kpi-grid {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  :is(.orders-kpi-grid,.cust-kpi-grid,.exp-kpi-grid) .metric-card {
+    min-width: 0;
+    min-height: 116px;
+    gap: 8px;
+  }
+  .container .metric-label { line-height: 1.55; }
+  .container .metric-value { line-height: 1.4; overflow-wrap: anywhere; }
+  .bc-main-col, .bc-queue-col, .bc-layout, .rpt-top-prod-head > * { min-width: 0; }
+  .bc-mode-tabs, #rptTopSortTabs, #rptChannelTabs {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  :is(.bc-mode-tabs,#rptTopSortTabs,#rptChannelTabs) .dash-ch-tab {
+    flex: 1 1 auto;
+    min-height: 40px;
+    height: auto;
+    white-space: normal;
+    line-height: 1.55;
+    padding: 7px 12px;
+  }
+  /* Empty tables do not need a wide row. Restore table layout as soon as data arrives. */
+  .table-scroll table:has(> tbody > tr:only-child > td.empty-state, > tbody > tr:only-child > td > .exp-empty-state) {
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .table-scroll table:has(> tbody > tr:only-child > td.empty-state, > tbody > tr:only-child > td > .exp-empty-state) thead {
+    display: none;
+  }
+  .table-scroll .empty-state, .table-scroll .exp-empty-state {
+    padding: 36px 20px;
+    white-space: normal;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+}
+@media screen and (max-width: 1023px) {
+  .bc-layout { grid-template-columns: minmax(0,1fr); }
+}
+@media screen and (max-width: 767px) {
+  .page-header .page-title { font-size: 25px; }
+  .page-header .page-subtitle { font-size: 13px; }
+  .page-header > button, .page-header .rpt-header-actions { width: 100%; }
+  .page-header .rpt-header-actions > button {
+    flex: 1 1 130px;
+    padding: 8px;
+    gap: 5px;
+    white-space: normal;
+  }
+  .orders-kpi-grid, .cust-kpi-grid, .exp-kpi-grid { gap: 10px; }
+  :is(.orders-kpi-grid,.cust-kpi-grid,.exp-kpi-grid) .metric-card {
+    min-height: 104px;
+    padding: 13px;
+    gap: 6px;
+  }
+  .orders-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .orders-kpi-grid .metric-card:first-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    min-height: 72px;
+  }
+  .orders-kpi-grid .metric-card:first-child .metric-value { text-align: right; }
+  .bc-mode-tabs, #rptTopSortTabs { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #rptTopSortTabs .dash-ch-tab:last-child { grid-column: 1 / -1; }
+  .pagination-controls { gap: 5px; }
+  .pagination-controls .pill-btn { padding-inline: 9px; }
+  .orders-filter-toggle .orders-filter-summary { white-space: normal; overflow-wrap: anywhere; }
+  body[data-page="settings"] #shopSettingsForm .form-row-2 { grid-template-columns: minmax(0,1fr); }
+}
+@media screen and (min-width:1024px) and (max-width:1199px) {
+  .pos-product-grid:not(.layout-list):not(.layout-compact) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+  }
+  body[data-page="settings"] #shopSettingsForm .form-row-2 { grid-template-columns: minmax(0,1fr); }
+}
+@media screen {
+  .pos-product-grid:not(.layout-list) .pos-prod-price {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

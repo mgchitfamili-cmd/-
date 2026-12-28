@@ -179,7 +179,7 @@
     els.countText.textContent = `${filtered.length} ဦး`;
 
     if (!filtered.length) {
-      els.tableBody.innerHTML = '<tr><td colspan="6" class="empty-state">ဝန်ထမ်းစာရင်း မရှိသေးပါ။ "+ ဝန်ထမ်းအသစ်ထည့်" ကိုနှိပ်ပြီး စတင်ထည့်ပါ။</td></tr>';
+      els.tableBody.innerHTML = '<tr><td colspan="6" class="empty-state">ဝန်ထမ်းစာရင်း မရှိသေးပါ။ "+ ဝန်ထမ်း ထည့်မည်" ကိုနှိပ်ပြီး စတင်ထည့်ပါ။</td></tr>';
       return;
     }
 

@@ -2,7 +2,7 @@
 <html lang="my" data-color-theme="green">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#194B3B" />
@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=85" />
+  <link rel="stylesheet" href="style.css?v=86" />
   <script src="sidebar.js?v=85" defer></script>
   <script src="store.js?v=85" defer></script>
   <script src="printer.js?v=85" defer></script>
@@ -27,6 +27,7 @@
     <!-- Header -->
     <header class="page-header">
       <div>
+        <div class="dash-eyebrow">အရောင်း</div>
         <h1 class="page-title">အော်ဒါများ</h1>
         <p class="page-subtitle">ရောင်းပြီးသော နှင့် ငွေပြန်အမ်းထားသော အော်ဒါများ။</p>
       </div>
@@ -34,17 +35,17 @@
 
     <!-- Summary KPI Strip -->
     <section class="orders-kpi-grid">
-      <div class="card kpi-card">
-        <div class="kpi-label">စုစုပေါင်းအရောင်း</div>
-        <div class="kpi-value" id="kpiTotalSales">MMK 0.00</div>
+      <div class="metric-card metric-dark">
+        <div class="metric-label">စုစုပေါင်းအရောင်း</div>
+        <div class="metric-value" id="kpiTotalSales">MMK 0.00</div>
       </div>
-      <div class="card kpi-card">
-        <div class="kpi-label">အော်ဒါအရေအတွက်</div>
-        <div class="kpi-value" id="kpiOrderCount">0</div>
+      <div class="metric-card metric-white">
+        <div class="metric-label">အော်ဒါအရေအတွက်</div>
+        <div class="metric-value" id="kpiOrderCount">0</div>
       </div>
-      <div class="card kpi-card">
-        <div class="kpi-label">Pending ကျန်ငွေ</div>
-        <div class="kpi-value kpi-warn" id="kpiPendingAmount">MMK 0.00</div>
+      <div class="metric-card metric-mint">
+        <div class="metric-label">Pending ကျန်ငွေ</div>
+        <div class="metric-value kpi-warn" id="kpiPendingAmount">MMK 0.00</div>
       </div>
     </section>
 

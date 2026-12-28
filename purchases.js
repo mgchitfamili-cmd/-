@@ -337,7 +337,7 @@
     els.btnNextPage.disabled = currentPage >= totalPages;
 
     if (!pageItems.length) {
-      els.tableBody.innerHTML = '<tr><td colspan="6" class="empty-state">ဝယ်ယူမှုမှတ်တမ်း မရှိသေးပါ။ "+ ဝယ်ယူမှုအသစ် ထည့်မည်" ကိုနှိပ်ပြီး ကုန်အဝင်ထည့်ပါ။</td></tr>';
+      els.tableBody.innerHTML = '<tr><td colspan="6" class="empty-state">ဝယ်ယူမှုမှတ်တမ်း မရှိသေးပါ။ "+ ကုန်အဝင်အသစ် ထည့်မည်" ကိုနှိပ်ပြီး ကုန်အဝင်ထည့်ပါ။</td></tr>';
       return;
     }
 

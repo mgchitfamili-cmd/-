@@ -2,7 +2,7 @@
 <html lang="my" data-color-theme="green">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#194B3B" />
@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=85" />
+  <link rel="stylesheet" href="style.css?v=86" />
   <script src="sidebar.js?v=85" defer></script>
   <script src="store.js?v=85" defer></script>
   <script src="customers.js?v=85" defer></script>
@@ -37,11 +37,11 @@
     </header>
 
     <!-- 4 KPI Cards (Matches Screenshot) -->
-    <section class="cust-kpi-grid">
+    <section class="cust-kpi-grid deli-kpi-compact">
       <!-- 1. Total Purchased (Dark Green) -->
       <article class="metric-card metric-dark">
         <div class="metric-top">
-          <span class="metric-label">စုစုပေါင်း ဝယ်ယူငွေ</span>
+          <span class="metric-label">ဝယ်ယူငွေစုစုပေါင်း</span>
           <span class="metric-badge-icon badge-dark">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="5" width="20" height="14" rx="2"></rect>
@@ -73,7 +73,7 @@
       <!-- 3. Pending Orders -->
       <article class="metric-card metric-white">
         <div class="metric-top">
-          <span class="metric-label">စောင့်ဆိုင်းဆဲ မှာယူမှု</span>
+          <span class="metric-label">စောင့်ဆိုင်းဆဲ</span>
           <span class="metric-badge-icon badge-soft">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
@@ -88,7 +88,7 @@
       <!-- 4. Birthdays This Week -->
       <article class="metric-card metric-white">
         <div class="metric-top">
-          <span class="metric-label">ယခုအပတ် မွေးနေ့များ</span>
+          <span class="metric-label">မွေးနေ့များ</span>
           <span class="metric-badge-icon badge-soft">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"></path>

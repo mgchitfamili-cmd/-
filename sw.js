@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'ssm-pos-cache:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v85';
+const CACHE_NAME = CACHE_PREFIX + 'v86';
 const CORE_ASSETS = [
   './',
   './pos.html',
