@@ -78,15 +78,6 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
-  function daysAgo(iso) {
-    if (!iso) return 0;
-    const d = new Date(iso + 'T00:00:00');
-    if (isNaN(d.getTime())) return 0;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return Math.max(0, Math.floor((today - d) / (1000 * 60 * 60 * 24)));
-  }
-
   function formatMMK(val) {
     const num = Number(val) || 0;
     return 'MMK ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -184,8 +175,7 @@
     return adjusts.filter(a => {
       if (quickFilter !== 'all' && a.type !== quickFilter) return false;
       if (preset === 'TODAY' && a.date !== today) return false;
-      if (preset === '7DAYS' && daysAgo(a.date) > 7) return false;
-      if (preset === '30DAYS' && daysAgo(a.date) > 30) return false;
+      if (!PosStore.inRecentDays(a.date, today, preset)) return false;
       if (q) {
         const names = (a.items || []).map(i => i.name).join(' ');
         const hay = [a.id, a.reason, a.note, a.createdBy, names].join(' ').toLowerCase();
@@ -709,7 +699,7 @@
       const btn = e.target.closest('[data-adj-del]');
       if (!btn) return;
       const tr = btn.closest('tr[data-adj-id]');
-      if (tr) deleteAdjust(tr.dataset.adjId);
+      if (tr) PosStore.action(deleteAdjust, showToast)(tr.dataset.adjId);
     });
 
     // Adjust Modal Events
@@ -724,7 +714,7 @@
 
     els.fAdjProduct.addEventListener('change', updateAdjustPreview);
     els.fAdjQty.addEventListener('input', updateAdjustPreview);
-    els.adjustForm.addEventListener('submit', saveAdjustForm);
+    els.adjustForm.addEventListener('submit', PosStore.action(saveAdjustForm, showToast));
 
     // Repack Modal Events
     els.fRepackSource.addEventListener('change', updateRepackSourcePreview);
@@ -752,7 +742,7 @@
       if (plusStrong) plusStrong.textContent = `+${target.qty}`;
     });
 
-    els.repackForm.addEventListener('submit', saveRepackForm);
+    els.repackForm.addEventListener('submit', PosStore.action(saveRepackForm, showToast));
 
     document.querySelectorAll('[data-close]').forEach(btn => {
       btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.remove('open'));

@@ -126,15 +126,6 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
-  function daysSince(isoDate) {
-    if (!isoDate) return 0;
-    const d = new Date(isoDate + 'T00:00:00');
-    if (isNaN(d.getTime())) return 0;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return Math.max(0, Math.floor((today - d) / (1000 * 60 * 60 * 24)));
-  }
-
   function formatMMK(val) {
     const num = Number(val) || 0;
     return 'MMK ' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -287,8 +278,7 @@
       }
 
       if (preset === 'TODAY' && p.purchaseDate !== today) return false;
-      if (preset === '7DAYS' && daysSince(p.purchaseDate) > 7) return false;
-      if (preset === '30DAYS' && daysSince(p.purchaseDate) > 30) return false;
+      if (!PosStore.inRecentDays(p.purchaseDate, today, preset)) return false;
       if (preset === 'MONTH' && !String(p.purchaseDate || '').startsWith(thisMonth)) return false;
 
       if (q) {
@@ -522,6 +512,9 @@
     });
 
     const isProd = entryMode === 'production';
+    // Hidden fields from the other mode must not block native form validation.
+    els.supplierModeWrap?.querySelectorAll('input, select').forEach(el => { el.disabled = isProd; });
+    els.productionModeWrap?.querySelectorAll('input, select').forEach(el => { el.disabled = !isProd; });
     els.supplierModeWrap?.classList.toggle('hidden', isProd);
     els.productionModeWrap?.classList.toggle('hidden', !isProd);
 
@@ -568,11 +561,13 @@
 
     const map = new Map();
     let allocatedSoFar = 0;
+    let cumulativeWeight = 0;
     valid.forEach((it, idx) => {
       const q = Number(it.qty) || 0;
+      cumulativeWeight += weights[idx];
       const lineTotal = idx === valid.length - 1
         ? Math.max(0, totalRaw - allocatedSoFar)
-        : (totalWeight > 0 ? Math.round(totalRaw * (weights[idx] / totalWeight)) : 0);
+        : (totalWeight > 0 ? Math.min(totalRaw, Math.round(totalRaw * cumulativeWeight / totalWeight)) - allocatedSoFar : 0);
       allocatedSoFar += lineTotal;
       const unitCost = q > 0 ? Math.round(lineTotal / q) : 0;
       map.set(it.key, { lineTotal, unitCost });
@@ -807,19 +802,11 @@
         note: els.fProdNote?.value.trim() || ''
       };
 
-      const savedBatch = await PurchaseStore.add(payload);
-
-      try {
-        products = await ProductStore.applyPurchaseStock(itemsPayload, {
-          direction: 1,
-          updateBuyPrice
-        });
-      } catch (stockErr) {
-        try {
-          await PurchaseStore.remove(savedBatch.id);
-        } catch {}
-        throw stockErr;
-      }
+      await PurchaseStore.add(payload);
+      products = await ProductStore.applyPurchaseStock(itemsPayload, {
+        direction: 1,
+        updateBuyPrice
+      });
 
       purchases = await PurchaseStore.getAll();
       buildFlatCatalog();
@@ -829,8 +816,6 @@
       showToast(updateBuyPrice
         ? 'ထုတ်လုပ်မှုသိမ်းပြီး Stock နှင့် အရင်းဈေးအသစ် Update လုပ်ပြီးပါပြီ'
         : 'ထုတ်လုပ်မှုသိမ်းပြီး ကုန်ချော Stock ပေါင်းထည့်ပြီးပါပြီ');
-    } catch (err) {
-      showToast(err?.message || 'ထုတ်လုပ်မှုမှတ်တမ်း သိမ်းဆည်းမရပါ');
     } finally {
       isSavingPurchase = false;
     }
@@ -939,21 +924,11 @@
         note: els.fNote.value.trim()
       };
 
-      // 1. Save purchase record first
-      const savedPo = await PurchaseStore.add(payload);
-
-      // 2. Increase inventory stock (+ update buyPrice if checked), rollback PO if this fails
-      try {
-        products = await ProductStore.applyPurchaseStock(itemsPayload, {
-          direction: 1,
-          updateBuyPrice
-        });
-      } catch (stockErr) {
-        try {
-          await PurchaseStore.remove(savedPo.id);
-        } catch {}
-        throw stockErr;
-      }
+      await PurchaseStore.add(payload);
+      products = await ProductStore.applyPurchaseStock(itemsPayload, {
+        direction: 1,
+        updateBuyPrice
+      });
 
       purchases = await PurchaseStore.getAll();
       buildFlatCatalog();
@@ -963,8 +938,6 @@
       showToast(t.due > 0
         ? `ကုန်အဝင် Stock ပေါင်းထည့်ပြီး Supplier အကြွေး ${formatShortMMK(t.due)} မှတ်ပြီးပါပြီ`
         : 'ဝယ်ယူမှုသိမ်းပြီး Stock အလိုအလျောက် ပေါင်းထည့်ပြီးပါပြီ');
-    } catch (err) {
-      showToast(err?.message || 'ဝယ်ယူမှု သိမ်းဆည်းမရပါ');
     } finally {
       isSavingPurchase = false;
     }
@@ -1239,7 +1212,7 @@
       const act = btn.dataset.poAction;
       if (act === 'view') openDetailModal(id);
       else if (act === 'pay') openPayModal(id);
-      else if (act === 'delete') deletePurchase(id);
+      else if (act === 'delete') PosStore.action(deletePurchase, showToast)(id);
     });
 
     // Mode Switcher inside Stock-In Modal
@@ -1374,7 +1347,7 @@
       renderDraftTotals();
     });
 
-    els.form.addEventListener('submit', saveNewPurchase);
+    els.form.addEventListener('submit', PosStore.action(saveNewPurchase, showToast));
 
     // Detail Modal -> Pay button
     els.btnDetailPay.addEventListener('click', () => {
@@ -1388,7 +1361,7 @@
       if (activePayPo) els.fPayAmountModal.value = activePayPo.dueAmount;
     });
 
-    els.payForm.addEventListener('submit', async (e) => {
+    els.payForm.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       if (!activePayPo) return;
       const amt = Math.max(0, Number(els.fPayAmountModal.value) || 0);
@@ -1398,6 +1371,11 @@
       }
       if (amt > activePayPo.dueAmount) {
         showToast(`ပေးရန်ကျန်ငွေ (${formatShortMMK(activePayPo.dueAmount)}) ထက် မပိုရပါ`);
+        return;
+      }
+      const latest = (await PurchaseStore.getAll()).find(po => po.id === activePayPo.id);
+      if (!latest || latest.createdAt !== activePayPo.createdAt || latest.dueAmount !== activePayPo.dueAmount) {
+        showToast('ပေးရန်ကျန်ငွေ ပြောင်းထားပါသည်။ ဘောင်ချာ ပြန်ဖွင့်ပြီး စစ်ဆေးပါ။');
         return;
       }
       await PurchaseStore.recordPayment(activePayPo.id, {
@@ -1410,7 +1388,7 @@
       els.payModal.classList.remove('open');
       renderTable();
       showToast('Supplier အကြွေးဆပ်မှတ်သားပြီးပါပြီ');
-    });
+    }, showToast));
 
     document.querySelectorAll('[data-close]').forEach(btn => {
       btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.remove('open'));

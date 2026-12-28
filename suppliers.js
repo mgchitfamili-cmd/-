@@ -498,7 +498,7 @@
       if (activePayPurchase) els.fPayAmount.value = activePayPurchase.dueAmount;
     });
 
-    els.payForm.addEventListener('submit', async (e) => {
+    els.payForm.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       if (!activePayPurchase) return;
       const amt = Math.max(0, Number(els.fPayAmount.value) || 0);
@@ -508,6 +508,11 @@
       }
       if (amt > activePayPurchase.dueAmount) {
         showToast(`ပေးရန်ကျန်ငွေ (${formatShortMMK(activePayPurchase.dueAmount)}) ထက် မပိုရပါ`);
+        return;
+      }
+      const latest = (await PurchaseStore.getAll()).find(po => po.id === activePayPurchase.id);
+      if (!latest || latest.createdAt !== activePayPurchase.createdAt || latest.dueAmount !== activePayPurchase.dueAmount) {
+        showToast('ပေးရန်ကျန်ငွေ ပြောင်းထားပါသည်။ ဘောင်ချာ ပြန်ဖွင့်ပြီး စစ်ဆေးပါ။');
         return;
       }
       await PurchaseStore.recordPayment(activePayPurchase.id, {
@@ -523,9 +528,9 @@
         openHistoryModal(activeHistorySupplierId);
       }
       showToast('Supplier အကြွေးဆပ်မှတ်သားပြီးပါပြီ');
-    });
+    }, showToast));
 
-    els.form.addEventListener('submit', async (e) => {
+    els.form.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const payload = {
         id: els.editId.value || undefined,
@@ -545,7 +550,7 @@
       renderTable();
       els.modal.classList.remove('open');
       showToast(els.editId.value ? 'Supplier ပြင်ဆင်ပြီးပါပြီ' : 'Supplier အသစ်ထည့်ပြီးပါပြီ');
-    });
+    }, showToast));
 
     document.querySelectorAll('[data-close]').forEach(btn => {
       btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.remove('open'));

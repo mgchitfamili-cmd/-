@@ -235,6 +235,7 @@
         if ((Number(it.total) || 0) > 0) lastPosRevIdx = idx;
       });
       let discAllocatedSoFar = 0;
+      let cumulativeRevenue = 0;
 
       orderItems.forEach((it, idx) => {
         const qty = Number(it.qty) || 0;
@@ -246,7 +247,9 @@
           if (idx === lastPosRevIdx) {
             itemDisc = Math.max(0, allocatableDisc - discAllocatedSoFar);
           } else {
-            itemDisc = Math.round(allocatableDisc * (grossItemRev / itemsGrossSum));
+            cumulativeRevenue += grossItemRev;
+            const target = Math.min(allocatableDisc, Math.round(allocatableDisc * cumulativeRevenue / itemsGrossSum));
+            itemDisc = target - discAllocatedSoFar;
             discAllocatedSoFar += itemDisc;
           }
         }
@@ -332,7 +335,7 @@
     const grossMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
 
     // Operating Expenses in period
-    const periodExpenses = expenses.filter(e => inRange(e.date));
+    const periodExpenses = expenses.filter(e => inRange(e.date) && (channel === 'ALL' || e.channel === channel));
     const totalExpenses = periodExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const expCatMap = new Map();
     periodExpenses.forEach(e => {

@@ -987,7 +987,7 @@
      ======================================================= */
   function getStockInfo(productId, variantId = null) {
     const product = products.find(p => p.id === productId);
-    if (!product) return { product: null, variant: null, avail: 0, label: 'ကုန်ပစ္စည်း', unitWord: 'ခု' };
+    if (!product || Boolean(variantId) !== (product.productType === 'variant')) return { product: null, variant: null, avail: 0, label: 'ကုန်ပစ္စည်း', unitWord: 'ခု' };
     if (product.productType === 'variant' && variantId) {
       const variant = (product.variants || []).find(v => v.id === variantId) || null;
       const avail = variant ? Math.max(0, Number(variant.stock) || 0) : 0;
@@ -1120,7 +1120,7 @@
 
     const detailedItems = cart.map(ci => {
       const product = products.find(p => p.id === ci.productId);
-      if (!product) return null;
+      if (!product || Boolean(ci.variantId) !== (product.productType === 'variant')) return null;
 
       let variant = null;
       let priceTarget = product;
@@ -1159,6 +1159,9 @@
       : Math.min(subtotal, rawDiscount);
 
     const onlineMode = isOnlineMode();
+    const creditButton = els.paymentMethodGrid.querySelector('[data-method="Credit"]');
+    creditButton?.classList.toggle('hidden', onlineMode);
+    if (onlineMode && paymentMethod === 'Credit') selectPaymentMethod('KBZ Pay');
     const shopSplit = isShopSplitActive();
 
     els.cartDeliveryRow?.classList.toggle('hidden', !onlineMode);
@@ -1270,7 +1273,7 @@
         // Shop Single Payment (Cash / KBZ Pay / Wave Pay / etc.)
         els.shopSplitPanel?.classList.add('hidden');
         els.paymentMethodWrap?.classList.remove('hidden');
-        els.shopCashCalcBlock?.classList.remove('hidden');
+        els.shopCashCalcBlock?.classList.toggle('hidden', paymentMethod === 'Credit');
         els.txRefGroup?.classList.toggle('hidden', !DIGITAL_PAYMENTS.includes(paymentMethod));
 
         paidNow = paymentMethod === 'Credit' ? 0 : grandTotal;
@@ -1280,10 +1283,10 @@
       }
     }
 
-    const received = (onlineMode || shopSplit)
+    const received = (onlineMode || shopSplit || paymentMethod === 'Credit')
       ? paidNow
       : Math.max(0, Number(els.inputReceived.value) || 0);
-    const change = (onlineMode || shopSplit)
+    const change = (onlineMode || shopSplit || paymentMethod === 'Credit')
       ? 0
       : Math.max(0, received - grandTotal);
 
@@ -1501,7 +1504,18 @@
      ======================================================= */
   async function handleCheckout() {
     if (isCheckingOut) return;
+    const displayed = calculateTotals();
+    products = await ProductStore.getAll();
     const t = calculateTotals();
+    if (t.detailedItems.length !== cart.length || t.grandTotal !== displayed.grandTotal ||
+        t.detailedItems.some((it, i) => it.rate !== displayed.detailedItems[i]?.rate)) {
+      cart = cart.filter(ci => getStockInfo(ci.productId, ci.variantId).product);
+      closeModal('paymentModal');
+      renderCart();
+      renderCatalog();
+      showToast('ကုန်ပစ္စည်း သို့မဟုတ် ဈေးနှုန်း ပြောင်းထားပါသည်။ ဈေးခြင်းကို ပြန်စစ်ပါ။');
+      return;
+    }
     if (!t.detailedItems.length) {
       window.AppSound?.play('error');
       showToast('ဈေးခြင်းထဲ ကုန်ပစ္စည်း အရင်ထည့်ပါ');
@@ -1553,10 +1567,7 @@
     }
 
     // Validation 4: Hard-block checkout if any item is out of stock or exceeds latest available stock
-    const freshCheckProducts = await ProductStore.getAll();
-    products = freshCheckProducts;
-    const tFresh = calculateTotals();
-    const overStockItems = tFresh.detailedItems.filter(it => it.availStock <= 0 || it.qty > it.availStock);
+    const overStockItems = t.detailedItems.filter(it => it.availStock <= 0 || it.qty > it.availStock);
     if (overStockItems.length > 0) {
       renderCatalog();
       renderCart();
@@ -1668,55 +1679,39 @@
     let secondaryWarn = '';
 
     try {
-      // 1. Read fresh stock to calculate exact deductedQty BEFORE saving anything
-      const latestProducts = await ProductStore.getAll();
-      orderPayload.items = ProductStore.computeDeductedItems(latestProducts, orderPayload.items);
-
-      // 2. Save Order FIRST (if storage/Firestore fails here, zero stock is touched)
+      const sale = await ProductStore.reconcileOrderStock([], orderPayload.items, {
+        restorePrev: false, enforceStock: true
+      });
+      orderPayload.items = sale.items;
       savedOrder = await OrderStore.add(orderPayload);
 
-      // 3. Deduct Stock (if this fails, rollback the newly saved Order cleanly)
-      try {
-        products = await ProductStore.deductStock(orderPayload.items);
-      } catch (stockErr) {
-        try {
-          await OrderStore.remove(savedOrder.id, { silent: true });
-        } catch {}
-        throw stockErr;
-      }
-
-      // 4. Secondary records (Delivery & Customer) - isolate failures so completed sale stays intact
+      // COD and its delivery must be saved together with the sale.
       if (chosenCarrier && window.DeliveryStore) {
-        try {
-          const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
-          const customerDeliFee = Math.max(0, Number(orderPayload.delivery) || 0);
-          const actualDeliFee = isOwnCar ? 0 : customerDeliFee;
-          const itemsSummary = orderPayload.items.map(i => `${i.name}${i.flavor ? ' (' + i.flavor + ')' : ''} × ${i.qty}`).join(', ');
-          const net = t.codAmount - actualDeliFee;
-
-          savedDelivery = await DeliveryStore.add({
-            orderId: savedOrder.id,
-            trackingNo: '',
-            carrier: chosenCarrier,
-            deliveryCity: chosenCity,
-            handedDate: orderPayload.saleDate,
-            customerName: orderPayload.customer.name || 'လက်လီဝယ်သူ',
-            customerPhone: orderPayload.customer.phone,
-            customerAddress: orderPayload.customer.note,
-            itemsSummary,
-            items: orderPayload.items,
-            paidNow: t.paidNow,
-            paidMethod,
-            codAmount: t.codAmount,
-            customerDeliFee,
-            deliFee: actualDeliFee,
-            settled: net === 0,
-            status: 'handed'
-          });
-          await loadDeliveryDropdowns();
-        } catch (deliErr) {
-          secondaryWarn = deliErr?.message || 'Delivery မှတ်တမ်း သိမ်းမရပါ';
-        }
+        const isOwnCar = chosenCarrier.includes('ကိုယ်ပိုင်');
+        const customerDeliFee = Math.max(0, Number(orderPayload.delivery) || 0);
+        const actualDeliFee = isOwnCar ? 0 : customerDeliFee;
+        const itemsSummary = orderPayload.items.map(i => `${i.name}${i.flavor ? ' (' + i.flavor + ')' : ''} × ${i.qty}`).join(', ');
+        const net = t.codAmount - actualDeliFee;
+        savedDelivery = await DeliveryStore.add({
+          orderId: savedOrder.id,
+          trackingNo: '',
+          carrier: chosenCarrier,
+          deliveryCity: chosenCity,
+          handedDate: orderPayload.saleDate,
+          customerName: orderPayload.customer.name || 'လက်လီဝယ်သူ',
+          customerPhone: orderPayload.customer.phone,
+          customerAddress: orderPayload.customer.note,
+          itemsSummary,
+          items: orderPayload.items,
+          paidNow: t.paidNow,
+          paidMethod,
+          codAmount: t.codAmount,
+          customerDeliFee,
+          deliFee: actualDeliFee,
+          settled: net === 0,
+          status: 'handed'
+        });
+        await loadDeliveryDropdowns();
       } else if (chosenCity && window.DeliveryStore) {
         try {
           await DeliveryStore.addCity(chosenCity);
@@ -1724,12 +1719,15 @@
         } catch {}
       }
 
+      products = sale.products;
       if (orderPayload.customer.name || orderPayload.customer.phone) {
         try {
           await CustomerStore.save(orderPayload.customer);
           customers = await CustomerStore.getAll();
           renderCustomerDropdown();
-        } catch {}
+        } catch (error) {
+          secondaryWarn = error.message || 'ဖောက်သည်စာရင်း သိမ်းမရပါ';
+        }
       }
 
       closeModal('paymentModal');
@@ -1742,10 +1740,6 @@
       } else {
         showToast(savedDelivery ? 'ငွေရှင်းပြီး Delivery စာရင်းထဲ ထည့်ပြီးပါပြီ' : 'ငွေရှင်းပြီးပါပြီ');
       }
-    } catch (err) {
-      window.AppSound?.play('error');
-      showToast(err?.message || 'ငွေရှင်းသိမ်းဆည်းရာတွင် အမှားဖြစ်နေပါသည်');
-      return;
     } finally {
       isCheckingOut = false;
       if (els.btnCheckout) els.btnCheckout.disabled = false;
@@ -2241,7 +2235,7 @@
 
     // Sticky Bar: Open Single Payment Modal & Confirm Checkout
     els.btnOpenPayModal?.addEventListener('click', openPaymentModal);
-    els.btnCheckout?.addEventListener('click', handleCheckout);
+    els.btnCheckout?.addEventListener('click', PosStore.action(handleCheckout, showToast));
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -2264,6 +2258,7 @@
       }
       const t = calculateTotals();
       heldCarts = await HoldStore.add({
+        channel: getActiveChannel(),
         cart: cart.map(c => ({
           key: c.key,
           productId: c.productId,
@@ -2311,6 +2306,11 @@
       if (!h) return;
 
       if (btn.dataset.heldAction === 'restore') {
+        if (h.channel && h.channel !== getActiveChannel()) {
+          window.AppSession?.setChannel(h.channel);
+          const channel = document.querySelector('#channelSelect');
+          if (channel) channel.value = h.channel;
+        }
         products = await ProductStore.getAll();
         let stockAdjustedCount = 0;
         let stockRemovedCount = 0;
@@ -2321,7 +2321,7 @@
             stockRemovedCount++;
             return;
           }
-          const reqQty = Math.max(1, Number(c.qty) || 1);
+          const reqQty = Number(c.qty) > 0 ? Number(c.qty) : 1;
           const safeQty = Math.min(avail, reqQty);
           if (safeQty < reqQty) stockAdjustedCount++;
           cart.push({
@@ -2445,8 +2445,24 @@
 
     // Auto-sync POS catalog when another tab edits products, records purchases, or edits/refunds orders
     window.addEventListener('storage', async (e) => {
+      if (e.key === 'pos_channel_v1') {
+        const channel = getActiveChannel();
+        const select = document.getElementById('channelSelect');
+        if (select) select.value = channel;
+        closeModal('paymentModal');
+        applyChannelLayout(channel, true);
+        return;
+      }
       if (e.key !== 'pos_products_v3') return;
+      const before = calculateTotals();
       products = await ProductStore.getAll();
+      const after = calculateTotals();
+      if (cart.length && (after.detailedItems.length !== cart.length ||
+          after.detailedItems.some((it, i) => it.rate !== before.detailedItems[i]?.rate || it.qty > it.availStock))) {
+        closeModal('paymentModal');
+        cart = cart.filter(ci => getStockInfo(ci.productId, ci.variantId).product);
+        showToast('လက်ကျန် သို့မဟုတ် ဈေးနှုန်းပြောင်းထားပါသည်။ ဈေးခြင်းကို စစ်ဆေးပါ။');
+      }
       updateCategoryOptions();
       renderCatalog();
       renderCart();

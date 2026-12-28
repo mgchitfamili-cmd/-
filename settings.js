@@ -665,7 +665,7 @@
       showToast('ဘောင်ချာ Logo နှင့် စာလုံးအရွယ်အစား မူလအတိုင်း ပြန်ထားပြီးပါပြီ');
     });
 
-    els.shopForm?.addEventListener('submit', async (e) => {
+    els.shopForm?.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       currentSettings = await SettingsStore.save({
         shopName: els.setShopName.value.trim(),
@@ -687,7 +687,7 @@
       });
       populateShopForm();
       showToast('ဆိုင်အချက်အလက်နှင့် ဘောင်ချာပုံစံ သိမ်းဆည်းပြီးပါပြီ');
-    });
+    }, showToast));
 
     // 2. Printer Setting Events (Multi-Printer Pool)
     els.btnAddBtPrinter?.addEventListener('click', async () => {
@@ -950,7 +950,7 @@
     });
 
     // 3. Owner PIN submit + remove
-    els.pinForm?.addEventListener('submit', async (e) => {
+    els.pinForm?.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const hasPin = Boolean(currentSettings.ownerPin);
       const cur = els.setCurrentPin.value.replace(/\D/g, '');
@@ -978,7 +978,7 @@
       currentSettings = await SettingsStore.save({ ownerPin: next });
       syncPinUI();
       showToast('Owner PIN သိမ်းဆည်းပြီးပါပြီ');
-    });
+    }, showToast));
 
     els.btnRemovePin?.addEventListener('click', async () => {
       const cur = els.setCurrentPin.value.replace(/\D/g, '');
@@ -1048,7 +1048,7 @@
       window.AppSound?.play(testBtn.dataset.testSound, { force: true });
     });
 
-    els.alertsDisplayForm?.addEventListener('submit', async (e) => {
+    els.alertsDisplayForm?.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const overdue = Math.max(1, Math.min(90, Math.round(Number(els.setDeliOverdueDays.value) || 7)));
       const expiryWarn = Math.max(1, Math.min(365, Math.round(Number(els.setExpiryWarnDays.value) || 30)));
@@ -1060,7 +1060,7 @@
       });
       populateAlertsForm();
       showToast('သတိပေးချက်နှင့် ပုံစံ သိမ်းဆည်းပြီးပါပြီ');
-    });
+    }, showToast));
 
     // 5. Lists Manager
     els.listTabs?.addEventListener('click', (e) => {
@@ -1071,7 +1071,7 @@
       renderManagedList();
     });
 
-    els.listAddForm?.addEventListener('submit', async (e) => {
+    els.listAddForm?.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const val = els.inputListItemName.value.trim();
       if (!val) {
@@ -1085,7 +1085,7 @@
       els.inputListItemName.value = '';
       await renderManagedList();
       showToast(`"${val}" ထည့်ပြီးပါပြီ`);
-    });
+    }, showToast));
 
     els.managedTagsWrap?.addEventListener('click', async (e) => {
       const btn = e.target.closest('.managed-tag-rm');

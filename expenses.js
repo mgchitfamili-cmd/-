@@ -383,7 +383,7 @@
     });
 
     // Form Submit
-    els.form.addEventListener('submit', async (e) => {
+    els.form.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const id = els.editId.value;
       const amount = Math.max(0, Number(els.fAmount.value) || 0);
@@ -406,8 +406,10 @@
         amount,
         category,
         note: els.fNote.value.trim(),
-        channel: window.AppSession ? window.AppSession.getChannel() : 'shop',
-        recordedBy: window.AppSession ? window.AppSession.getRole() : 'admin'
+        ...(!id && {
+          channel: window.AppSession ? window.AppSession.getChannel() : 'shop',
+          recordedBy: window.AppSession ? window.AppSession.getRole() : 'admin'
+        })
       };
 
       if (id) {
@@ -424,7 +426,7 @@
       syncCategorySelects();
       render();
       els.modal.classList.remove('open');
-    });
+    }, showToast));
 
     // Table Edit / Delete
     els.tableBody.addEventListener('click', (e) => {

@@ -278,8 +278,7 @@
       if (status !== 'ALL' && d.status !== status) return false;
 
       if (datePreset === 'TODAY' && d.handedDate !== today) return false;
-      if (datePreset === '7DAYS' && DeliveryStore.getDaysSince(d.handedDate) > 7) return false;
-      if (datePreset === '30DAYS' && DeliveryStore.getDaysSince(d.handedDate) > 30) return false;
+      if (!PosStore.inRecentDays(d.handedDate, today, datePreset)) return false;
 
       const net = getNet(d);
       if (quickFilter === 'unsettled') {
@@ -544,6 +543,7 @@
     }
   }
 
+  let editingSnapshot = null;
   function openEditModal(id, focusField = '') {
     const d = deliveries.find(x => x.id === id);
     if (!d) return;
@@ -554,7 +554,9 @@
     els.fCarrier.value = d.carrier || '';
     els.fDate.value = d.handedDate || getLocalTodayIso();
     els.fTracking.value = d.trackingNo || '';
+    editingSnapshot = d;
     els.fOrderId.value = d.orderId || '';
+    els.fOrderId.readOnly = Boolean(d.orderId);
     els.fCustName.value = d.customerName || '';
     els.fCustPhone.value = d.customerPhone || '';
     els.fCity.value = d.deliveryCity || '';
@@ -653,21 +655,14 @@
         result.retainedDepositMethod = '';
       }
 
-      // Always mark linked Order as 'returned' (separate from full Refund); rollback restored stock if this fails
+      // The surrounding action restores both records and stock on failure.
       if (linkedOrder && window.OrderStore) {
-        try {
-          await OrderStore.updateStatus(linkedOrder.id, 'returned', {
-            stockRestored: result.stockRestored,
-            retainedDeposit: result.retainedDeposit,
-            retainedDepositMethod: result.retainedDepositMethod
-          });
-          result.orderMarkedReturned = true;
-        } catch (ordErr) {
-          if (!alreadyRestored && result.stockRestored && itemsToRestore.length) {
-            try { await ProductStore.deductStockWithReport(itemsToRestore); } catch {}
-          }
-          throw ordErr;
-        }
+        await OrderStore.updateStatus(linkedOrder.id, 'returned', {
+          stockRestored: result.stockRestored,
+          retainedDeposit: result.retainedDeposit,
+          retainedDepositMethod: result.retainedDepositMethod
+        });
+        result.orderMarkedReturned = true;
       }
       return result;
     }
@@ -698,20 +693,13 @@
         const restoredStatus = (linkedOrder.paymentMethod === 'Credit' && linkedOrder.paymentStatus !== 'paid')
           ? 'pending'
           : 'completed';
-        try {
-          await OrderStore.updateStatus(linkedOrder.id, restoredStatus, {
-            stockRestored: false,
-            retainedDeposit: 0,
-            retainedDepositMethod: '',
-            items: baseItems
-          });
-          result.orderRestored = true;
-        } catch (ordErr) {
-          if (result.reDeducted && baseItems.length) {
-            try { await ProductStore.restoreStock(baseItems); } catch {}
-          }
-          throw ordErr;
-        }
+        await OrderStore.updateStatus(linkedOrder.id, restoredStatus, {
+          stockRestored: false,
+          retainedDeposit: 0,
+          retainedDepositMethod: '',
+          items: baseItems
+        });
+        result.orderRestored = true;
       }
       return result;
     }
@@ -720,6 +708,7 @@
   }
 
   async function handleStatusChange(id, nextStatus) {
+    deliveries = await DeliveryStore.getAll();
     const d = deliveries.find(x => x.id === id);
     if (!d || d.status === nextStatus) return;
 
@@ -729,54 +718,51 @@
       return;
     }
 
-    try {
-      const prevStatus = d.status;
-      const sync = await syncReturnTransition(d, prevStatus, nextStatus);
-      const patch = {
-        status: nextStatus,
-        stockRestored: sync.stockRestored,
-        retainedDeposit: nextStatus === 'returned' ? sync.retainedDeposit : 0,
-        items: sync.items
-      };
-      const nextNet = nextStatus === 'returned'
-        ? -(Number(d.deliFee) || 0)
-        : ((Number(d.codAmount) || 0) - (Number(d.deliFee) || 0));
+    const prevStatus = d.status;
+    const sync = await syncReturnTransition(d, prevStatus, nextStatus);
+    const patch = {
+      status: nextStatus,
+      stockRestored: sync.stockRestored,
+      retainedDeposit: nextStatus === 'returned' ? sync.retainedDeposit : 0,
+      items: sync.items
+    };
+    const nextNet = nextStatus === 'returned'
+      ? -(Number(d.deliFee) || 0)
+      : ((Number(d.codAmount) || 0) - (Number(d.deliFee) || 0));
 
-      if (nextStatus === 'returned') {
-        patch.settled = (Number(d.deliFee) || 0) === 0;
-        patch.settledAt = '';
-        patch.codReceived = false;
-        patch.feePaid = false;
-      } else if (prevStatus === 'returned') {
-        patch.settled = nextNet === 0;
-        patch.settledAt = '';
-        patch.codReceived = nextNet === 0 && (Number(d.codAmount) || 0) > 0 && nextStatus === 'delivered';
-        patch.feePaid = false;
-      } else if (nextNet === 0 && (Number(d.codAmount) || 0) > 0) {
-        patch.codReceived = nextStatus === 'delivered';
-      }
-
-      await DeliveryStore.update(id, patch);
-      deliveries = await DeliveryStore.getAll();
-      renderTable();
-
-      if (sync.reDeducted) {
-        showToast(`"${STATUS_META[nextStatus]?.text || nextStatus}" ပြန်ပြောင်းပြီး စတော့ပြန်နှုတ်ကာ အော်ဒါပြန်ဖွင့်ပြီးပါပြီ`);
-      } else if (nextStatus === 'returned') {
-        const depTxt = sync.retainedDeposit > 0 ? ` · စရံ ${formatShortMMK(sync.retainedDeposit)} သိမ်းပြီး` : '';
-        showToast(sync.stockRestored
-          ? `Return ပြောင်းပြီး စတော့ပြန်ပေါင်းပြီးပါပြီ${depTxt}`
-          : `Return ပြောင်းပြီးပါပြီ (စတော့ပြန်မပေါင်းပါ)${depTxt}`);
-      } else {
-        showToast(`အခြေအနေ "${STATUS_META[nextStatus]?.text || nextStatus}" ပြောင်းပြီးပါပြီ`);
-      }
-    } catch (err) {
-      showToast(err?.message || 'အခြေအနေ ပြောင်းလဲမရပါ');
-      renderTable();
+    if (nextStatus === 'returned') {
+      patch.settled = (Number(d.deliFee) || 0) === 0;
+      patch.settledAt = '';
+      patch.codReceived = false;
+      patch.feePaid = false;
+    } else if (prevStatus === 'returned') {
+      patch.settled = nextNet === 0;
+      patch.settledAt = '';
+      patch.codReceived = nextNet === 0 && (Number(d.codAmount) || 0) > 0 && nextStatus === 'delivered';
+      patch.feePaid = false;
+    } else if (nextNet === 0 && (Number(d.codAmount) || 0) > 0) {
+      patch.codReceived = nextStatus === 'delivered';
     }
+
+    await DeliveryStore.update(id, patch);
+    deliveries = await DeliveryStore.getAll();
+    renderTable();
+
+    if (sync.reDeducted) {
+      showToast(`"${STATUS_META[nextStatus]?.text || nextStatus}" ပြန်ပြောင်းပြီး စတော့ပြန်နှုတ်ကာ အော်ဒါပြန်ဖွင့်ပြီးပါပြီ`);
+    } else if (nextStatus === 'returned') {
+      const depTxt = sync.retainedDeposit > 0 ? ` · စရံ ${formatShortMMK(sync.retainedDeposit)} သိမ်းပြီး` : '';
+      showToast(sync.stockRestored
+        ? `Return ပြောင်းပြီး စတော့ပြန်ပေါင်းပြီးပါပြီ${depTxt}`
+        : `Return ပြောင်းပြီးပါပြီ (စတော့ပြန်မပေါင်းပါ)${depTxt}`);
+    } else {
+      showToast(`အခြေအနေ "${STATUS_META[nextStatus]?.text || nextStatus}" ပြောင်းပြီးပါပြီ`);
+    }
+
   }
 
   async function toggleSettled(id) {
+    deliveries = await DeliveryStore.getAll();
     const d = deliveries.find(x => x.id === id);
     if (!d) return;
     const net = getNet(d);
@@ -802,6 +788,7 @@
   }
 
   async function deleteDelivery(id) {
+    deliveries = await DeliveryStore.getAll();
     const d = deliveries.find(x => x.id === id);
     if (!d) return;
     if (!confirm(`"${d.orderId || d.id} (${d.customerName || d.carrier})" မှတ်တမ်းကို ဖျက်မှာ သေချာပါသလား?`)) return;
@@ -1048,12 +1035,12 @@
       const id = tr.dataset.deliId;
       const action = btn.dataset.deliAction;
 
-      if (action === 'toggle-settled') toggleSettled(id);
+      if (action === 'toggle-settled') PosStore.action(toggleSettled, showToast)(id);
       else if (action === 'tracking') openEditModal(id, 'tracking');
       else if (action === 'edit-fee') openEditModal(id, 'fee');
       else if (action === 'print') openStickerModal(id);
       else if (action === 'edit') openEditModal(id, '');
-      else if (action === 'delete') deleteDelivery(id);
+      else if (action === 'delete') PosStore.action(deleteDelivery, showToast)(id);
     });
 
     // Inline Status Select Change
@@ -1061,7 +1048,10 @@
       if (!e.target.matches('[data-deli-status]')) return;
       const tr = e.target.closest('tr[data-deli-id]');
       if (!tr) return;
-      handleStatusChange(tr.dataset.deliId, e.target.value);
+      PosStore.action(handleStatusChange, message => {
+        renderTable();
+        showToast(message);
+      })(tr.dataset.deliId, e.target.value);
     });
 
     // Modal live Net preview
@@ -1074,15 +1064,20 @@
     });
 
     // Modal Form Submit (Edit)
-    els.form.addEventListener('submit', async (e) => {
+    els.form.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const id = els.editId.value;
       if (!id) return;
 
-      // Always read fresh delivery record to avoid stale state across tabs
+      const displayed = editingSnapshot;
       deliveries = await DeliveryStore.getAll();
       const prev = deliveries.find(x => x.id === id);
-      if (!prev) return;
+      if (!prev || prev.updatedAt !== displayed?.updatedAt || prev.createdAt !== displayed?.createdAt) {
+        els.modal.classList.remove('open');
+        renderTable();
+        showToast('Delivery မှတ်တမ်းပြောင်းထားပါသည်။ ပြန်စစ်ပါ။');
+        return;
+      }
 
       const codVal = Math.max(0, Number(els.fCod.value) || 0);
       const custFeeVal = Math.max(0, Number(els.fCustFee.value) || 0);
@@ -1126,10 +1121,19 @@
       if (prev.orderId && window.OrderStore) {
         const allOrders = await OrderStore.getAll();
         linkedOrder = allOrders.find(o => o.id === prev.orderId) || null;
+        if (linkedOrder && payload.status === 'returned' &&
+            (codVal !== prev.codAmount || custFeeVal !== prev.customerDeliFee)) {
+          showToast('Return နှင့် COD ငွေပြင်ခြင်းကို တစ်ကြိမ်စီ ခွဲလုပ်ပါ');
+          return;
+        }
         if (linkedOrder && payload.status !== 'returned') {
           const extraTotal = (linkedOrder.extraCharges || []).reduce((s, c) => s + Math.max(0, Number(c.amount) || 0), 0);
           const nextGrand = Math.max(0, (Number(linkedOrder.subtotal) || 0) - (Number(linkedOrder.discountAmount) || 0) + extraTotal + custFeeVal);
           const codOrFeeChanged = (codVal !== prev.codAmount) || (custFeeVal !== prev.customerDeliFee);
+          if (codOrFeeChanged && (linkedOrder.paymentBreakdown || linkedOrder.status === 'pending')) {
+            showToast('ဤဘောင်ချာအတွက် ငွေပေးချေမှုကို အော်ဒါစာရင်းတွင် ပြင်ပါ');
+            return;
+          }
           if (codOrFeeChanged && codVal > nextGrand) {
             window.AppSound?.play('error');
             showToast(`COD ငွေ (${formatShortMMK(codVal)}) သည် အော်ဒါစုစုပေါင်း (${formatShortMMK(nextGrand)}) ထက် မပိုရပါ`);
@@ -1144,6 +1148,9 @@
             else if (codVal > 0) nextPayStatus = 'cod';
             else if (linkedOrder.status === 'pending' || linkedOrder.paymentMethod === 'Credit') nextPayStatus = 'unpaid';
             else nextPayStatus = 'paid';
+            payload.paidNow = nextPaidNow;
+            const method = cleanDepositMethod(linkedOrder.paidMethod || linkedOrder.paymentMethod);
+            if (codOrFeeChanged) payload.paidMethod = nextPaidNow > 0 ? method : '';
             orderSyncPatch = {
               deliveryCarrier: payload.carrier,
               deliveryCity: payload.deliveryCity,
@@ -1151,35 +1158,38 @@
               grandTotal: nextGrand,
               codAmount: codVal,
               paidNow: nextPaidNow,
-              paymentStatus: nextPayStatus
+              paymentStatus: nextPayStatus,
+              ...(codOrFeeChanged ? {
+                received: nextPaidNow,
+                change: 0,
+                paidMethod: payload.paidMethod,
+                paymentMethod: codVal > 0
+                  ? (nextPaidNow > 0 ? method + ' + COD' : 'Cash on Delivery')
+                  : method + ' (Paid)'
+              } : {})
             };
           }
         }
       }
 
-      try {
-        const sync = await syncReturnTransition(prev, prev.status, payload.status);
-        payload.stockRestored = sync.stockRestored;
-        payload.retainedDeposit = payload.status === 'returned' ? sync.retainedDeposit : 0;
-        payload.items = sync.items;
-        if (prev.status !== 'returned' && payload.status === 'returned') {
-          payload.settled = actualFeeVal === 0;
-          payload.settledAt = '';
-          payload.codReceived = false;
-          payload.feePaid = false;
-        }
-        await DeliveryStore.update(id, payload);
-        if (linkedOrder && orderSyncPatch && window.OrderStore) {
-          await OrderStore.update(linkedOrder.id, orderSyncPatch);
-        }
-        showToast(sync.reDeducted
-          ? 'Delivery ပြင်ဆင်ပြီး စတော့ပြန်နှုတ်ကာ အော်ဒါပြန်ဖွင့်ပြီးပါပြီ'
-          : 'Delivery မှတ်တမ်း ပြင်ဆင်ပြီးပါပြီ');
-      } catch (err) {
-        window.AppSound?.play('error');
-        showToast(err?.message || 'Delivery မှတ်တမ်း သိမ်းဆည်းမရပါ');
-        return;
+      const sync = await syncReturnTransition(prev, prev.status, payload.status);
+      payload.stockRestored = sync.stockRestored;
+      payload.retainedDeposit = payload.status === 'returned' ? sync.retainedDeposit : 0;
+      payload.items = sync.items;
+      if (prev.status !== 'returned' && payload.status === 'returned') {
+        payload.settled = actualFeeVal === 0;
+        payload.settledAt = '';
+        payload.codReceived = false;
+        payload.feePaid = false;
       }
+      await DeliveryStore.update(id, payload);
+      if (linkedOrder && orderSyncPatch && window.OrderStore) {
+        await OrderStore.update(linkedOrder.id, orderSyncPatch);
+      }
+      showToast(sync.reDeducted
+        ? 'Delivery ပြင်ဆင်ပြီး စတော့ပြန်နှုတ်ကာ အော်ဒါပြန်ဖွင့်ပြီးပါပြီ'
+        : 'Delivery မှတ်တမ်း ပြင်ဆင်ပြီးပါပြီ');
+
 
       deliveries = await DeliveryStore.getAll();
       carriers = await DeliveryStore.getCarriers();
@@ -1187,7 +1197,7 @@
       syncCarrierUI();
       renderTable();
       els.modal.classList.remove('open');
-    });
+    }, showToast));
 
     // Close Modal
     document.querySelectorAll('[data-close]').forEach(btn => {

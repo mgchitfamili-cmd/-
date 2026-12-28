@@ -211,7 +211,10 @@
       const active = this.getActiveStaff();
       if (active && active.id && global.StaffStore && typeof global.StaffStore.getAllSync === 'function') {
         const found = global.StaffStore.getAllSync().find(x => x.id === active.id);
-        if (found && found.permissions) {
+        if (!found || found.status !== 'active') {
+          return { canDiscount: false, canRefund: false, canEditOrder: false, canViewExpense: false };
+        }
+        if (found.permissions) {
           return {
             canDiscount: Boolean(found.permissions.canDiscount),
             canRefund: Boolean(found.permissions.canRefund),
@@ -334,6 +337,11 @@
         return;
       }
       const nextRole = staffObj.role === 'admin' ? 'admin' : 'staff';
+      if (staffObj.status === 'inactive') return;
+      if (nextRole === 'admin' && !staffObj.pin && this.hasOwnerPin() && this.getRole() === 'staff') {
+        this.requestAdminUnlock(onSuccess);
+        return;
+      }
       if (staffObj.pin) {
         openPinModal({
           expectedPin: staffObj.pin,
@@ -896,10 +904,8 @@
 
       if (staffId && global.StaffStore) {
         const st = global.StaffStore.getAllSync().find(x => x.id === staffId);
-        if (st) {
-          AppSession.requestStaffSwitch(st);
-          return;
-        }
+        if (st) AppSession.requestStaffSwitch(st);
+        return;
       }
 
       if (targetRole === 'admin' && AppSession.getRole() === 'staff' && AppSession.hasOwnerPin()) {
@@ -995,7 +1001,7 @@
   }
 
   function initPWA() {
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 

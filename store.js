@@ -238,9 +238,58 @@
     }
   }
 
+  // A single user action can touch several localStorage keys. Serialize cooperating
+  // tabs and undo this action's writes on failure, without overwriting a newer edit.
+  let actionBusy = false;
+  let journal = null;
+  function guardedAction(handler, onError) {
+    return async function (...args) {
+      args[0]?.preventDefault?.();
+      if (actionBusy) return;
+      actionBusy = true;
+      const run = async () => {
+        journal = new Map();
+        try {
+          return await handler(...args);
+        } catch (error) {
+          let incomplete = false;
+          for (const [key, { before, written }] of [...journal].reverse()) {
+            try {
+              if (localStorage.getItem(key) !== written) {
+                incomplete = true;
+              } else if (before === null) {
+                localStorage.removeItem(key);
+              } else {
+                localStorage.setItem(key, before);
+              }
+            } catch {
+              incomplete = true;
+            }
+          }
+          if (incomplete) throw new Error('စာရင်းပြန်ပြင်မရပါ။ ထပ်မသိမ်းမီ လက်ကျန်နှင့် မှတ်တမ်းများကို စစ်ဆေးပါ။');
+          throw error;
+        } finally {
+          journal = null;
+        }
+      };
+      try {
+        if (global.navigator?.locks) return await global.navigator.locks.request('ssm-pos-inventory', run);
+        return await run();
+      } catch (error) {
+        global.AppSound?.play('error');
+        onError(error.message || 'သိမ်းဆည်းမရပါ');
+      } finally {
+        actionBusy = false;
+      }
+    };
+  }
+
   function writeJson(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      const written = JSON.stringify(value);
+      const entry = journal && (journal.get(key) || { before: localStorage.getItem(key) });
+      localStorage.setItem(key, written);
+      if (journal) journal.set(key, { before: entry.before, written });
     } catch (err) {
       const isQuota = err && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014);
       throw new Error(isQuota
@@ -655,6 +704,27 @@
     return set;
   }
 
+  function validateStockTargets(products, items) {
+    const byId = new Map(products.map(p => [p.id, p]));
+    for (const item of items || []) {
+      const p = byId.get(item.productId);
+      const valid = p && (p.productType === 'variant'
+        ? p.variants.some(v => v.id === item.variantId)
+        : !item.variantId);
+      if (!valid) throw new Error('ကုန်ပစ္စည်း သို့မဟုတ် အထုပ်ခွဲ ပြောင်းထားပါသည်။ စာရင်းပြန်စစ်ပါ။');
+    }
+  }
+
+  // ISO calendar dates, inclusive of today, independent of DST.
+  function inRecentDays(date, today, preset) {
+    const days = preset === '7DAYS' ? 7 : preset === '30DAYS' ? 30 : 0;
+    if (!days) return true;
+    const age = (Date.parse(today) - Date.parse(date)) / 86400000;
+    return age >= 0 && age < days;
+  }
+
+  global.PosStore = { action: guardedAction, inRecentDays };
+
   const ProductStore = {
     async getAll() {
       const raw = localStorage.getItem(KEYS.PRODUCTS);
@@ -817,6 +887,7 @@
 
     async restoreStock(orderItems) {
       const all = await this.getAll();
+      validateStockTargets(all, orderItems);
       (orderItems || []).forEach(ci => {
         const p = all.find(x => x.id === ci.productId);
         if (!p) return;
@@ -844,6 +915,7 @@
 
       // 1. Restore previously deducted quantities in memory
       if (restorePrev) {
+        validateStockTargets(all, prevItems);
         (prevItems || []).forEach(ci => {
           const p = all.find(x => x.id === ci.productId);
           if (!p) return;
@@ -860,6 +932,8 @@
           }
         });
       }
+
+      if (deductNext) validateStockTargets(all, nextItems);
 
       // 2. Validate nextItems total qty per product/variant against available stock pool
       if (deductNext && opts.enforceStock) {
@@ -989,6 +1063,7 @@
 
       const all = await this.getAll();
 
+      validateStockTargets(all, purchaseItems);
       (purchaseItems || []).forEach(pi => {
         const p = all.find(x => x.id === pi.productId);
         if (!p) return;
@@ -1086,6 +1161,7 @@
 
     async applyStockDeltas(deltas, opts = {}) {
       const all = await this.getAll();
+      validateStockTargets(all, deltas);
       const enforceStock = Boolean(opts && opts.enforceStock);
 
       if (enforceStock) {
@@ -1194,9 +1270,9 @@
         existingIdx = list.findIndex(c => c.id === customer.id);
       }
       if (existingIdx === -1) {
-        existingIdx = list.findIndex(c =>
-          (phone && c.phone === phone) || (name && c.name.toLowerCase() === name.toLowerCase())
-        );
+        existingIdx = phone
+          ? list.findIndex(c => c.phone === phone)
+          : list.findIndex(c => !c.phone && name && c.name.toLowerCase() === name.toLowerCase());
       }
 
       const prev = existingIdx >= 0 ? list[existingIdx] : {};
@@ -1303,8 +1379,10 @@
     async add(order) {
       const list = await this.getAll();
       const status = order.status || (order.isPending ? 'pending' : 'completed');
+      // A deleted invoice may still have a delivery linked to its number.
+      const linkedIds = (await DeliveryStore.getAll()).map(d => ({ id: d.orderId }));
       const newOrder = normalizeOrder({
-        id: order.id || generateUniqueCode('INV', list),
+        id: order.id || generateUniqueCode('INV', list.concat(linkedIds)),
         createdAt: Date.now(),
         ...order,
         status,
@@ -1339,6 +1417,8 @@
       if (nextStatus === 'completed' && (prevStatus === 'pending' || prev.paymentMethod === 'Credit')) {
         if ((Number(prev.codAmount) || 0) <= 0) {
           autoPatch.paidNow = prev.grandTotal;
+          autoPatch.received = prev.grandTotal;
+          autoPatch.change = 0;
           autoPatch.paymentStatus = 'paid';
           if (prev.paymentMethod === 'Credit' || prev.paymentMethod === 'Credit (Paid)') {
             autoPatch.paymentMethod = 'Credit (Paid)';
@@ -2327,8 +2407,8 @@
       variantId: it.variantId || null,
       name: String(it.name || '').trim(),
       delta: Number(it.delta) || 0,
-      beforeStock: Number(it.beforeStock) || 0,
-      afterStock: Math.max(0, Number(it.afterStock) || 0),
+      beforeStock: it.beforeStock == null ? undefined : Number(it.beforeStock) || 0,
+      afterStock: it.afterStock == null ? undefined : Math.max(0, Number(it.afterStock) || 0),
       unitCost: Math.max(0, Number(it.unitCost) || 0)
     })).filter(it => it.name && it.delta !== 0) : [];
 

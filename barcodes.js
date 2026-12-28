@@ -538,14 +538,23 @@
 
     const all = await ProductStore.getAll();
     const prod = all.find(p => p.id === it.productId);
-    if (!prod) return false;
-
-    if (it.variantId && prod.productType === 'variant') {
-      const v = prod.variants.find(vx => vx.id === it.variantId);
-      if (v) v.barcode = nextCode;
-    } else {
-      prod.barcode = nextCode;
+    const target = prod?.productType === 'variant'
+      ? prod.variants.find(v => v.id === it.variantId)
+      : (!it.variantId && prod);
+    if (!target || target.barcode !== it.barcode) {
+      showToast('ကုန်ပစ္စည်း ပြောင်းထားပါသည်။ စာမျက်နှာကို ပြန်ဖွင့်ပါ။');
+      return false;
     }
+    const match = ProductStore.findByBarcodeOrSku(all, nextCode);
+    if (match && (match.variant || match.product) !== target) {
+      showToast('ဤ Barcode ကို အခြားပစ္စည်းတွင် သုံးထားပါသည်');
+      return false;
+    }
+    if (!/^[ -~]+$/.test(nextCode)) {
+      showToast('Barcode အတွက် အင်္ဂလိပ်အက္ခရာ၊ ဂဏန်းနှင့် သင်္ကေတများသာ သုံးပါ');
+      return false;
+    }
+    target.barcode = nextCode;
 
     products = await ProductStore.saveAll(all, { silent: true });
     buildFlatItems();
@@ -670,7 +679,7 @@
      EVENTS
      ======================================================= */
   function bindEvents() {
-    els.btnAutoGenMissing.addEventListener('click', autoGenerateAllMissing);
+    els.btnAutoGenMissing.addEventListener('click', PosStore.action(autoGenerateAllMissing, showToast));
 
     els.modeTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('.dash-ch-tab');
@@ -731,7 +740,7 @@
       if (act === 'gen') {
         const used = ProductStore.collectAllBarcodes(products);
         const code = generateUniqueEan13(used);
-        await saveBarcodeToItem(key, code);
+        if (!await PosStore.action(saveBarcodeToItem, showToast)(key, code)) return;
         renderProductTable();
         renderQueueAndPreview();
         showToast(`Barcode ${code} ဖန်တီးပြီးပါပြီ`);
@@ -773,7 +782,7 @@
       const key = els.editItemKey.value;
       const code = els.editCodeInput.value.trim();
       if (!code) return;
-      await saveBarcodeToItem(key, code);
+      if (!await PosStore.action(saveBarcodeToItem, showToast)(key, code)) return;
       els.editModal.classList.remove('open');
       renderProductTable();
       renderQueueAndPreview();

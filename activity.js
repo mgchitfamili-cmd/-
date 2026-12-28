@@ -82,15 +82,6 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
-  function daysAgo(isoDate) {
-    if (!isoDate) return 0;
-    const d = new Date(isoDate + 'T00:00:00');
-    if (isNaN(d.getTime())) return 0;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return Math.max(0, Math.floor((today - d) / (1000 * 60 * 60 * 24)));
-  }
-
   function formatDateTime(ts) {
     const d = new Date(ts);
     if (isNaN(d.getTime())) return { date: '-', time: '' };
@@ -162,8 +153,7 @@
       if (actor !== 'ALL' && l.actorName !== actor) return false;
 
       if (preset === 'TODAY' && l.date !== today) return false;
-      if (preset === '7DAYS' && daysAgo(l.date) > 7) return false;
-      if (preset === '30DAYS' && daysAgo(l.date) > 30) return false;
+      if (!PosStore.inRecentDays(l.date, today, preset)) return false;
 
       if (q) {
         const hay = [l.actorName, l.title, l.detail, l.refId, MODULE_META[l.module]?.label].join(' ').toLowerCase();

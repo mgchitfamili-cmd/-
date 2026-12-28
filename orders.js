@@ -936,7 +936,7 @@
 
     // Clone order items into editable draft array
     editItems = (order.items || []).map((it, idx) => {
-      const qty = Math.max(0.1, Number(it.qty) || 1);
+      const qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
       const rate = Math.max(0, Number(it.rate) || 0);
       return {
         uid: `ei_${idx}_${Date.now().toString(36)}`,
@@ -1011,7 +1011,18 @@
 
     const id = els.editOrderId.value;
     const freshOrdersList = await OrderStore.getAll();
-    const prevOrder = freshOrdersList.find(o => o.id === id) || editingOrder;
+    const prevOrder = freshOrdersList.find(o => o.id === id);
+    if (!prevOrder || prevOrder.createdAt !== editingOrder.createdAt || prevOrder.updatedAt !== editingOrder.updatedAt) {
+      orders = freshOrdersList;
+      els.editModal.classList.remove('open');
+      renderTable();
+      showToast('အော်ဒါပြောင်းထားပါသည်။ ပြန်ဖွင့်ပြီး စစ်ဆေးပါ။');
+      return;
+    }
+    if (window.AppSession && !window.AppSession.can('canEditOrder')) {
+      showToast('အော်ဒါပြင်ဆင်ခွင့် ပိတ်ထားပါသည်');
+      return;
+    }
 
     // Validate at least 1 valid item remains
     const cleanDraftItems = editItems
@@ -1050,6 +1061,10 @@
       return;
     }
 
+    if (window.AppSession && !window.AppSession.can('canDiscount') && rawDiscount !== (Number(prevOrder.discountAmount) || 0)) {
+      showToast('လျှော့ဈေးပြင်ခွင့် မရှိပါ');
+      return;
+    }
     const grandTotal = updateEditTotalsPreview();
     const nextStatus = els.editStatus.value;
     const canRefund = !window.AppSession || typeof window.AppSession.can !== 'function' || window.AppSession.can('canRefund');
@@ -1067,13 +1082,31 @@
     const deliveryCity = els.editCity.value.trim();
     const deliveryCarrier = els.editCarrier.value.trim();
 
+    if (nextStatus === 'pending' || (nextStatus === 'completed' && /^Credit$/i.test(nextPayMethod))) {
+      if (!els.editCustName.value.trim() && !els.editCustPhone.value.trim()) {
+        showToast('အကြွေးရောင်းရန် ဖောက်သည်အမည် သို့မဟုတ် ဖုန်းနံပါတ် ထည့်ပါ');
+        return;
+      }
+      nextPayMethod = 'Credit';
+      paidNow = 0;
+      codAmount = 0;
+    }
+    if (nextStatus === 'completed' && nextPayMethod === 'Credit') {
+      showToast('အကြွေးမရှင်းသေးပါက Pending ရွေးပါ');
+      return;
+    }
+    if (nextStatus === 'completed' && codAmount > 0 && !deliveryCarrier) {
+      showToast('COD အတွက် Delivery ကုမ္ပဏီ ရွေးပေးပါ');
+      return;
+    }
+
     // Handle Cash + Digital Split Payment vs Non-Split
     const splitDigitalName = parseSplitDigitalMethod(nextPayMethod);
     let paymentBreakdown = null;
     if (splitDigitalName) {
       const sCash = Math.max(0, Number(els.editSplitCash?.value) || 0);
       const sDigital = Math.max(0, Number(els.editSplitDigital?.value) || 0);
-      if (Math.abs((sCash + sDigital) - grandTotal) > 1) {
+      if (Math.abs((sCash + sDigital) - grandTotal) > 0.000001) {
         window.AppSound?.play('error');
         showToast(`Cash + ${splitDigitalName} ပေါင်းလဒ်သည် စုစုပေါင်း (${formatMMK(grandTotal)}) နှင့် ကိုက်ညီရပါမည်`);
         els.editSplitCash?.focus();
@@ -1090,7 +1123,7 @@
         nextPayMethod = 'Cash';
       }
     } else if (nextStatus === 'completed' && nextPayMethod !== 'Credit') {
-      if (Math.abs((paidNow + codAmount) - grandTotal) > 1) {
+      if (Math.abs((paidNow + codAmount) - grandTotal) > 0.000001) {
         window.AppSound?.play('error');
         showToast(`လက်ခံပြီး + COD ပေါင်းလဒ်သည် စုစုပေါင်း (${formatMMK(grandTotal)}) နှင့် ကိုက်ညီရပါမည်`);
         els.editPaidNow.focus();
@@ -1132,17 +1165,13 @@
     const wasInactive = isInactiveOrderStatus(prevOrder.status);
     const willBeInactive = isInactiveOrderStatus(nextStatus);
 
-    // Prevent editing item list/quantities while an order remains Returned/Refunded (prevents stock/deductedQty drift)
-    if (wasInactive && willBeInactive) {
-      const prevSig = (prevOrder.items || [])
-        .map(it => `${it.productId || ''}|${it.variantId || ''}|${Number(it.qty) || 0}`)
-        .join(';;');
-      const nextSig = cleanDraftItems
-        .map(it => `${it.productId || ''}|${it.variantId || ''}|${Number(it.qty) || 0}`)
-        .join(';;');
-      if (prevSig !== nextSig) {
-        window.AppSound?.play('error');
-        showToast('Return / Refund ဖြစ်ပြီးသား အော်ဒါ၏ ပစ္စည်းစာရင်းကို ပြင်လိုပါက အခြေအနေကို ပြီးဆုံး/Pending ပြန်ပြောင်းပြီးမှ ပြင်ပါ');
+    // An inactive order must keep the original items, quantities and amounts.
+    if (willBeInactive) {
+      const signature = items => JSON.stringify(items.map(it => [
+        it.productId, it.variantId || null, Number(it.qty), Number(it.rate), it.note || ''
+      ]));
+      if (signature(prevOrder.items) !== signature(cleanDraftItems)) {
+        showToast('Return / Refund ပြုလုပ်ချိန်တွင် ပစ္စည်းစာရင်း ပြင်၍မရပါ');
         return;
       }
       updatedItems = (prevOrder.items || []).map(it => ({ ...it }));
@@ -1197,7 +1226,10 @@
     // Keep received/change clean for reprinted receipts when total changes
     let nextReceived = Number(prevOrder.received) || 0;
     let nextChange = Number(prevOrder.change) || 0;
-    if (nextStatus === 'completed' && !paymentBreakdown && codAmount <= 0 && nextPayMethod !== 'Credit') {
+    if (paymentBreakdown) {
+      nextReceived = grandTotal;
+      nextChange = 0;
+    } else if (nextStatus === 'completed' && codAmount <= 0 && nextPayMethod !== 'Credit') {
       if (nextReceived < grandTotal || Math.abs(nextReceived - (Number(prevOrder.grandTotal) || 0)) <= 1) {
         nextReceived = grandTotal;
         nextChange = 0;
@@ -1219,6 +1251,7 @@
       items: updatedItems,
       subtotal,
       soldByRole: nextRole,
+      soldByStaffId: nextRole === prevOrder.soldByRole ? prevOrder.soldByStaffId : '',
       soldByName: nextSoldByName,
       customer: {
         name: els.editCustName.value.trim(),
@@ -1339,6 +1372,7 @@
   }
 
   async function markOrderCompleted(id) {
+    orders = await OrderStore.getAll();
     const order = orders.find(o => o.id === id);
     const canMarkPaid = order && (order.status === 'pending' || (order.status === 'completed' && order.paymentMethod === 'Credit' && order.paymentStatus !== 'paid'));
     if (!canMarkPaid) return;
@@ -1376,6 +1410,7 @@
     if (linked && window.DeliveryStore) {
       await DeliveryStore.update(linked.id, {
         status: 'returned',
+        settledAt: '', codReceivedAt: '', feePaidAt: '',
         stockRestored: true,
         settled: (Number(linked.deliFee) || 0) === 0
       });
@@ -1550,9 +1585,9 @@
 
       if (action === 'view') viewOrderDetail(id);
       else if (action === 'edit') openEditModal(id);
-      else if (action === 'complete') markOrderCompleted(id);
-      else if (action === 'refund') refundOrder(id);
-      else if (action === 'delete') deleteOrder(id);
+      else if (action === 'complete') PosStore.action(markOrderCompleted, showToast)(id);
+      else if (action === 'refund') PosStore.action(refundOrder, showToast)(id);
+      else if (action === 'delete') PosStore.action(deleteOrder, showToast)(id);
     });
 
     // Edit Modal: Product Search & Add Picker
@@ -1706,7 +1741,7 @@
       const sDig = Math.min(gt, Math.max(0, Number(els.editSplitDigital.value) || 0));
       els.editSplitCash.value = Math.max(0, gt - sDig);
     });
-    els.editForm?.addEventListener('submit', saveOrderEdit);
+    els.editForm?.addEventListener('submit', PosStore.action(saveOrderEdit, showToast));
 
     // CSV Export & Print
     els.btnExportCsv.addEventListener('click', exportOrdersCsv);

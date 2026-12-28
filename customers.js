@@ -113,7 +113,7 @@
       if (o.status === 'refunded' || o.status === 'returned') return false;
       const oPhone = (o.customer?.phone || '').trim();
       const oName = (o.customer?.name || '').trim().toLowerCase();
-      if (cPhone && oPhone && cPhone === oPhone) return true;
+      if (cPhone || oPhone) return Boolean(cPhone && cPhone === oPhone);
       if (cName && oName && cName === oName) return true;
       return false;
     });
@@ -398,7 +398,7 @@
     });
 
     // Save Customer Form
-    els.customerForm.addEventListener('submit', async (e) => {
+    els.customerForm.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const id = els.editCustId.value;
       const saved = await CustomerStore.save({
@@ -416,7 +416,7 @@
       render();
       els.customerModal.classList.remove('open');
       showToast(id ? 'ဖောက်သည် ပြင်ဆင်ပြီးပါပြီ' : 'ဖောက်သည်အသစ် ထည့်ပြီးပါပြီ');
-    });
+    }, showToast));
 
     // Table Actions
     els.tableBody.addEventListener('click', (e) => {

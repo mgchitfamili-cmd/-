@@ -343,11 +343,11 @@
       <div class="variant-grid-3 mt-8">
         <div>
           <label class="mini-label">လက်ကျန် (ထုပ်)</label>
-          <input type="number" class="tier-input v-stock" min="0" step="1" value="${v.stock ?? 0}" />
+          <input type="number" class="tier-input v-stock" min="0" step="any" value="${v.stock ?? 0}" />
         </div>
         <div>
           <label class="mini-label">နည်းနေ (≤)</label>
-          <input type="number" class="tier-input v-low" min="0" step="1" value="${v.lowStockAt ?? 2}" />
+          <input type="number" class="tier-input v-low" min="0" step="any" value="${v.lowStockAt ?? 2}" />
         </div>
         <div>
           <label class="mini-label">ဝယ်ဈေး</label>
@@ -1239,7 +1239,7 @@
     });
 
     // Form Submit
-    els.productForm.addEventListener('submit', async (e) => {
+    els.productForm.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       if (!isAdminUser()) {
         showToast('ကုန်ပစ္စည်းသိမ်းဆည်းခွင့် Owner သီးသန့် ဖြစ်ပါသည်');
@@ -1295,6 +1295,7 @@
         };
       }
 
+      let successMessage;
       let preservedLatestStock = false;
       if (id) {
         const idx = freshProducts.findIndex(p => p.id === id);
@@ -1322,11 +1323,12 @@
           }
 
           freshProducts[idx] = ProductStore.normalizeProduct({ ...latest, ...payload });
-          showToast(preservedLatestStock
+          successMessage = preservedLatestStock
             ? 'ပြင်ဆင်သိမ်းဆည်းပြီး (တခြား Tab မှ လက်ကျန်အသစ်ကို ထိန်းသိမ်းထားသည်)'
-            : 'ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ');
+            : 'ပြင်ဆင်သိမ်းဆည်းပြီးပါပြီ';
         } else {
           showToast('ဤကုန်ပစ္စည်းကို တခြား Tab တွင် ဖျက်လိုက်ပြီးဖြစ်ပါသည်');
+          return;
         }
       } else {
         freshProducts.unshift(ProductStore.normalizeProduct({
@@ -1335,14 +1337,15 @@
           createdAt: Date.now()
         }));
         currentPage = 1;
-        showToast('ကုန်ပစ္စည်းအသစ် ထည့်ပြီးပါပြီ');
+        successMessage = 'ကုန်ပစ္စည်းအသစ် ထည့်ပြီးပါပြီ';
       }
 
       products = await ProductStore.saveAll(freshProducts);
+      showToast(successMessage);
       updateCategoryOptions();
       renderTable();
       closeModal('productModal');
-    });
+    }, showToast));
 
     // Filters & Pagination
     els.searchInput.addEventListener('input', () => { currentPage = 1; renderTable(); });

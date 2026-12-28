@@ -362,7 +362,7 @@
       }
     });
 
-    els.form.addEventListener('submit', async (e) => {
+    els.form.addEventListener('submit', PosStore.action(async (e) => {
       e.preventDefault();
       const rawPin = els.fPin.value.replace(/\D/g, '');
       if (rawPin && (rawPin.length < 4 || rawPin.length > 6)) {
@@ -402,7 +402,7 @@
       syncPositionOptions();
       renderTable();
       els.modal.classList.remove('open');
-    });
+    }, showToast));
 
     document.querySelectorAll('[data-close]').forEach(btn => {
       btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.remove('open'));
