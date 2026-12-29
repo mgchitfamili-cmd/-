@@ -204,6 +204,8 @@
 
     els.lockedCard?.classList.toggle('hidden', !locked);
     els.settingsContent?.classList.toggle('hidden', locked);
+    document.getElementById('backupPanel').classList.toggle('hidden', window.AppSession?.getRole() !== 'admin');
+    document.getElementById('backupPinRow').classList.toggle('hidden', !hasPin);
   }
 
   /* =======================================================
@@ -452,6 +454,7 @@
      3. OWNER PIN UI
      ======================================================= */
   function syncPinUI() {
+    syncAccessLock();
     const hasPin = Boolean(currentSettings.ownerPin);
     els.pinStatusPill.classList.toggle('status-ok', hasPin);
     els.pinStatusPill.classList.toggle('status-low', !hasPin);
@@ -545,7 +548,81 @@
   /* =======================================================
      EVENTS
      ======================================================= */
+  function bindBackup() {
+    const field = id => document.getElementById(id);
+    const status = message => { field('backupResult').textContent = message; };
+    const encode = text => new TextEncoder().encode(text);
+    const decode = bytes => new TextDecoder().decode(bytes);
+    const checkOwner = pin => {
+      const currentPin = SettingsStore.getSync().ownerPin;
+      field('backupPinRow').classList.toggle('hidden', !currentPin);
+      if (window.AppSession?.getRole() !== 'admin' || (currentPin && currentPin !== pin)) {
+        throw new Error('Owner PIN ကို ပြန်စစ်ပေးပါ။');
+      }
+    };
+    async function fileKey(password, salt) {
+      const material = await crypto.subtle.importKey('raw', encode(password), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:600000, hash:'SHA-256'},
+        material, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+    }
+    const configure = (id, saving) => field(id).addEventListener('click', PosStore.action(async () => {
+      if (!window.crypto?.subtle) throw new Error('Backup အတွက် HTTPS သို့မဟုတ် localhost ဖြင့် ဖွင့်ပါ။');
+      const pin = field('backupOwnerPin').value;
+      const password = field('backupPassword').value;
+      checkOwner(pin);
+      if (password.trim().length < 8) throw new Error('ဖိုင်အတွက် အနည်းဆုံး ၈ လုံးပါ စကားဝှက် ထည့်ပါ။');
+      if (saving && password !== field('backupRepeat').value) throw new Error('ဖိုင်စကားဝှက် နှစ်ခု မတူပါ။');
+      status('ဖိုင်စစ်ဆေးနေသည်…');
+      if (saving) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await fileKey(password, salt);
+        checkOwner(pin);
+        const snapshot = {saved:new Date().toISOString(), data:window.PosBackup.snapshot()};
+        const cipher = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, encode(JSON.stringify(snapshot)));
+        checkOwner(pin);
+        const blob = new Blob(['SSMPOS01', salt, iv, cipher], {type:'application/octet-stream'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'POS-' + snapshot.saved.replace(/[^0-9]/g, '').slice(0,14) + '.posbackup';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        status('Backup ဖိုင်ကို Downloads ထဲတွင် စစ်ကြည့်ပါ။');
+      } else {
+        const file = field('backupFile').files[0];
+        if (!file || file.size < 52 || file.size > 32*1024*1024) throw new Error('မှန်ကန်သော Backup ဖိုင်ကို ရွေးပါ။');
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (decode(bytes.slice(0,8)) !== 'SSMPOS01') throw new Error('ဤဖိုင်ကို ပြန်သွင်း၍ မရပါ။');
+        const key = await fileKey(password, bytes.slice(8,24));
+        let snapshot;
+        try {
+          const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(24,36)}, key, bytes.slice(36));
+          snapshot = JSON.parse(decode(plain));
+        } catch {
+          throw new Error('စကားဝှက်မှားနေသည် သို့မဟုတ် ဖိုင်ပျက်နေသည်။ လက်ရှိစာရင်း မပြောင်းပါ။');
+        }
+        checkOwner(pin);
+        window.PosBackup.verify(snapshot.data);
+        const summary = new Date(snapshot.saved).toLocaleString() + ' · ပစ္စည်း ' + snapshot.data.pos_products_v3.length +
+          ' မျိုး၊ ဘောင်ချာ ' + snapshot.data.pos_orders_v1.length + ' စောင်';
+        if (!confirm(summary + '\nလက်ရှိ စာရင်းအားလုံးကို ဤဖိုင်ဖြင့် အစားထိုးပါမည်။ ဆက်လုပ်မလား။')) {
+          status('ပြန်သွင်းခြင်းကို ပယ်ဖျက်လိုက်သည်။');
+          return;
+        }
+        window.PosBackup.replace(snapshot.data);
+        status('စာရင်း ပြန်သွင်းပြီးပါပြီ။');
+        setTimeout(() => window.location.reload(), 100);
+      }
+      for (const name of ['backupPassword','backupRepeat','backupOwnerPin']) field(name).value = '';
+    }, status));
+    configure('exportBackup', true);
+    configure('restoreBackup', false);
+  }
+
   function bindEvents() {
+    bindBackup();
     els.btnUnlockSettings?.addEventListener('click', () => {
       window.AppSession?.requestAdminUnlock(() => {
         syncAccessLock();

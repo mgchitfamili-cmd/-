@@ -808,13 +808,14 @@
     if (!item) return;
 
     const clonedVariants = Array.isArray(item.variants)
-      ? item.variants.map((v, idx) => ({ ...v, id: '', barcode: '', sku: v.sku ? `${v.sku}-C` : '' }))
+      ? item.variants.map((v, idx) => ({ ...v, id: '', stock: 0, barcode: '', sku: v.sku ? `${v.sku}-C` : '' }))
       : [];
 
     const copy = ProductStore.normalizeProduct({
       ...item,
       id: '',
       name: `${item.name} (Copy)`,
+      stock: 0,
       barcode: '',
       sku: item.sku ? `${item.sku}-C` : '',
       variants: clonedVariants,
@@ -837,8 +838,7 @@
     const item = products.find(p => p.id === id);
     if (!item) return;
     if (!confirm(`"${item.name}" ကို ဖျက်မှာ သေချာပါသလား?`)) return;
-    products = (await ProductStore.getAll()).filter(p => p.id !== id);
-    products = await ProductStore.saveAll(products);
+    products = await ProductStore.saveAll(products.filter(p => p.id !== id));
     updateCategoryOptions();
     renderTable();
     showToast('ဖျက်လိုက်ပါပြီ');
@@ -1015,6 +1015,7 @@
         return products.findIndex(p => (p.name || '').trim().toLowerCase() === inc.name.toLowerCase());
       };
 
+      products = await ProductStore.getAll();
       const matchedPairs = incoming.map(inc => ({ inc, existingIdx: findExistingIndex(inc) }));
       const dupCount = matchedPairs.filter(x => x.existingIdx !== -1).length;
 
@@ -1027,7 +1028,7 @@
         );
       }
 
-      products = await ProductStore.getAll();
+      const addedProducts = [];
       let added = 0;
       let updated = 0;
       let skipped = 0;
@@ -1077,13 +1078,13 @@
           }
           updated++;
         } else {
-          products.unshift(ProductStore.normalizeProduct(inc));
+          addedProducts.push(ProductStore.normalizeProduct(inc));
           added++;
         }
       });
 
       if (added > 0 || updated > 0) {
-        products = await ProductStore.saveAll(products);
+        products = await ProductStore.saveAll(addedProducts.concat(products));
         currentPage = 1;
         updateCategoryOptions();
         renderTable();
@@ -1098,8 +1099,9 @@
         showToast('ထည့်သွင်းနိုင်မည့် စာရင်းမတွေ့ပါ');
       }
     } catch (err) {
-      console.error(err);
-      showToast('ဖိုင်ဖတ်ရာတွင် အမှားဖြစ်နေပါသည်');
+      products = await ProductStore.getAll();
+      renderTable();
+      showToast(err.message || 'ဖိုင်ဖတ်ရာတွင် အမှားဖြစ်နေပါသည်');
     } finally {
       els.importFileInput.value = '';
     }
@@ -1132,8 +1134,8 @@
 
       if (action === 'view') viewProduct(id);
       else if (action === 'edit') editProduct(id);
-      else if (action === 'duplicate') duplicateProduct(id);
-      else if (action === 'delete') deleteProduct(id);
+      else if (action === 'duplicate') PosStore.action(duplicateProduct, showToast)(id);
+      else if (action === 'delete') PosStore.action(deleteProduct, showToast)(id);
     });
 
     // Modal Close
@@ -1364,7 +1366,7 @@
       }
       els.importFileInput.click();
     });
-    els.importFileInput.addEventListener('change', handleImportFile);
+    els.importFileInput.addEventListener('change', PosStore.action(handleImportFile, showToast));
   }
 
   /* =======================================================

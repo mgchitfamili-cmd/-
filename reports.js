@@ -265,53 +265,48 @@
         prodMap.set(key, entry);
       });
 
-      // Payment breakdown attribution
-      if (o.paymentBreakdown && (o.paymentBreakdown.cash > 0 || o.paymentBreakdown.digital > 0)) {
-        if (o.paymentBreakdown.cash > 0) addPayBucket('Cash', o.paymentBreakdown.cash, 1);
-        if (o.paymentBreakdown.digital > 0) {
-          addPayBucket(o.paymentBreakdown.digitalMethod || 'Online Pay', o.paymentBreakdown.digital, 1);
-        }
-      } else if ((Number(o.codAmount) || 0) > 0) {
-        if ((Number(o.paidNow) || 0) > 0) {
-          addPayBucket(o.paidMethod || 'Online Pay', Number(o.paidNow), 1);
-        }
-        let isCodSettled = false;
-        if (linkedDeli && linkedDeli.status !== 'returned') {
-          const deliNet = (window.DeliveryStore && typeof DeliveryStore.getNetSettlement === 'function')
-            ? DeliveryStore.getNetSettlement(linkedDeli)
-            : ((Number(linkedDeli.codAmount) || 0) - (Number(linkedDeli.deliFee) || 0));
-          if (deliNet > 0) {
-            isCodSettled = Boolean(linkedDeli.settled);
-          } else if (deliNet === 0) {
-            isCodSettled = linkedDeli.status === 'delivered';
-          } else {
-            isCodSettled = Boolean(linkedDeli.settled || linkedDeli.status === 'delivered');
-          }
-        }
-        if (isCodSettled) {
-          addPayBucket('COD ရပြီး (Deli ရှင်းပြီး)', Number(o.codAmount), 1);
-        } else {
-          addPayBucket('COD (Deli ကောက်ရန်)', Number(o.codAmount), 1);
-        }
-      } else if (o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid') {
-        addPayBucket('Credit (အကြွေးကျန်)', grand, 1);
-      } else if (o.paymentStatus === 'paid' && /^Credit\b/i.test(String(o.paymentMethod || ''))) {
-        const settleMethod = (o.paidMethod && !/^Credit\b/i.test(o.paidMethod)) ? o.paidMethod : 'Cash';
-        addPayBucket(settleMethod, grand, 1);
-      } else {
-        const cleanMethod = String(o.paymentMethod || 'Cash').replace(/\s*\(Paid\)$/i, '').trim() || 'Cash';
-        addPayBucket(cleanMethod, grand, 1);
+    });
+
+    // Sale-date P&L and receipts have independent date filters.
+    const inChannel = o => channel === 'ALL' || o.channel === channel;
+    let codOutstanding = 0;
+    let pendingCreditTotal = 0;
+    orders.filter(inChannel).forEach(o => {
+      const sale = getOrderDateIso(o);
+      const received = inRange(o.creditPaidDate || sale);
+      if (o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid')) {
+        if (inRange(sale)) pendingCreditTotal += o.grandTotal;
+        return;
       }
+      if (o.status !== 'completed') return;
+      if (received) {
+        const split = o.paymentBreakdown;
+        if (split && (split.cash > 0 || split.digital > 0)) {
+          addPayBucket('Cash', split.cash);
+          addPayBucket(split.digitalMethod || 'Online Pay', split.digital);
+        } else {
+          const label = (o.paidMethod || o.paymentMethod || 'Cash').replace(/\s*\(Paid\)$|\s*\+\s*COD$/i, '').trim();
+          addPayBucket(/^(Credit|Cash on Delivery|COD)$/i.test(label) ? 'နည်းလမ်း စစ်ရန်' : label, o.paidNow);
+        }
+      }
+      if (!o.codAmount) return;
+      const d = deliveryByOrderId.get(o.id);
+      if (d && d.status !== 'returned' && d.settled &&
+          (DeliveryStore.getNetSettlement(d) !== 0 || d.status === 'delivered')) {
+        if (inRange(d.settledAt || d.codReceivedAt || sale)) addPayBucket('COD ရပြီး (Deli ရှင်းပြီး)', o.codAmount);
+      } else if (inRange(sale)) codOutstanding += o.codAmount;
     });
 
     // Retained deposits from Returned orders (non-refundable စရံ kept by shop -> add to real Payment bucket & P&L)
     let totalRetainedDeposits = 0;
     let retainedDepositCount = 0;
-    returnedOrders.forEach(o => {
+    orders.filter(o => o.status === 'returned' && inChannel(o)).forEach(o => {
       const dep = Math.max(0, Number(o.retainedDeposit) || 0);
       if (dep <= 0) return;
-      totalRetainedDeposits += dep;
-      retainedDepositCount += 1;
+      if (inRange(getOrderDateIso(o))) {
+        totalRetainedDeposits += dep;
+        retainedDepositCount += 1;
+      }
       const rawMethod = o.retainedDepositMethod || o.paidMethod || o.paymentMethod || 'Cash';
       const cleanMethod = String(rawMethod)
         .replace(/\s*\+\s*COD$/i, '')
@@ -320,14 +315,8 @@
       const targetBucket = (!cleanMethod || /^Cash on Delivery$/i.test(cleanMethod) || /^COD$/i.test(cleanMethod) || /^Credit$/i.test(cleanMethod))
         ? 'Cash'
         : cleanMethod;
-      addPayBucket(targetBucket, dep, 1);
+      if (inRange(o.creditPaidDate || getOrderDateIso(o))) addPayBucket(targetBucket, dep, 1);
     });
-
-    // Include pending/credit orders in payment reconciliation separately as Credit Pending
-    const pendingCreditTotal = pendingOrders.reduce((s, o) => s + (Number(o.grandTotal) || 0), 0);
-    if (pendingCreditTotal > 0) {
-      addPayBucket('Pending / Credit (မရှင်းသေး)', pendingCreditTotal, pendingOrders.length);
-    }
 
     const netProductRevenue = Math.max(0, grossItemsSales - totalDiscount + totalExtraCharges);
     const totalRevenue = netProductRevenue + totalDeliveryRevenue + totalRetainedDeposits;
@@ -347,9 +336,13 @@
     });
 
     // Stock Waste / Deduct losses in period
-    const periodAdjusts = stockAdjusts.filter(a => inRange(a.date));
+    const periodAdjusts = stockAdjusts.filter(a => channel === 'ALL' && inRange(a.date));
     const wasteAdjusts = periodAdjusts.filter(a => a.type === 'deduct');
-    const totalWasteLoss = wasteAdjusts.reduce((s, a) => s + (Number(a.costImpact) || 0), 0);
+    const lostReturns = orders.filter(o => inChannel(o) && (o.status === 'returned' || o.status === 'refunded') &&
+      !o.stockRestored && o.returnDisposition === 'lost' && inRange(o.lossDate || getOrderDateIso(o)));
+    const returnLoss = lostReturns.reduce((sum, o) => sum + o.items.reduce((cost, it) =>
+      cost + getItemBuyPrice(it) * Math.max(0, Number(it.qty) || 0), 0), 0);
+    const totalWasteLoss = returnLoss + wasteAdjusts.reduce((s, a) => s + (Number(a.costImpact) || 0), 0);
 
     // Returned Delivery Fee Losses in period (Bug #2)
     let returnedDeliLoss = 0;
@@ -380,7 +373,7 @@
     let unallocatedPurchaseTransport = 0;
     let unallocatedPurchaseDiscount = 0;
     periodPurchases.forEach(p => {
-      if (!p.landedCostApplied) {
+      if (channel === 'ALL' && !p.landedCostApplied) {
         unallocatedPurchaseTransport += Math.max(0, Number(p.transportFee) || 0);
         unallocatedPurchaseDiscount += Math.max(0, Number(p.discount) || 0);
       }
@@ -416,7 +409,8 @@
       expenseCount: periodExpenses.length,
       expenseCats: [...expCatMap.values()].sort((a, b) => b.amount - a.amount),
       totalWasteLoss,
-      wasteCount: wasteAdjusts.length,
+      pendingCreditTotal, codOutstanding, returnLoss,
+      wasteCount: wasteAdjusts.length + lostReturns.length,
       repackCount: periodAdjusts.filter(a => a.type === 'repack').length,
       returnedDeliLoss,
       returnedDeliCount,
@@ -566,6 +560,15 @@
       `;
     }
 
+    if (s.pendingCreditTotal || s.codOutstanding) {
+      els.paymentList.insertAdjacentHTML('beforeend', `<div class="rpt-pnl-row is-divider">
+        <span>ရွေးထားသော ဘောင်ချာများမှ ရရန်ကျန်ငွေ (ငွေဝင်ထဲ မပါ)</span>
+        <strong class="kpi-warn">Credit ${formatMMK(s.pendingCreditTotal)} · COD ${formatMMK(s.codOutstanding)}</strong>
+      </div>`);
+    }
+    if (s.returnLoss) els.pnlList.insertAdjacentHTML('beforeend',
+      `<p class="dash-panel-sub">အလေအလွင့်ထဲတွင် Return ဆုံးရှုံးမှု ${formatMMK(s.returnLoss)} ပါဝင်သည်။</p>`);
+
     // 3. Expense Breakdown by Category
     if (!s.expenseCats.length) {
       els.expenseBars.innerHTML = '<div class="empty-state" style="padding:28px 16px;">ရွေးထားသော ကာလအတွင်း အသုံးစရိတ် မရှိသေးပါ။</div>';
@@ -681,6 +684,8 @@
       ['P&L', 'Delivery Fees Collected', s.totalDeliveryCharged, ''],
       ['StockIn', 'Supplier Purchases', s.periodPurchaseTotal, `${s.periodPurchaseCount} bills`],
       ['StockIn', 'Self-Production Raw Costs', s.periodProductionTotal, `${s.periodProductionCount} batches`],
+      ['Receivable', 'Credit', s.pendingCreditTotal, 'Outstanding'],
+      ['Receivable', 'COD', s.codOutstanding, 'Outstanding'],
       ...s.paymentBuckets.map(b => ['Payment', b.label, b.amount, `${b.count} txns`]),
       ...s.expenseCats.map(c => ['Expense', c.category, c.amount, `${c.count} records`]),
       ...s.topProducts.slice(0, 20).map(p => ['TopProduct', p.name, p.revenue, `Qty:${p.qty} Profit:${p.profit}`])

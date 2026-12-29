@@ -236,6 +236,18 @@
       return sum + Math.max(0, Number(o.retainedDeposit) || 0);
     }, 0);
 
+    const receivedFor = ch => orders.reduce((sum, o) => {
+      if (ch !== 'ALL' && o.channel !== ch) return sum;
+      if ((o.creditPaidDate || getOrderDateIso(o)) !== selectedDate) return sum;
+      if (o.status === 'returned') return sum + o.retainedDeposit;
+      return o.status === 'completed' ? sum + o.paidNow : sum;
+    }, 0);
+    const lostCostFor = ch => orders.reduce((sum, o) => {
+      if ((ch !== 'ALL' && o.channel !== ch) || o.returnDisposition !== 'lost' || o.stockRestored ||
+          !['returned','refunded'].includes(o.status) || (o.lossDate || getOrderDateIso(o)) !== selectedDate) return sum;
+      return sum + o.items.reduce((cost,it) => cost + getItemBuyPrice(it) * it.qty, 0);
+    }, 0);
+
     const sumReturnDeliLossFor = (ch) => deliveries.reduce((sum, d) => {
       if (d.status !== 'returned' || (Number(d.deliFee) || 0) <= 0) return sum;
       if (d.handedDate !== selectedDate) return sum;
@@ -256,8 +268,8 @@
     const shopReturnDeliLoss = sumReturnDeliLossFor('shop');
     const onlineReturnDeliLoss = sumReturnDeliLossFor('online');
 
-    const shopNetProfit = shopStats.profit + shopRetained - shopReturnDeliLoss;
-    const onlineNetProfit = onlineStats.profit + onlineRetained - onlineReturnDeliLoss;
+    const shopNetProfit = shopStats.profit + shopRetained - shopReturnDeliLoss - lostCostFor('shop');
+    const onlineNetProfit = onlineStats.profit + onlineRetained - onlineReturnDeliLoss - lostCostFor('online');
 
     const combinedSales = shopStats.sales + onlineStats.sales;
 
@@ -274,7 +286,7 @@
     els.pillShopOrders.textContent = `${shopStats.count} ကြိမ်`;
     els.subShopReceived.textContent = maskedFields.sales
       ? 'လက်ခံပြီး ••••••'
-      : `လက်ခံပြီး ${formatShortMMK(shopStats.paidNow + shopRetained)} MMK`;
+      : `လက်ခံပြီး ${formatShortMMK(receivedFor('shop'))} MMK`;
     els.subShopProfit.textContent = maskedFields.profit
       ? 'အမြတ် ••••••'
       : `အမြတ် ${formatShortMMK(shopNetProfit)} MMK`;
@@ -284,7 +296,7 @@
     els.pillOnlineOrders.textContent = `${onlineStats.count} ကြိမ်`;
     els.subOnlineSplit.textContent = maskedFields.sales
       ? 'ကြိုရှင်း ••• · COD •••'
-      : `ကြိုရှင်း ${formatShortMMK(onlineStats.paidNow + onlineRetained)} · COD ${formatShortMMK(onlineStats.cod)}${onlineRetained > 0 ? ' (စရံသိမ်းပါ)' : ''}`;
+      : `ကြိုရှင်း ${formatShortMMK(receivedFor('online'))} · COD ${formatShortMMK(onlineStats.cod)}${onlineRetained > 0 ? ' (စရံသိမ်းပါ)' : ''}`;
     els.subOnlineProfit.textContent = maskedFields.profit
       ? 'အမြတ် ••••••'
       : `အမြတ် ${formatShortMMK(onlineNetProfit)} MMK`;
@@ -309,9 +321,9 @@
     els.valTodaySales.textContent = formatMaskedMMK('sales', activeStats.sales);
     if (!maskedFields.sales) {
       const subParts = [`အရောင်း ${activeStats.count} ကြိမ်`];
-      if (activeStats.cod > 0) {
-        subParts.push(`လက်ခံပြီး ${formatShortMMK(activeStats.paidNow + activeRetained)}`);
-        subParts.push(`COD ${formatShortMMK(activeStats.cod)}`);
+      if (activeStats.cod > 0 || receivedFor(activeChannel) > 0) {
+        subParts.push(`လက်ခံပြီး ${formatShortMMK(receivedFor(activeChannel))}`);
+        if (activeStats.cod > 0) subParts.push(`COD ${formatShortMMK(activeStats.cod)}`);
       }
       if (activeRetained > 0) {
         subParts.push(`စရံသိမ်း ${formatShortMMK(activeRetained)}`);
@@ -363,7 +375,7 @@
     });
 
     const dayReturnDeliLoss = sumReturnDeliLossFor(activeChannel);
-    els.valTodayProfit.textContent = formatMaskedMMK('profit', activeStats.profit + activeRetained - dayReturnDeliLoss);
+    els.valTodayProfit.textContent = formatMaskedMMK('profit', activeStats.profit + activeRetained - dayReturnDeliLoss - lostCostFor(activeChannel));
     els.valTodayQty.textContent = String(activeStats.qty);
 
     // 5. New Products Added on Selected Date

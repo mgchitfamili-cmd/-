@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=88" />
-  <script src="sidebar.js?v=85" defer></script>
-  <script src="store.js?v=85" defer></script>
-  <script src="printer.js?v=85" defer></script>
-  <script src="delivery.js?v=87" defer></script>
+  <link rel="stylesheet" href="style.css?v=89" />
+  <script src="sidebar.js?v=89" defer></script>
+  <script src="store.js?v=89" defer></script>
+  <script src="printer.js?v=89" defer></script>
+  <script src="delivery.js?v=89" defer></script>
 </head>
 <body data-page="delivery">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -295,6 +295,15 @@
                 </div>
               </div>
 
+              <p class="field-hint">ဝယ်သူပေးပို့ခ ပြောင်းလျှင် ကြိုငွေမပြောင်းဘဲ COD ကို ပြန်တွက်ပါမည်။</p>
+              <div id="deliPrepayBox" class="form-group mt-10 hidden">
+                <label for="deliPrepayMethod" id="deliPrepayLabel">ကြိုလက်ခံငွေ</label>
+                <select id="deliPrepayMethod" class="form-control">
+                  <option value="">လက်ခံနည်း ရွေးပါ</option>
+                  <option>Cash</option><option>KBZ Pay</option><option>Wave Pay</option>
+                  <option>AYA Pay</option><option>CB Pay</option><option>Bank Transfer</option><option>Card</option>
+                </select>
+              </div>
               <div class="form-group mt-10">
                 <label for="fDeliFee">Deli တကယ်ကျပို့ခ (kg / အကွာအဝေးအလိုက် ပြင်ရန်)</label>
                 <input type="number" id="fDeliFee" class="form-control" min="0" step="any" value="0" />

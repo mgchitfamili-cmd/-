@@ -16,6 +16,7 @@
   let cityCombo = null;
   let carrierCombo = null;
   let pickedSavedCustomerId = '';
+  let restoredHoldId = '';
 
   let products = [];
   let customers = [];
@@ -1466,6 +1467,7 @@
   }
 
   function resetPosForm() {
+    restoredHoldId = '';
     cart = [];
     extraCharges = [];
     setDiscountTypeUI('mmk');
@@ -1559,9 +1561,19 @@
       return;
     }
 
-    if (t.shopSplit && (t.splitCash + t.splitDigital) < t.grandTotal) {
+    if (t.onlineMode && onlinePayPreset === 'custom' &&
+        (els.inputPaidNow.validity.badInput || Number(els.inputPaidNow.value) < 0 || Number(els.inputPaidNow.value) > t.grandTotal)) {
+      showToast('ကြိုတင်လက်ခံငွေကို 0 မှ ' + formatShortMMK(t.grandTotal) + ' အတွင်း ထည့်ပါ။');
+      return;
+    }
+    if (t.shopSplit && [els.inputSplitCash, els.inputSplitDigital].some(el =>
+      el.validity.badInput || Number(el.value) < 0 || Number(el.value) > t.grandTotal)) {
+      showToast('ခွဲရှင်းငွေ တစ်ခုစီကို 0 မှ ' + formatShortMMK(t.grandTotal) + ' အတွင်း ထည့်ပါ။');
+      return;
+    }
+    if (t.shopSplit && Math.abs(Number(els.inputSplitCash.value) + Number(els.inputSplitDigital.value) - t.grandTotal) > 0.000001) {
       window.AppSound?.play('error');
-      showToast('ခွဲရှင်းငွေ စုစုပေါင်း မပြည့်သေးပါ');
+      showToast('ခွဲရှင်းငွေ စုစုပေါင်း မကိုက်ပါ');
       els.inputSplitCash.focus();
       return;
     }
@@ -1626,6 +1638,7 @@
 
     const orderPayload = {
       saleDate: getLocalTodayIso(),
+      holdId: restoredHoldId,
       channel: activeChannel,
       soldByRole: activeRole,
       soldByName: activeActorName,
@@ -1683,6 +1696,10 @@
         restorePrev: false, enforceStock: true
       });
       orderPayload.items = sale.items;
+      if (custNameVal || custPhoneVal) {
+        const saved = await CustomerStore.save({ ...orderPayload.customer, id: pickedSavedCustomerId || undefined });
+        orderPayload.customerId = saved.id;
+      }
       savedOrder = await OrderStore.add(orderPayload);
 
       // COD and its delivery must be saved together with the sale.
@@ -1722,7 +1739,6 @@
       products = sale.products;
       if (orderPayload.customer.name || orderPayload.customer.phone) {
         try {
-          await CustomerStore.save(orderPayload.customer);
           customers = await CustomerStore.getAll();
           renderCustomerDropdown();
         } catch (error) {
@@ -2058,6 +2074,7 @@
         window.AppSound?.play('error');
         return;
       }
+      restoredHoldId = '';
       cart = [];
       receivedManuallyEdited = false;
       window.AppSound?.play('remove');
@@ -2207,9 +2224,10 @@
     });
 
     // Customer Save Button
-    els.btnSaveCustomer.addEventListener('click', async () => {
+    els.btnSaveCustomer.addEventListener('click', PosStore.action(async () => {
       allComboBoxes.forEach(cb => cb.close(true));
       const saved = await CustomerStore.save({
+        id: pickedSavedCustomerId || undefined,
         name: els.custName.value,
         phone: els.custPhone.value,
         note: els.custNote.value
@@ -2223,7 +2241,7 @@
       pickedSavedCustomerId = saved.id;
       customerCombo?.setValue(formatCustomerLabel(saved));
       showToast('ဖောက်သည် သိမ်းဆည်းပြီးပါပြီ');
-    });
+    }, showToast));
 
     // Single Payment Method Grid
     els.paymentMethodGrid.addEventListener('click', (e) => {
@@ -2244,7 +2262,8 @@
       }
     });
 
-    els.btnHoldCart.addEventListener('click', async () => {
+    els.btnHoldCart.addEventListener('click', PosStore.action(async () => {
+      heldCarts = await HoldStore.getAll();
       if (!cart.length) {
         if (heldCarts.length) {
           window.AppSound?.play('tap');
@@ -2256,8 +2275,16 @@
         }
         return;
       }
+      await holdCurrentCart();
+      resetPosForm();
+      window.AppSound?.play('hold');
+      showToast('ဘောင်ချာ ခေတ္တသိမ်းထားပြီးပါပြီ');
+    }, showToast));
+
+    async function holdCurrentCart() {
       const t = calculateTotals();
       heldCarts = await HoldStore.add({
+        customerId: pickedSavedCustomerId,
         channel: getActiveChannel(),
         cart: cart.map(c => ({
           key: c.key,
@@ -2292,20 +2319,30 @@
         grandTotal: t.grandTotal
       });
       updateHeldBadge();
-      resetPosForm();
-      window.AppSound?.play('hold');
-      showToast('ဘောင်ချာ ခေတ္တသိမ်းထားပြီးပါပြီ');
-    });
+    }
 
-    els.heldModalBody.addEventListener('click', async (e) => {
+    els.heldModalBody.addEventListener('click', PosStore.action(async (e) => {
       const btn = e.target.closest('[data-held-action]');
       if (!btn) return;
       const itemEl = btn.closest('.held-item');
       const id = itemEl.dataset.heldId;
-      const h = heldCarts.find(x => x.id === id);
-      if (!h) return;
+      heldCarts = await HoldStore.getAll();
+      if (!heldCarts.some(x => x.id === id)) {
+        renderHeldModal();
+        updateHeldBadge();
+        showToast('ဤဘောင်ချာကို ပြန်ယူပြီး သို့မဟုတ် ဖျက်ပြီးပါပြီ။');
+        return;
+      }
 
       if (btn.dataset.heldAction === 'restore') {
+        if (cart.length && !confirm('လက်ရှိဈေးခြင်းကို အရင်ခေတ္တသိမ်းပြီး ရွေးထားသော ဘောင်ချာကို ပြန်ယူမလား။')) return;
+        const h = await HoldStore.take(id);
+        products = await ProductStore.getAll();
+        if (!h.cart?.some(it => getStockInfo(it.productId, it.variantId).avail > 0)) {
+          throw new Error('ပစ္စည်းလက်ကျန် မရှိသေးလို့ ဘောင်ချာကို ဆက်သိမ်းထားပါတယ်။');
+        }
+        if (cart.length) await holdCurrentCart();
+        restoredHoldId = id;
         if (h.channel && h.channel !== getActiveChannel()) {
           window.AppSession?.setChannel(h.channel);
           const channel = document.querySelector('#channelSelect');
@@ -2358,7 +2395,7 @@
         onlinePayPreset = h.onlinePayPreset || 'cod_full';
         els.inputPaidNow.value = h.paidNow || 0;
 
-        pickedSavedCustomerId = '';
+        pickedSavedCustomerId = h.customerId || '';
         const restoredCustLabel = h.customerName
           ? `${h.customerName}${h.customerPhone ? ' (' + h.customerPhone + ')' : ''}`
           : (h.customerPhone || '');
@@ -2367,7 +2404,7 @@
         carrierCombo?.setValue(h.deliveryCarrier || '');
         if (h.deliveryCarrier) syncDeliveryBoxVisibility();
 
-        heldCarts = await HoldStore.remove(id);
+        heldCarts = await HoldStore.getAll();
         updateHeldBadge();
         setCustomerCardOpen(hasCustomerOrDeliveryData() || isOnlineMode());
         renderCatalog();
@@ -2386,7 +2423,7 @@
         updateHeldBadge();
         renderHeldModal();
       }
-    });
+    }, showToast));
 
     async function doReceiptPrint(forcePrompt) {
       if (window.PosPrinter && lastReceiptOrder) {
@@ -2445,6 +2482,12 @@
 
     // Auto-sync POS catalog when another tab edits products, records purchases, or edits/refunds orders
     window.addEventListener('storage', async (e) => {
+      if (e.key === 'pos_held_carts_v1') {
+        heldCarts = await HoldStore.getAll();
+        updateHeldBadge();
+        if (els.heldModal.classList.contains('open')) renderHeldModal();
+        return;
+      }
       if (e.key === 'pos_channel_v1') {
         const channel = getActiveChannel();
         const select = document.getElementById('channelSelect');

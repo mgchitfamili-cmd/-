@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=88" />
-  <script src="sidebar.js?v=85" defer></script>
-  <script src="store.js?v=85" defer></script>
-  <script src="printer.js?v=85" defer></script>
-  <script src="settings.js?v=85" defer></script>
+  <link rel="stylesheet" href="style.css?v=89" />
+  <script src="sidebar.js?v=89" defer></script>
+  <script src="store.js?v=89" defer></script>
+  <script src="printer.js?v=89" defer></script>
+  <script src="settings.js?v=89" defer></script>
 </head>
 <body data-page="settings">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -510,6 +510,41 @@
           <button type="button" class="pill-btn pill-btn-xs" id="btnResetActiveList">မူလစာရင်း ပြန်ထားမည်</button>
         </div>
       </section>
+      <section id="backupPanel" class="card settings-card settings-card-wide hidden">
+        <div class="settings-card-head">
+          <div>
+            <h2 class="settings-card-title">စာရင်းအရန်သိမ်းခြင်း (Backup)</h2>
+            <p class="settings-card-sub">ဒီ browser ထဲက စာရင်း၊ ဆိုင်အချက်အလက်နဲ့ ဝန်ထမ်းမှတ်တမ်းတွေကို စကားဝှက်နဲ့ ကာကွယ်ထားတဲ့ ဖိုင်အဖြစ် သိမ်းနိုင်ပါတယ်။ စကားဝှက်မေ့ရင် ပြန်ဖွင့်မရပါ။</p>
+          </div>
+        </div>
+        <div class="form-group hidden" id="backupPinRow">
+          <label for="backupOwnerPin">လက်ရှိ Owner PIN</label>
+          <input type="password" class="form-control" id="backupOwnerPin" maxlength="6" inputmode="numeric" autocomplete="off" />
+        </div>
+        <div class="form-row-2 mt-12">
+          <div class="form-group">
+            <label for="backupPassword">ဖိုင်စကားဝှက် (အနည်းဆုံး ၈ လုံး)</label>
+            <input id="backupPassword" class="form-control" type="password" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label for="backupRepeat">စကားဝှက် ထပ်ရိုက်ပါ (သိမ်းချိန်သာ)</label>
+            <input id="backupRepeat" class="form-control" type="password" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="settings-list-footer mt-12">
+          <button type="button" class="btn-primary btn-save" id="exportBackup">Backup ဖိုင်ယူမည်</button>
+        </div>
+        <div class="form-group mt-12">
+          <label for="backupFile">ကိုယ်တိုင်သိမ်းထားသော .posbackup ဖိုင်မှ ပြန်သွင်းရန်</label>
+          <p class="settings-card-sub">လက်ရှိစာရင်းကို အစားထိုးပါမည်။ Backup အရင်ယူပြီး အခြား POS Tab များ ပိတ်ထားပါ။ ဒီစက်ရဲ့ Owner PIN မပြောင်းပါ။</p>
+          <input class="form-control mt-10" type="file" id="backupFile" accept=".posbackup" />
+        </div>
+        <div class="settings-list-footer mt-12">
+          <button type="button" class="pill-btn btn-danger-outline" id="restoreBackup">ဖိုင်စစ်ပြီး ပြန်သွင်းမည်</button>
+        </div>
+        <p id="backupResult" role="status" class="settings-card-sub mt-10"></p>
+      </section>
+
       <!-- 6. Quick Links: Activity Logs & Staff -->
       <section class="card settings-card settings-card-wide">
         <div class="settings-card-head">

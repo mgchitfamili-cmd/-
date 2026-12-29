@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>(function(){try{var s=JSON.parse(localStorage.getItem('pos_settings_v1')||'{}');var c=s.colorTheme==='blue'?'blue':'green';document.documentElement.setAttribute('data-color-theme',c);if(s.theme==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="style.css?v=88" />
-  <script src="sidebar.js?v=85" defer></script>
-  <script src="store.js?v=85" defer></script>
-  <script src="printer.js?v=85" defer></script>
-  <script src="orders.js?v=87" defer></script>
+  <link rel="stylesheet" href="style.css?v=89" />
+  <script src="sidebar.js?v=89" defer></script>
+  <script src="store.js?v=89" defer></script>
+  <script src="printer.js?v=89" defer></script>
+  <script src="orders.js?v=89" defer></script>
 </head>
 <body data-page="orders">
   <!-- Shared Top Bar (Rendered by sidebar.js) -->
@@ -370,13 +370,21 @@
                 </div>
               </div>
 
+              <div id="returnStockBox" class="form-group mt-10 hidden">
+                <label for="returnStockState">ပြန်လာသောပစ္စည်း</label>
+                <select id="returnStockState" class="form-control">
+                  <option value="restored">ပြန်ရပြီး လက်ကျန်ထဲ ပေါင်းရန်</option>
+                  <option value="transit">ပြန်လာဆဲ (လက်ကျန်မပေါင်းသေးပါ)</option>
+                  <option value="lost">ပျက်စီး / ဆုံးရှုံး (အရင်းကို အရှုံးမှတ်ရန်)</option>
+                </select>
+              </div>
               <!-- Retained Deposit Box (Shown when Status is Return ဖြစ်) -->
               <div class="order-retained-box mt-10 hidden" id="editOrderRetainedBox">
-                <div class="order-retained-head">Return စရံသိမ်းငွေ (ပြန်မအမ်းသည့် စရံ)</div>
+                <div class="order-retained-head">Return စရံသိမ်းငွေ (ပြန်မအမ်းသည့် စရံ)</div><p class="field-hint" id="depositLimit"></p>
                 <div class="form-row-2">
                   <div class="form-group">
                     <label for="editOrderRetainedDeposit">သိမ်းထားမည့် စရံ (MMK)</label>
-                    <input type="number" id="editOrderRetainedDeposit" class="form-control" min="0" step="any" value="0" />
+                    <input type="number" id="editOrderRetainedDeposit" aria-describedby="depositLimit" class="form-control" min="0" step="any" value="0" />
                   </div>
                   <div class="form-group">
                     <label for="editOrderRetainedMethod">စရံဝင်ထားသည့် နည်းလမ်း</label>
@@ -410,6 +418,25 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="creditPaymentModal">
+    <div class="modal-box modal-sm" role="dialog" aria-modal="true" aria-labelledby="creditTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="creditTitle">အကြွေးလက်ခံရန်</h2>
+        <button type="button" class="modal-close" data-close="creditPaymentModal" aria-label="ပိတ်ရန်">×</button>
+      </div>
+      <form id="creditPaymentForm">
+        <div class="modal-body form-group">
+          <p id="creditAmount"></p>
+          <label for="creditMethod">ယနေ့ လက်ခံရရှိသည့်နည်းလမ်း</label>
+          <select id="creditMethod" class="form-control">
+            <option>Cash</option><option>KBZ Pay</option><option>Wave Pay</option><option>AYA Pay</option>
+            <option>CB Pay</option><option>Bank Transfer</option><option>Card</option>
+          </select>
+        </div>
+        <div class="modal-footer"><button type="submit" class="btn-primary btn-save">အပြည့်လက်ခံပြီး</button></div>
+      </form>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
 </body>
 </html>

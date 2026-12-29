@@ -8,6 +8,7 @@
   'use strict';
 
   const KEYS = {
+    SEQUENCES: 'pos_sequences_v1',
     PRODUCTS: 'pos_products_v3',
     ORDERS: 'pos_orders_v1',
     CUSTOMERS: 'pos_customers_v1',
@@ -309,7 +310,12 @@
     const stamp = getCompactDateStamp();
     const base = `${prefix}-${stamp}-`;
     const existingIds = new Set((existingList || []).map(x => String(x?.id || '')));
-    let maxSeq = 0;
+    const seqs = readJson(KEYS.SEQUENCES, {});
+    let maxSeq = Number(seqs[base]) || 0;
+    // v88 installations may have deleted their latest document already.
+    if (!maxSeq) (readJson(KEYS.ACTIVITY, []) || []).forEach(log => {
+      if (log.refId) existingIds.add(String(log.refId));
+    });
     existingIds.forEach(id => {
       if (id.startsWith(base)) {
         const tail = Number(id.slice(base.length));
@@ -322,6 +328,8 @@
       seq += 1;
       candidate = `${base}${String(seq).padStart(3, '0')}`;
     }
+    seqs[base] = seq;
+    writeJson(KEYS.SEQUENCES, seqs);
     return candidate;
   }
 
@@ -741,6 +749,23 @@
       const prevRaw = readJson(KEYS.PRODUCTS, []);
       const prev = Array.isArray(prevRaw) ? prevRaw.map(normalizeProduct) : [];
       const clean = list.map(normalizeProduct);
+      if (!opts.silent) {
+        const nextById = new Map(clean.map(p => [p.id, p]));
+        const changed = new Set(prev.filter(p => {
+          const n = nextById.get(p.id);
+          return !n || p.productType !== n.productType ||
+            p.variants.some(v => !n.variants.some(q => q.id === v.id));
+        }).map(p => p.id));
+        if (changed.size) {
+          const affected = [KEYS.ORDERS, KEYS.PURCHASES, KEYS.STOCK_ADJUST, KEYS.DELIVERIES, KEYS.HELD]
+            .some(key => readJson(key, []).some(row => (row.items || row.cart || []).some(it => {
+              if (!changed.has(it.productId)) return false;
+              const p = nextById.get(it.productId);
+              return !p || (it.variantId ? !p.variants.some(v => v.id === it.variantId) : p.productType === 'variant');
+            })));
+          if (affected) throw new Error('ယခင်စာရင်းမှာ သုံးထားသောပစ္စည်း သို့မဟုတ် အထုပ်ခွဲကို ဖျက်၍မရပါ။');
+        }
+      }
       writeJson(KEYS.PRODUCTS, clean);
 
       if (!opts.silent && prev.length > 0) {
@@ -1072,13 +1097,13 @@
         const landedCost = (pi.effectiveUnitCost !== undefined && pi.effectiveUnitCost !== null && Number(pi.effectiveUnitCost) >= 0)
           ? Number(pi.effectiveUnitCost)
           : rawCost;
-        const cost = landedCost > 0 ? landedCost : rawCost;
+        const cost = landedCost;
 
         if (p.productType === 'variant' && pi.variantId) {
           const v = p.variants.find(vx => vx.id === pi.variantId);
           if (v) {
             v.stock = Math.max(0, Number((v.stock + direction * qty).toFixed(2)));
-            if (updateBuyPrice && cost > 0) {
+            if (updateBuyPrice) {
               v.buyPrice = cost;
             }
           }
@@ -1088,7 +1113,7 @@
           }
         } else {
           p.stock = Math.max(0, Number((p.stock + direction * qty).toFixed(2)));
-          if (updateBuyPrice && cost > 0) {
+          if (updateBuyPrice) {
             p.buyPrice = cost;
           }
         }
@@ -1122,32 +1147,11 @@
         );
         if (hasNewer) return;
 
-        const setCost = (pi.effectiveUnitCost !== undefined && pi.effectiveUnitCost !== null && Number(pi.effectiveUnitCost) > 0)
-          ? Number(pi.effectiveUnitCost)
-          : Math.max(0, Number(pi.unitCost) || 0);
-
-        // Only revert if product's current buyPrice still reflects this purchase (do not clobber a manual edit)
-        if (setCost > 0 && Math.abs((Number(targetObj.buyPrice) || 0) - setCost) > 0.5) return;
-
-        // Restore from the most recent older purchase if available, otherwise from saved prevBuyPrice
-        let restoredPrice = null;
-        for (const po of others) {
-          const matchItem = po.items.find(x => x.productId === pi.productId && (x.variantId || null) === (pi.variantId || null));
-          if (matchItem) {
-            const c = (matchItem.effectiveUnitCost !== undefined && matchItem.effectiveUnitCost !== null && Number(matchItem.effectiveUnitCost) > 0)
-              ? Number(matchItem.effectiveUnitCost)
-              : Math.max(0, Number(matchItem.unitCost) || 0);
-            if (c > 0) {
-              restoredPrice = c;
-              break;
-            }
-          }
-        }
-
-        if (restoredPrice === null && pi.prevBuyPrice !== null && pi.prevBuyPrice !== undefined) {
-          restoredPrice = Math.max(0, Number(pi.prevBuyPrice) || 0);
-        }
-
+        const setCost = Number(pi.effectiveUnitCost ?? pi.unitCost);
+        if (Math.abs(Number(targetObj.buyPrice) - setCost) > 0.000001) return;
+        const older = others.flatMap(po => po.items).find(x =>
+          x.productId === pi.productId && (x.variantId || null) === (pi.variantId || null));
+        const restoredPrice = pi.prevBuyPrice ?? older?.effectiveUnitCost ?? older?.unitCost ?? null;
         if (restoredPrice !== null) {
           targetObj.buyPrice = restoredPrice;
           if (p.productType === 'variant' && Array.isArray(p.variants) && p.variants.length) {
@@ -1254,7 +1258,15 @@
     };
   }
 
+  function matchesCustomer(c, snapshot) {
+    const phone = String(snapshot?.phone || '').trim();
+    if (phone || c.phone) return Boolean(phone && c.phone === phone);
+    const name = String(snapshot?.name || '').trim().toLowerCase();
+    return Boolean(name && name === c.name.trim().toLowerCase());
+  }
+
   const CustomerStore = {
+    matches: matchesCustomer,
     async getAll() {
       const list = readJson(KEYS.CUSTOMERS, []);
       return Array.isArray(list) ? list.map(normalizeCustomer) : [];
@@ -1276,6 +1288,21 @@
       }
 
       const prev = existingIdx >= 0 ? list[existingIdx] : {};
+      if (phone && list.some((c, i) => i !== existingIdx && c.phone === phone)) {
+        throw new Error('ဤဖုန်းနံပါတ်ဖြင့် အခြားဖောက်သည် ရှိပြီးသားဖြစ်ပါသည်။');
+      }
+      if (prev.id && (prev.phone !== phone || prev.name !== name)) {
+        const orders = readJson(KEYS.ORDERS, []);
+        let changed = false;
+        for (const o of orders) {
+          if (!o.customerId && matchesCustomer(prev, o.customer) &&
+              list.filter(c => matchesCustomer(c, o.customer)).length === 1) {
+            o.customerId = prev.id;
+            changed = true;
+          }
+        }
+        if (changed) writeJson(KEYS.ORDERS, orders);
+      }
       const record = normalizeCustomer({
         ...prev,
         ...customer,
@@ -1307,6 +1334,11 @@
       const all = await this.getAll();
       const target = all.find(c => c.id === id);
       const list = all.filter(c => c.id !== id);
+      if (target && (await OrderStore.getAll()).some(o =>
+          (o.status === 'pending' || (o.status === 'completed' && o.paymentMethod === 'Credit' && o.paymentStatus !== 'paid')) &&
+          (o.customerId ? o.customerId === id : matchesCustomer(target, o.customer)))) {
+        throw new Error('အကြွေးကျန်နေသော ဖောက်သည်ကို ဖျက်၍မရပါ။');
+      }
       writeJson(KEYS.CUSTOMERS, list);
       if (target) {
         ActivityStore.log({
@@ -1362,7 +1394,7 @@
         digitalMethod: String(o.paymentBreakdown.digitalMethod || '').trim()
       } : null,
       stockRestored: Boolean(o.stockRestored),
-      retainedDeposit: status === 'returned' ? Math.max(0, Number(o.retainedDeposit) || 0) : 0,
+      retainedDeposit: status === 'returned' ? Math.min(grandTotal, paidNow, Math.max(0, Number(o.retainedDeposit) || 0)) : 0,
       retainedDepositMethod: status === 'returned'
         ? String(o.retainedDepositMethod || o.paidMethod || '').replace(/\s*\+\s*COD$/i, '').replace(/\s*\(Paid\)$/i, '').trim()
         : '',
@@ -1371,20 +1403,46 @@
     };
   }
 
+  function availableDeposit(order) {
+    if (!order || order.status === 'refunded' || order.status === 'pending') return 0;
+    const paid = Math.min(order.grandTotal, order.paidNow);
+    return order.status === 'returned' ? Math.min(paid, order.retainedDeposit) : paid;
+  }
+
+  function codPayment(total, paid, method) {
+    if (!(paid >= 0 && paid <= total)) throw new Error('ကြိုငွေက စုစုပေါင်းထက် မပိုရပါ။');
+    const due = total - paid;
+    const label = String(method || '').replace(/\s*\+\s*COD$|\s*\(Paid\)$/i, '').trim();
+    if (paid && (!label || /^(cash on delivery|cod|credit)$/i.test(label))) {
+      throw new Error('ကြိုလက်ခံငွေအတွက် Cash သို့မဟုတ် ငွေလက်ခံနည်း တစ်ခုကို ရွေးပါ။');
+    }
+    return {
+      paidNow: paid, received: paid, change: 0, codAmount: due, paymentBreakdown: null,
+      paidMethod: paid ? label : '',
+      paymentMethod: due ? (paid ? label + ' + COD' : 'Cash on Delivery') : (label || 'Cash') + ' (Paid)',
+      paymentStatus: due ? (paid ? 'partial_cod' : 'cod') : 'paid'
+    };
+  }
+
   const OrderStore = {
+    availableDeposit, codPayment,
     async getAll() {
       const list = readJson(KEYS.ORDERS, []);
       return Array.isArray(list) ? list.map(normalizeOrder) : [];
     },
     async add(order) {
       const list = await this.getAll();
+      if (order.id && list.some(o => o.id === order.id)) throw new Error('ဘောင်ချာနံပါတ် ရှိပြီးသားဖြစ်ပါသည်။');
       const status = order.status || (order.isPending ? 'pending' : 'completed');
+      if (order.holdId && list.some(o => o.holdId === order.holdId)) {
+        throw new Error('ဤခေတ္တသိမ်းဘောင်ချာကို ငွေရှင်းပြီးပါပြီ။');
+      }
       // A deleted invoice may still have a delivery linked to its number.
       const linkedIds = (await DeliveryStore.getAll()).map(d => ({ id: d.orderId }));
       const newOrder = normalizeOrder({
-        id: order.id || generateUniqueCode('INV', list.concat(linkedIds)),
-        createdAt: Date.now(),
         ...order,
+        id: order.id || generateUniqueCode('INV', list.concat(linkedIds)),
+        createdAt: order.createdAt || Date.now(),
         status,
         isPending: status === 'pending'
       });
@@ -1416,6 +1474,7 @@
       const autoPatch = {};
       if (nextStatus === 'completed' && (prevStatus === 'pending' || prev.paymentMethod === 'Credit')) {
         if ((Number(prev.codAmount) || 0) <= 0) {
+          autoPatch.creditPaidDate = getLocalIsoDate();
           autoPatch.paidNow = prev.grandTotal;
           autoPatch.received = prev.grandTotal;
           autoPatch.change = 0;
@@ -1494,6 +1553,14 @@
       const all = await this.getAll();
       const target = all.find(o => o.id === id);
       const list = all.filter(o => o.id !== id);
+      if (target) {
+        const match = /^(INV-\d+-)(\d+)$/.exec(id);
+        if (match) {
+          const seqs = readJson(KEYS.SEQUENCES, {});
+          seqs[match[1]] = Math.max(Number(seqs[match[1]]) || 0, Number(match[2]));
+          writeJson(KEYS.SEQUENCES, seqs);
+        }
+      }
       writeJson(KEYS.ORDERS, list);
       if (target && !opts.silent) {
         ActivityStore.log({
@@ -1513,10 +1580,19 @@
     async getAll() {
       return readJson(KEYS.HELD, []);
     },
+    async take(id) {
+      // Read and consume in one synchronous operation under the same lock as checkout.
+      const list = readJson(KEYS.HELD, []);
+      const at = list.findIndex(h => h.id === id);
+      if (at < 0) throw new Error('ဤဘောင်ချာကို ပြန်ယူပြီး သို့မဟုတ် ဖျက်ပြီးပါပြီ။');
+      const [held] = list.splice(at, 1);
+      writeJson(KEYS.HELD, list);
+      return held;
+    },
     async add(heldObj) {
       const list = await this.getAll();
       list.unshift({
-        id: 'H_' + Date.now(),
+        id: 'H_' + Date.now() + '_' + Math.random().toString(36).slice(2),
         savedAt: Date.now(),
         ...heldObj
       });
@@ -1599,7 +1675,7 @@
       customerDeliFee,
       deliFee,
       settled,
-      settledAt: d.settledAt || d.codReceivedAt || d.feePaidAt || '',
+      settledAt: settled ? (d.settledAt || d.codReceivedAt || d.feePaidAt || '') : '',
       codReceived: net > 0 ? settled : (net === 0 && codAmount > 0 && status === 'delivered'),
       codReceivedAt: (net > 0 && settled) ? (d.codReceivedAt || d.settledAt || '') : '',
       feePaid: net < 0 ? settled : false,
@@ -1766,10 +1842,13 @@
       return updated;
     },
 
-    async remove(id) {
+    async remove(id, opts = {}) {
       const all = await this.getAll();
       const target = all.find(d => d.id === id);
       const list = all.filter(d => d.id !== id);
+      if (target?.orderId && !opts.cascade && (await OrderStore.getAll()).some(o => o.id === target.orderId)) {
+        throw new Error('ဘောင်ချာနှင့် ချိတ်ထားသော Delivery ကို သီးသန့်ဖျက်၍ မရပါ။');
+      }
       writeJson(KEYS.DELIVERIES, list);
       if (target) {
         ActivityStore.log({
@@ -2122,6 +2201,11 @@
       const all = await this.getAll();
       const target = all.find(x => x.id === id);
       const list = all.filter(x => x.id !== id);
+      if (target && (await PurchaseStore.getAll()).some(p => p.entryType !== 'production' && p.dueAmount > 0 &&
+          (p.supplierId ? p.supplierId === id : ((target.phone && target.phone === p.supplierPhone) ||
+            target.name.toLowerCase() === p.supplierName.toLowerCase())))) {
+        throw new Error('ပေးရန်ငွေကျန်နေသော Supplier ကို ဖျက်၍မရပါ။');
+      }
       writeJson(KEYS.SUPPLIERS, list);
       if (target) {
         ActivityStore.log({
@@ -2354,10 +2438,19 @@
       return list[idx];
     },
 
-    async remove(id) {
+    async remove(id, opts = {}) {
       const all = await this.getAll();
       const target = all.find(p => p.id === id);
       const list = all.filter(p => p.id !== id);
+      // If an older purchase disappears, transfer its starting price to its successor.
+      if (target?.updateBuyPrice && opts.revertPrice) {
+        for (const line of target.items) {
+          const newer = all.slice(0, all.indexOf(target)).reverse().filter(po => po.updateBuyPrice);
+          const next = newer.flatMap(po => po.items).find(x =>
+            x.productId === line.productId && (x.variantId || null) === (line.variantId || null));
+          if (next && next.prevBuyPrice === line.effectiveUnitCost) next.prevBuyPrice = line.prevBuyPrice;
+        }
+      }
       writeJson(KEYS.PURCHASES, list);
       if (target) {
         const isProd = target.entryType === 'production';
@@ -2487,6 +2580,84 @@
       return list;
     }
   };
+
+
+  // Back up only the POS database. Leave other apps, the session and device UI state alone.
+  const backupKeys = Object.values(KEYS);
+  const backupDefaults = {
+    [KEYS.PRODUCTS]: DEFAULT_PRODUCTS.map(normalizeProduct),
+    [KEYS.CITIES]: DEFAULT_CITIES, [KEYS.CARRIERS]: DEFAULT_CARRIERS,
+    [KEYS.EXPENSE_CATS]: DEFAULT_EXPENSE_CATS, [KEYS.SETTINGS]: {}, [KEYS.SEQUENCES]: {}
+  };
+  function verifyBackup(data) {
+    const record = x => x && typeof x === 'object' && !Array.isArray(x);
+    const valid = value => {
+      if (!value) throw new Error('Backup ဖိုင်အတွင်းရှိ စာရင်းပုံစံ မမှန်ပါ။');
+    };
+    valid(record(data) && Object.keys(data).length === backupKeys.length);
+    for (const key of backupKeys) {
+      const rows = data[key];
+      if (key === KEYS.SETTINGS || key === KEYS.SEQUENCES) {
+        valid(record(rows));
+        if (key === KEYS.SEQUENCES) {
+          for (const [prefix, n] of Object.entries(rows)) {
+            valid(/^[A-Z]+-\d{6}-$/.test(prefix) && Number.isSafeInteger(n) && n >= 0);
+          }
+        }
+        continue;
+      }
+      valid(Array.isArray(rows));
+      if ([KEYS.CITIES, KEYS.CARRIERS, KEYS.EXPENSE_CATS].includes(key)) {
+        valid(rows.every(x => typeof x === 'string'));
+        continue;
+      }
+      const ids = new Set();
+      for (const row of rows) {
+        valid(record(row) && typeof row.id === 'string' && row.id && !ids.has(row.id));
+        ids.add(row.id);
+        if ([KEYS.ORDERS, KEYS.PURCHASES, KEYS.STOCK_ADJUST].includes(key)) valid(Array.isArray(row.items));
+        if (key === KEYS.HELD) valid(Array.isArray(row.cart));
+        if (key === KEYS.PRODUCTS) valid(typeof row.name === 'string');
+        for (const part of ['items','cart','variants','extraCharges']) {
+          if (row[part] != null) valid(Array.isArray(row[part]) && row[part].every(record));
+        }
+        for (const item of [row, ...(row.items || row.cart || row.variants || [])]) {
+          for (const field of ['stock','buyPrice','grandTotal','qty','paidNow','codAmount']) {
+            if (item[field] != null) valid(Number.isFinite(Number(item[field])) && Number(item[field]) >= 0);
+          }
+        }
+      }
+    }
+  }
+
+  global.PosBackup = {
+    snapshot() {
+      const data = {};
+      for (const key of backupKeys) {
+        const raw = localStorage.getItem(key);
+        data[key] = raw === null ? (backupDefaults[key] ?? []) : JSON.parse(raw);
+      }
+      verifyBackup(data);
+      return data;
+    },
+    verify: verifyBackup,
+    replace(data) {
+      if (!journal || global.AppSession?.getRole() !== 'admin') throw new Error('Owner သာ ပြန်သွင်းနိုင်ပါသည်။');
+      verifyBackup(data);
+      const seq = data[KEYS.SEQUENCES];
+      for (const [base, n] of Object.entries(readJson(KEYS.SEQUENCES, {}))) {
+        seq[base] = Math.max(seq[base] || 0, n);
+      }
+      // Restoring an older archive must never disable or replace this device's Owner PIN.
+      data[KEYS.SETTINGS].ownerPin = SettingsStore.getSync().ownerPin;
+      const delta = key => JSON.stringify(data[key]).length - (localStorage.getItem(key)?.length || 0);
+      const sizes = new Map(backupKeys.map(k => [k, delta(k)]));
+      const ordered = [...backupKeys].sort((a, b) => sizes.get(a) - sizes.get(b));
+      for (const key of ordered) writeJson(key, data[key]);
+      ActivityStore.log({module:'system', action:'update', unusual:true, title:'Backup မှ စာရင်းများ ပြန်သွင်းခဲ့သည်'});
+    }
+  };
+
 
   global.SupplierStore = SupplierStore;
   global.PurchaseStore = PurchaseStore;

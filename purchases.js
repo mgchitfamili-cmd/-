@@ -1124,7 +1124,7 @@
       }
     }
 
-    purchases = await PurchaseStore.remove(id);
+    purchases = await PurchaseStore.remove(id, { revertPrice: revertedBuyPrice });
     renderTable();
     showToast(revertedBuyPrice
       ? 'ဝယ်ယူမှုဖျက်ပြီး မူလဝယ်ဈေး ပြန်ပြောင်းပြီးပါပြီ'

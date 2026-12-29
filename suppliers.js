@@ -176,13 +176,14 @@
   }
 
   function renderKpis(enriched) {
-    const totalBought = purchases.reduce((s, p) => s + (Number(p.grandTotal) || 0), 0);
-    const totalPaid = purchases.reduce((s, p) => s + (Number(p.paidAmount) || 0), 0);
-    const totalDue = purchases.reduce((s, p) => s + (Number(p.dueAmount) || 0), 0);
+    const supplierOrders = purchases.filter(p => p.entryType !== 'production');
+    const totalBought = supplierOrders.reduce((s,p) => s + p.grandTotal, 0);
+    const totalPaid = supplierOrders.reduce((s,p) => s + p.paidAmount, 0);
+    const totalDue = supplierOrders.reduce((s,p) => s + p.dueAmount, 0);
     const dueSuppliers = enriched.filter(s => s.totalDue > 0).length;
 
     els.kpiTotalBought.textContent = formatMMK(totalBought);
-    els.subPurchases.textContent = `ဝယ်ယူမှု ${purchases.length} ကြိမ်`;
+    els.subPurchases.textContent = `ဝယ်ယူမှု ${supplierOrders.length} ကြိမ်`;
     els.kpiTotalDue.textContent = formatMMK(totalDue);
     els.subDueCount.textContent = `အကြွေးကျန် ${dueSuppliers} ဒိုင်`;
     els.kpiCount.textContent = String(suppliers.length);
@@ -480,10 +481,13 @@
       else if (act === 'edit') openEditModal(id);
       else if (act === 'delete') {
         if (!confirm(`"${sup.name}" ကို Supplier စာရင်းမှ ဖျက်မှာ သေချာပါသလား?`)) return;
-        suppliers = await SupplierStore.remove(id);
-        syncCategoryOptions();
-        renderTable();
-        showToast('Supplier ဖျက်လိုက်ပါပြီ');
+        await PosStore.action(async () => {
+          suppliers = await SupplierStore.remove(id);
+          syncCategoryOptions();
+          renderTable();
+          showToast('Supplier ဖျက်လိုက်ပါပြီ');
+        }, showToast)();
+
       }
     });
 

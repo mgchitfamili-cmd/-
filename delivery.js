@@ -510,6 +510,13 @@
      ======================================================= */
   function updateModalNetPreview() {
     const cod = Math.max(0, Number(els.fCod.value) || 0);
+    if (editingSnapshot) {
+      const expected = editingSnapshot.codAmount + Number(els.fCustFee.value || 0) - editingSnapshot.customerDeliFee;
+      const prepaid = editingSnapshot.paidNow + expected - cod;
+      document.getElementById('deliPrepayBox').classList.toggle('hidden', !editingSnapshot.orderId ||
+        prepaid <= 0 || Math.abs(expected - cod) < .000001);
+      document.getElementById('deliPrepayLabel').textContent = 'ကြိုငွေ စုစုပေါင်း ' + formatMMK(prepaid) + ' လက်ခံနည်း';
+    }
     const fee = Math.max(0, Number(els.fFee.value) || 0);
     const st = els.fStatus.value;
     const net = st === 'returned' ? -fee : (cod - fee);
@@ -555,8 +562,9 @@
     els.fDate.value = d.handedDate || getLocalTodayIso();
     els.fTracking.value = d.trackingNo || '';
     editingSnapshot = d;
+    document.getElementById('deliPrepayMethod').value = '';
     els.fOrderId.value = d.orderId || '';
-    els.fOrderId.readOnly = Boolean(d.orderId);
+    els.fOrderId.readOnly = true;
     els.fCustName.value = d.customerName || '';
     els.fCustPhone.value = d.customerPhone || '';
     els.fCity.value = d.deliveryCity || '';
@@ -611,6 +619,7 @@
       linkedOrder = allOrders.find(o => o.id === delivery.orderId) || null;
     }
 
+    if (delivery.orderId && !linkedOrder) throw new Error('ဘောင်ချာ မရှိတော့သဖြင့် ပို့ဆောင်မှု အခြေအနေ ပြောင်း၍မရပါ။');
     // Transition A: Active -> Returned
     if (nextStatus === 'returned' && prevStatus !== 'returned') {
       const alreadyRestored = Boolean(delivery.stockRestored || (linkedOrder && linkedOrder.stockRestored));
@@ -627,11 +636,12 @@
           result.stockRestored = true;
         } else {
           result.stockRestored = false;
+          result.lost = confirm('ပစ္စည်း အပြီးဆုံးရှုံးပါသလား။ OK နှိပ်ရင် အရင်းကို အရှုံးမှတ်ပါမည်။ Cancel နှိပ်ရင် ပြန်လာဆဲအဖြစ် ထားပါမည်။');
         }
       }
 
       // Check prepaid deposit (စရံ): ask whether shop keeps it (non-refundable) or refunds it
-      const depositAmt = Math.max(0, Number(linkedOrder ? linkedOrder.paidNow : delivery.paidNow) || 0);
+      const depositAmt = linkedOrder ? OrderStore.availableDeposit(linkedOrder) : delivery.paidNow;
       if (depositAmt > 0) {
         const depMethod = cleanDepositMethod(
           (linkedOrder && (linkedOrder.retainedDepositMethod || linkedOrder.paidMethod || linkedOrder.paymentMethod)) ||
@@ -659,6 +669,8 @@
       if (linkedOrder && window.OrderStore) {
         await OrderStore.updateStatus(linkedOrder.id, 'returned', {
           stockRestored: result.stockRestored,
+          returnDisposition: result.stockRestored ? 'restored' : (result.lost ? 'lost' : 'transit'),
+          lossDate: result.lost ? getLocalTodayIso() : '',
           retainedDeposit: result.retainedDeposit,
           retainedDepositMethod: result.retainedDepositMethod
         });
@@ -693,7 +705,15 @@
         const restoredStatus = (linkedOrder.paymentMethod === 'Credit' && linkedOrder.paymentStatus !== 'paid')
           ? 'pending'
           : 'completed';
+        if (restoredStatus === 'completed') {
+          const retained = OrderStore.availableDeposit(linkedOrder);
+          const payment = OrderStore.codPayment(linkedOrder.grandTotal, retained,
+            linkedOrder.retainedDepositMethod || linkedOrder.paidMethod || 'Cash');
+          result.payment = { paidNow: payment.paidNow, paidMethod: payment.paidMethod, codAmount: payment.codAmount };
+          result.orderPayment = payment;
+        }
         await OrderStore.updateStatus(linkedOrder.id, restoredStatus, {
+          ...result.orderPayment, returnDisposition: '', lossDate: '', creditPaidDate: '',
           stockRestored: false,
           retainedDeposit: 0,
           retainedDepositMethod: '',
@@ -724,11 +744,12 @@
       status: nextStatus,
       stockRestored: sync.stockRestored,
       retainedDeposit: nextStatus === 'returned' ? sync.retainedDeposit : 0,
-      items: sync.items
+      items: sync.items,
+      ...sync.payment
     };
     const nextNet = nextStatus === 'returned'
       ? -(Number(d.deliFee) || 0)
-      : ((Number(d.codAmount) || 0) - (Number(d.deliFee) || 0));
+      : ((sync.payment?.codAmount ?? d.codAmount) - (Number(d.deliFee) || 0));
 
     if (nextStatus === 'returned') {
       patch.settled = (Number(d.deliFee) || 0) === 0;
@@ -744,6 +765,9 @@
       patch.codReceived = nextStatus === 'delivered';
     }
 
+    if (nextStatus === 'delivered' && nextNet === 0 && (patch.codAmount ?? d.codAmount) > 0) {
+      patch.settledAt = getLocalTodayIso();
+    }
     await DeliveryStore.update(id, patch);
     deliveries = await DeliveryStore.getAll();
     renderTable();
@@ -791,6 +815,10 @@
     deliveries = await DeliveryStore.getAll();
     const d = deliveries.find(x => x.id === id);
     if (!d) return;
+    if (d.orderId && (await OrderStore.getAll()).some(o => o.id === d.orderId)) {
+      showToast('ချိတ်ထားသော ဘောင်ချာရှိနေသဖြင့် Delivery ကို သီးသန့်ဖျက်၍ မရပါ။');
+      return;
+    }
     if (!confirm(`"${d.orderId || d.id} (${d.customerName || d.carrier})" မှတ်တမ်းကို ဖျက်မှာ သေချာပါသလား?`)) return;
     deliveries = await DeliveryStore.remove(id);
     const ovDays = DeliveryStore.getOverdueDays ? DeliveryStore.getOverdueDays() : 7;
@@ -1054,6 +1082,13 @@
       })(tr.dataset.deliId, e.target.value);
     });
 
+    els.fCustFee.addEventListener('input', () => {
+      const d = editingSnapshot;
+      if (!d?.orderId) return;
+      els.fCod.value = Math.max(0, Number((d.codAmount + Number(els.fCustFee.value || 0) - d.customerDeliFee).toFixed(2)));
+      document.getElementById('deliPrepayMethod').value = '';
+      updateModalNetPreview();
+    });
     // Modal live Net preview
     [els.fCod, els.fFee, els.fStatus].forEach(el => {
       el?.addEventListener('input', updateModalNetPreview);
@@ -1091,7 +1126,7 @@
         carrier: els.fCarrier.value.trim() || 'ကိုယ်ပိုင်ကား',
         handedDate: els.fDate.value || todayIso,
         trackingNo: els.fTracking.value.trim(),
-        orderId: els.fOrderId.value.trim(),
+        orderId: prev.orderId,
         customerName: els.fCustName.value.trim(),
         customerPhone: els.fCustPhone.value.trim(),
         deliveryCity: els.fCity.value.trim(),
@@ -1121,7 +1156,8 @@
       if (prev.orderId && window.OrderStore) {
         const allOrders = await OrderStore.getAll();
         linkedOrder = allOrders.find(o => o.id === prev.orderId) || null;
-        if (linkedOrder && payload.status === 'returned' &&
+        if (!linkedOrder) throw new Error('မူလအော်ဒါ မရှိတော့သဖြင့် ပြင်၍မရပါ။');
+        if (linkedOrder && (payload.status === 'returned' || prev.status === 'returned') &&
             (codVal !== prev.codAmount || custFeeVal !== prev.customerDeliFee)) {
           showToast('Return နှင့် COD ငွေပြင်ခြင်းကို တစ်ကြိမ်စီ ခွဲလုပ်ပါ');
           return;
@@ -1141,33 +1177,24 @@
             els.fCod.select();
             return;
           }
+          if (codOrFeeChanged && prev.settled && prev.codAmount > 0 && (getNet(prev) !== 0 || prev.status === 'delivered')) {
+            throw new Error('ငွေရှင်းပြီးသား COD ကို ပြင်ရန် ငွေရှင်းထားမှုကို အရင်ပြန်စစ်ပါ။');
+          }
           if (codOrFeeChanged || payload.carrier !== prev.carrier || payload.deliveryCity !== prev.deliveryCity) {
-            const nextPaidNow = codOrFeeChanged ? Math.max(0, nextGrand - codVal) : (Number(linkedOrder.paidNow) || 0);
-            let nextPayStatus = linkedOrder.paymentStatus;
-            if (codVal > 0 && nextPaidNow > 0) nextPayStatus = 'partial_cod';
-            else if (codVal > 0) nextPayStatus = 'cod';
-            else if (linkedOrder.status === 'pending' || linkedOrder.paymentMethod === 'Credit') nextPayStatus = 'unpaid';
-            else nextPayStatus = 'paid';
-            payload.paidNow = nextPaidNow;
-            const method = cleanDepositMethod(linkedOrder.paidMethod || linkedOrder.paymentMethod);
-            if (codOrFeeChanged) payload.paidMethod = nextPaidNow > 0 ? method : '';
-            orderSyncPatch = {
-              deliveryCarrier: payload.carrier,
-              deliveryCity: payload.deliveryCity,
-              delivery: custFeeVal,
-              grandTotal: nextGrand,
-              codAmount: codVal,
-              paidNow: nextPaidNow,
-              paymentStatus: nextPayStatus,
-              ...(codOrFeeChanged ? {
-                received: nextPaidNow,
-                change: 0,
-                paidMethod: payload.paidMethod,
-                paymentMethod: codVal > 0
-                  ? (nextPaidNow > 0 ? method + ' + COD' : 'Cash on Delivery')
-                  : method + ' (Paid)'
-              } : {})
-            };
+            orderSyncPatch = { deliveryCarrier: payload.carrier, deliveryCity: payload.deliveryCity };
+            if (codOrFeeChanged) {
+              const nextPaid = nextGrand - codVal;
+              if (custFeeVal !== prev.customerDeliFee && Math.abs(nextPaid - linkedOrder.paidNow) > .000001) {
+                throw new Error('ပို့ခနဲ့ ကြိုငွေကို တစ်ကြိမ်စီ ခွဲပြင်ပါ။ ကြိုငွေလျှော့ရန် အော်ဒါစာရင်းမှာ ပြင်ပါ။');
+              }
+              const changed = Math.abs(nextPaid - linkedOrder.paidNow) > .000001;
+              const method = changed ? document.getElementById('deliPrepayMethod').value : linkedOrder.paidMethod;
+              const payment = OrderStore.codPayment(nextGrand, nextPaid, method);
+              if (changed && !confirm('ကြိုငွေ စုစုပေါင်း ' + formatMMK(nextPaid) + '၊ COD ' + formatMMK(codVal) + ' မှန်ပါသလား။')) return;
+              Object.assign(orderSyncPatch, payment, { delivery: custFeeVal, grandTotal: nextGrand });
+              payload.paidNow = nextPaid;
+              payload.paidMethod = payment.paidMethod;
+            }
           }
         }
       }
@@ -1176,6 +1203,14 @@
       payload.stockRestored = sync.stockRestored;
       payload.retainedDeposit = payload.status === 'returned' ? sync.retainedDeposit : 0;
       payload.items = sync.items;
+      if (sync.payment) {
+        Object.assign(payload, sync.payment);
+        payload.settled = payload.codAmount === actualFeeVal;
+        payload.settledAt = payload.settled && stVal === 'delivered' ? todayIso : '';
+        payload.codReceivedAt = payload.feePaidAt = '';
+      }
+      if (payload.status === 'delivered' && prev.status !== 'delivered' && payload.codAmount > 0 &&
+          payload.codAmount === payload.deliFee) payload.settledAt = todayIso;
       if (prev.status !== 'returned' && payload.status === 'returned') {
         payload.settled = actualFeeVal === 0;
         payload.settledAt = '';

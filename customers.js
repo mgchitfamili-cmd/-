@@ -106,16 +106,11 @@
   }
 
   function getOrdersForCustomer(cust) {
-    const cPhone = (cust.phone || '').trim();
-    const cName = (cust.name || '').trim().toLowerCase();
-
     return orders.filter(o => {
       if (o.status === 'refunded' || o.status === 'returned') return false;
-      const oPhone = (o.customer?.phone || '').trim();
-      const oName = (o.customer?.name || '').trim().toLowerCase();
-      if (cPhone || oPhone) return Boolean(cPhone && cPhone === oPhone);
-      if (cName && oName && cName === oName) return true;
-      return false;
+      if (o.customerId) return o.customerId === cust.id;
+      return CustomerStore.matches(cust, o.customer) &&
+        customers.filter(c => CustomerStore.matches(c, o.customer)).length === 1;
     });
   }
 
@@ -413,6 +408,7 @@
         return;
       }
       customers = await CustomerStore.getAll();
+      orders = await OrderStore.getAll();
       render();
       els.customerModal.classList.remove('open');
       showToast(id ? 'ဖောက်သည် ပြင်ဆင်ပြီးပါပြီ' : 'ဖောက်သည်အသစ် ထည့်ပြီးပါပြီ');
@@ -429,7 +425,7 @@
 
       if (action === 'history') openHistoryModal(id);
       else if (action === 'edit') openEditModal(id);
-      else if (action === 'delete') deleteCustomer(id);
+      else if (action === 'delete') PosStore.action(deleteCustomer, showToast)(id);
     });
 
     // Close Modals
